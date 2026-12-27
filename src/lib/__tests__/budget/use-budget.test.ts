@@ -1161,6 +1161,14 @@ describe("useBudget — khoản thu ngoài lương", () => {
   const BONUS: Income = { id: 1, dayKey: "2026-09-05", amount: 2_000_000, source: "bonus", note: "Thưởng quý" }
   const SIDE_JOB: Income = { id: 2, dayKey: "2026-09-12", amount: 500_000, source: "side-job" }
 
+  function run<T>(fn: () => T): T {
+    let out: T | undefined
+    act(() => {
+      out = fn()
+    })
+    return out as T
+  }
+
   async function renderBudget() {
     const { result } = renderHook(() => useBudget())
     await waitFor(() => expect(result.current.hydrated).toBe(true))
@@ -1180,5 +1188,102 @@ describe("useBudget — khoản thu ngoài lương", () => {
     act(() => setStoredBudget({ ...getStoredBudget(), incomes: [SIDE_JOB, BONUS] }))
 
     expect(result.current.incomes).toEqual([SIDE_JOB, BONUS])
+  })
+
+  it("addIncome puts the new income first with a fresh id, keeping what another tab saved and leaving funds alone", async () => {
+    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ A", amount: 100_000, target: 0 }] })
+    const result = await renderBudget()
+    // Ghi thẳng, KHÔNG bắn sự kiện — khoảng hở trước khi hook kịp đọc lại.
+    window.localStorage.setItem(
+      BUDGET_STORAGE_KEY,
+      JSON.stringify({
+        ...DEFAULT_BUDGET_STATE,
+        salaries: [{ month: "2026-09", amount: 20_000_000 }],
+        incomes: [BONUS],
+      })
+    )
+
+    const ok = run(() => result.current.addIncome({ dayKey: "2026-09-12", amount: 500_000, source: "side-job" }))
+
+    expect(ok).toBe(true)
+    expect(getStoredBudget().incomes).toEqual([SIDE_JOB, BONUS])
+    expect(getStoredBudget().salaries).toEqual([{ month: "2026-09", amount: 20_000_000 }])
+    expect(result.current.incomes).toEqual([SIDE_JOB, BONUS])
+    expect(getStoredFinance().savings).toEqual([{ name: "Quỹ A", amount: 100_000, target: 0 }])
+    expect(toast.success).toHaveBeenCalledWith("Đã ghi khoản thu")
+  })
+
+  it("addIncome reports false and keeps the list when storage is full", async () => {
+    setStoredBudget({ ...DEFAULT_BUDGET_STATE, incomes: [BONUS] })
+    const result = await renderBudget()
+    const spy = vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+      throw new Error("QuotaExceededError")
+    })
+
+    const ok = run(() => result.current.addIncome({ dayKey: "2026-09-12", amount: 500_000, source: "side-job" }))
+    spy.mockRestore()
+
+    expect(ok).toBe(false)
+    expect(getStoredBudget().incomes).toEqual([BONUS])
+    expect(result.current.incomes).toEqual([BONUS])
+    expect(toast.error).toHaveBeenCalledWith("Không thể ghi khoản thu. Vui lòng thử lại.")
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it("removeIncome deletes the income the user opened", async () => {
+    setStoredBudget({ ...DEFAULT_BUDGET_STATE, incomes: [SIDE_JOB, BONUS] })
+    const result = await renderBudget()
+
+    expect(run(() => result.current.removeIncome(SIDE_JOB))).toBe(true)
+
+    expect(getStoredBudget().incomes).toEqual([BONUS])
+    expect(result.current.incomes).toEqual([BONUS])
+    expect(toast.success).toHaveBeenCalledWith("Đã xoá khoản thu")
+  })
+
+  it("says the income is gone instead of reporting success when another tab deleted it", async () => {
+    setStoredBudget({ ...DEFAULT_BUDGET_STATE, incomes: [SIDE_JOB, BONUS] })
+    const result = await renderBudget()
+    // Ghi thẳng, KHÔNG bắn sự kiện — hộp xác nhận ở tab này vẫn đang mở trên SIDE_JOB.
+    window.localStorage.setItem(BUDGET_STORAGE_KEY, JSON.stringify({ ...DEFAULT_BUDGET_STATE, incomes: [BONUS] }))
+
+    expect(run(() => result.current.removeIncome(SIDE_JOB))).toBe(false)
+
+    expect(getStoredBudget().incomes).toEqual([BONUS])
+    expect(toast.error).toHaveBeenCalledWith("Không tìm thấy khoản thu này nữa.")
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it("refuses to delete when the id now belongs to another income", async () => {
+    setStoredBudget({ ...DEFAULT_BUDGET_STATE, incomes: [SIDE_JOB, BONUS] })
+    const result = await renderBudget()
+    // Tab khác xoá SIDE_JOB rồi ghi 1 khoản mới: nextId = id lớn nhất + 1 nên khoản mới lấy lại id 2.
+    const reused: Income = { id: 2, dayKey: "2026-09-14", amount: 3_000_000, source: "gift" }
+    window.localStorage.setItem(
+      BUDGET_STORAGE_KEY,
+      JSON.stringify({ ...DEFAULT_BUDGET_STATE, incomes: [reused, BONUS] })
+    )
+
+    expect(run(() => result.current.removeIncome(SIDE_JOB))).toBe(false)
+
+    expect(getStoredBudget().incomes).toEqual([reused, BONUS])
+    expect(toast.error).toHaveBeenCalledWith("Khoản thu này vừa thay đổi ở nơi khác. Mở lại để xem bản mới nhất.")
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it("removeIncome reports false and keeps the income when storage is full", async () => {
+    setStoredBudget({ ...DEFAULT_BUDGET_STATE, incomes: [SIDE_JOB, BONUS] })
+    const result = await renderBudget()
+    const spy = vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+      throw new Error("QuotaExceededError")
+    })
+
+    const ok = run(() => result.current.removeIncome(SIDE_JOB))
+    spy.mockRestore()
+
+    expect(ok).toBe(false)
+    expect(getStoredBudget().incomes).toEqual([SIDE_JOB, BONUS])
+    expect(result.current.incomes).toEqual([SIDE_JOB, BONUS])
+    expect(toast.error).toHaveBeenCalledWith("Không thể xoá khoản thu. Vui lòng thử lại.")
   })
 })

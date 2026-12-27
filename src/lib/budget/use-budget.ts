@@ -21,8 +21,16 @@ import {
   type BudgetState,
 } from "@/lib/budget/budget-storage"
 import { cardDebtDelta } from "@/lib/budget/card-link"
-import { sameExpense } from "@/lib/budget/budget-calculations"
-import type { ActiveCardLink, CardLink, Expense, Settlement, SettlementDirection } from "@/lib/budget/types"
+import { sameExpense, sameIncome } from "@/lib/budget/budget-calculations"
+import type {
+  ActiveCardLink,
+  CardLink,
+  Expense,
+  Income,
+  IncomeSource,
+  Settlement,
+  SettlementDirection,
+} from "@/lib/budget/types"
 
 interface AddExpenseInput {
   dayKey: string
@@ -334,6 +342,50 @@ function useBudget() {
     [persist, hidden]
   )
 
+  // Khoản thu ngoài lương chỉ ghi vào budget-data, không đụng quỹ hay thẻ nào: tiền thu làm tháng dư thêm và tới quỹ
+  // qua tất toán. Trả true khi đã ghi — thẻ "Thu nhập khác tháng này" chỉ xoá ô nhập khi true.
+  const addIncome = useCallback(
+    (input: { dayKey: string; amount: number; source: IncomeSource; note?: string }): boolean => {
+      const current = getStoredBudget()
+      try {
+        const income: Income = { ...input, id: nextId(current.incomes) }
+        persist({ ...current, incomes: [income, ...current.incomes] })
+      } catch {
+        toast.error("Không thể ghi khoản thu. Vui lòng thử lại.")
+        return false
+      }
+      toast.success("Đã ghi khoản thu")
+      return true
+    },
+    [persist]
+  )
+
+  // Hộp xác nhận xoá gửi lên đúng khoản thu người dùng đã mở; trong lúc hộp mở, tab khác có thể đã xoá nó (rồi 1 khoản
+  // mới lấy lại đúng id). Tra theo id rồi so cả nội dung như findOpenedExpense: lệch là từ chối, không xoá nhầm.
+  const removeIncome = useCallback(
+    (opened: Income): boolean => {
+      const current = getStoredBudget()
+      const original = current.incomes.find((i) => i.id === opened.id)
+      if (!original) {
+        toast.error("Không tìm thấy khoản thu này nữa.")
+        return false
+      }
+      if (!sameIncome(original, opened)) {
+        toast.error("Khoản thu này vừa thay đổi ở nơi khác. Mở lại để xem bản mới nhất.")
+        return false
+      }
+      try {
+        persist({ ...current, incomes: current.incomes.filter((i) => i.id !== original.id) })
+      } catch {
+        toast.error("Không thể xoá khoản thu. Vui lòng thử lại.")
+        return false
+      }
+      toast.success("Đã xoá khoản thu")
+      return true
+    },
+    [persist]
+  )
+
   return {
     salaries: state.salaries,
     expenses: state.expenses,
@@ -345,6 +397,8 @@ function useBudget() {
     updateExpense,
     removeExpense,
     confirmSettlement,
+    addIncome,
+    removeIncome,
     replaceBudget: persist,
   }
 }
