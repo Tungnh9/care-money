@@ -11,10 +11,11 @@ import type { VocabEntry } from "@/lib/study/types"
 const PAIR_COUNT = 6
 const MISMATCH_DELAY_MS = 800
 
+// Ghép cặp chỉ để luyện: không báo onWordReviewed (không chấm lịch ôn). Ghép được 1 cặp là nhờ nhớ VỊ TRÍ thẻ đã
+// lật (hay chỉ còn đúng 2 thẻ cuối), không chứng tỏ nhớ nghĩa — trước đây mỗi ván chấm "Nhớ" cho đủ 6 từ.
 interface MatchGameProps {
   vocab: VocabEntry[]
   onFinish: (score: number, total?: number) => void
-  onWordReviewed?: (wordId: string, correct: boolean) => void
 }
 
 interface MatchCard {
@@ -32,7 +33,7 @@ function buildCards(vocab: VocabEntry[]): MatchCard[] {
   return pickRandomSet(cards, cards.length)
 }
 
-function MatchGame({ vocab, onFinish, onWordReviewed }: MatchGameProps) {
+function MatchGame({ vocab, onFinish }: MatchGameProps) {
   const [cards] = useState(() => buildCards(vocab))
   const actualPairCount = cards.length / 2
   const [flippedCards, setFlippedCards] = useState<MatchCard[]>([])
@@ -79,15 +80,12 @@ function MatchGame({ vocab, onFinish, onWordReviewed }: MatchGameProps) {
       setMatchedIds(nextMatched)
       setFlippedCards([])
       setMatchBurst(nextMatched.length)
-      onWordReviewed?.(first.vocabId, true)
       if (nextMatched.length === actualPairCount) {
         onFinish(matchScoreFromFlips(actualPairCount, usedFlips))
       }
       return
     }
 
-    // KHÔNG gọi onWordReviewed ở nhánh lệch cặp bên dưới — lật lệch thường do quên vị trí thẻ
-    // trên bàn chơi, không phải quên nghĩa từ; chấm "Quên" ở đây sẽ làm nhiễu lịch ôn SRS.
     mismatchTimerRef.current = setTimeout(() => {
       setFlippedCards([])
     }, MISMATCH_DELAY_MS)

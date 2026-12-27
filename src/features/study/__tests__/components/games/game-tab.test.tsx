@@ -110,15 +110,30 @@ describe("GameTab", () => {
       />
     )
 
-    fireEvent.click(screen.getByText("Ghép cặp"))
-    const cards = screen.getAllByRole("button").filter((b) => b.hasAttribute("data-vocab-id"))
-    const sorted = [...cards].sort((a, b) =>
-      (a.getAttribute("data-vocab-id") ?? "").localeCompare(b.getAttribute("data-vocab-id") ?? "")
-    )
-    fireEvent.click(sorted[0])
-    fireEvent.click(sorted[1])
+    fireEvent.click(screen.getByText("Trắc nghiệm"))
+    const word = screen.getByRole("heading", { level: 3 }).textContent
+    const correct = VOCAB.find((entry) => entry.word === word)!
+    fireEvent.click(screen.getByRole("button", { name: correct.meaning }))
 
-    expect(onWordReviewed).toHaveBeenCalledWith(sorted[0].getAttribute("data-vocab-id"), true)
+    expect(onWordReviewed).toHaveBeenCalledWith(correct.id, true)
+  })
+
+  it("keeps Ghép cặp as practice only: matching every pair reports nothing to the review schedule", () => {
+    const onWordReviewed = vi.fn()
+    render(
+      <GameTab
+        vocab={VOCAB}
+        highScores={HIGH_SCORES}
+        streak={STREAK}
+        onFinish={vi.fn(() => ({ isNewHighScore: false }))}
+        onWordReviewed={onWordReviewed}
+      />
+    )
+
+    fireEvent.click(screen.getByText("Ghép cặp"))
+    playMatchGameToCompletion()
+
+    expect(onWordReviewed).not.toHaveBeenCalled()
   })
 
   it("does not crash when onWordReviewed is omitted", () => {
