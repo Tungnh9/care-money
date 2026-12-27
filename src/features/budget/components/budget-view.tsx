@@ -13,6 +13,7 @@ import { useBudget } from "@/lib/budget/use-budget"
 import { CARD_SWIPE_TAG_EMOJI, CARD_SWIPE_TAG_LABEL } from "@/lib/budget/card-link"
 import {
   breakdownByTag,
+  recurringStatusForMonth,
   hasSalaryRecord,
   otherIncomeForMonth,
   monthlyTagBreakdown,
@@ -34,6 +35,7 @@ import { TagBreakdownChart } from "./tag-breakdown-chart"
 import { MonthlyTagTrendChart } from "./monthly-tag-trend-chart"
 import { MonthSpendingSummary } from "./month-spending-summary"
 import { SettleMonthModal } from "./settle-month-modal"
+import { RecurringExpensesCard } from "./recurring-expenses-card"
 import type { Expense } from "@/lib/budget/types"
 
 // Thay câu "Bạn đang dư/thiếu" ở thẻ Tất toán khi tháng này chưa có bản ghi lương (kể cả 0 đ).
@@ -46,6 +48,7 @@ function BudgetView() {
     expenses,
     settlements,
     incomes,
+    recurring,
     hydrated,
     setSalary,
     addExpense,
@@ -54,6 +57,10 @@ function BudgetView() {
     confirmSettlement,
     addIncome,
     removeIncome,
+    addRecurring,
+    updateRecurring,
+    removeRecurring,
+    recordRecurring,
   } = useBudget()
   const { savings, cards, goldGifts, silverGifts, goldSales, silverSales, hydrated: cardsReady } = useFinance()
   const { settings } = useSettings()
@@ -73,6 +80,9 @@ function BudgetView() {
   const missingSalaryHintId = useId()
 
   const currentMonth = monthKey()
+  // Thẻ "Khoản chi định kỳ": mẫu nào đã ghi tháng này (tính lại từ khoản chi mang recurringId), mẫu nào đã tới hạn.
+  const today = dayKey()
+  const recurringStatuses = recurringStatusForMonth(recurring, expenses, currentMonth, today)
 
   const salary = salaryForMonth(salaries, currentMonth)
   // Khoản thu ngoài lương ghi trong tháng này (thưởng, làm thêm…) — cộng với lương thành "thu nhập" ở dòng tóm tắt
@@ -256,6 +266,16 @@ function BudgetView() {
             <TagBreakdownChart data={tagBreakdown} colors={tagColors} />
           </Card>
         </div>
+
+        <RecurringExpensesCard
+          statuses={recurringStatuses}
+          tags={settings.tags}
+          onAdd={addRecurring}
+          onUpdate={updateRecurring}
+          onRemove={removeRecurring}
+          // Như ô "Ghi khoản chi": khoản chi ghi từ mẫu luôn vào hôm nay — lấy ngày lúc bấm, không lúc vẽ trang.
+          onRecord={(template, input) => recordRecurring(template, { ...input, dayKey: dayKey() })}
+        />
 
         <ExpenseListCard
           expenses={monthExpenses}

@@ -1221,3 +1221,93 @@ describe("BudgetView — thu nhập ngoài lương", () => {
     ).toBeInTheDocument()
   })
 })
+
+describe("BudgetView — khoản chi định kỳ", () => {
+  const TAG_RENT = { label: "Tiền trọ", emoji: "🏠", tint: "#FFF0B8" }
+  const RENT = { id: 1, name: "Tiền nhà", amount: 3_000_000, tag: TAG_RENT, dueDay: 5 }
+  const INTERNET = { id: 2, name: "Internet", amount: 250_000, tag: null, dueDay: 20 }
+
+  beforeEach(() => {
+    window.localStorage.clear()
+    stubChartMeasurement()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    // Hôm nay 15/09/2026: Tiền nhà (hạn ngày 5) đã tới hạn, Internet (hạn ngày 20) thì chưa.
+    vi.setSystemTime(new Date(2026, 8, 15))
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+
+  function recurringCard(): HTMLElement {
+    return screen.getByText("Khoản chi định kỳ").closest("section") as HTMLElement
+  }
+
+  it("puts the recurring expenses card between the entry form and this month's expenses", async () => {
+    render(<BudgetView />)
+
+    const recurring = await screen.findByText("Khoản chi định kỳ")
+    const entry = screen.getByRole("button", { name: "Ghi khoản chi" })
+    const list = screen.getByText("Khoản chi tháng này")
+    expect(entry.compareDocumentPosition(recurring) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(recurring.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it("records a due template into this month's expenses today, and shows it as recorded", async () => {
+    setStoredBudget({ ...DEFAULT_BUDGET_STATE, recurring: [RENT, INTERNET] })
+
+    render(<BudgetView />)
+    const card = await waitFor(() => recurringCard())
+    await within(card).findByText("Đến hạn")
+
+    fireEvent.click(within(card).getByRole("button", { name: "Ghi Tiền nhà" }))
+    const dialog = screen.getByRole("dialog")
+    fireEvent.change(within(dialog).getByLabelText("Số tiền", { exact: false }), { target: { value: "3100000" } })
+    fireEvent.click(within(dialog).getByRole("button", { name: "Ghi khoản chi" }))
+
+    await waitFor(() => expect(within(recurringCard()).getByText("Đã ghi 15/09")).toBeInTheDocument())
+    expect(within(recurringCard()).queryByText("Đến hạn")).not.toBeInTheDocument()
+    expect(getStoredBudget().expenses).toEqual([
+      { id: 1, dayKey: "2026-09-15", amount: 3_100_000, note: "Tiền nhà", tag: TAG_RENT, recurringId: 1 },
+    ])
+    const listCard = screen.getByText("Khoản chi tháng này").closest("section") as HTMLElement
+    expect(within(listCard).getByText("Tiền nhà")).toBeInTheDocument()
+    expect(within(listCard).getAllByText(formatMoney(3_100_000)).length).toBeGreaterThan(0)
+  })
+
+  it("turns a template back to not recorded once its expense is deleted", async () => {
+    setStoredBudget({
+      ...DEFAULT_BUDGET_STATE,
+      recurring: [RENT],
+      expenses: [{ id: 1, dayKey: "2026-09-03", amount: 3_000_000, note: "Tiền nhà", tag: TAG_RENT, recurringId: 1 }],
+    })
+
+    render(<BudgetView />)
+    await waitFor(() => expect(within(recurringCard()).getByText("Đã ghi 03/09")).toBeInTheDocument())
+
+    fireEvent.click(screen.getByRole("button", { name: "Xoá khoản chi Tiền trọ" }))
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Xoá" }))
+
+    await waitFor(() =>
+      expect(within(recurringCard()).getByRole("button", { name: "Ghi Tiền nhà" })).toBeInTheDocument()
+    )
+    expect(within(recurringCard()).getByText("Đến hạn")).toBeInTheDocument()
+  })
+
+  it("adds a template from the card", async () => {
+    render(<BudgetView />)
+    const card = await waitFor(() => recurringCard())
+
+    fireEvent.click(within(card).getByRole("button", { name: "Thêm" }))
+    const dialog = screen.getByRole("dialog")
+    fireEvent.change(within(dialog).getByLabelText("Tên", { exact: false }), { target: { value: "Netflix" } })
+    fireEvent.change(within(dialog).getByLabelText("Số tiền", { exact: false }), { target: { value: "260000" } })
+    fireEvent.click(within(dialog).getByRole("button", { name: "Lưu" }))
+
+    await waitFor(() => expect(within(recurringCard()).getByText("Netflix")).toBeInTheDocument())
+    expect(getStoredBudget().recurring).toEqual([{ id: 1, name: "Netflix", amount: 260_000, tag: null }])
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+  })
+})
