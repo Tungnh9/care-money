@@ -151,12 +151,13 @@ describe("useFinance", () => {
         },
       ],
     })
-    const { result } = renderHook(() => useFinance())
-    await waitFor(() => expect(result.current.savings).toEqual([]))
-
-    act(() => {
-      result.current.addSavingsFund({ name: "Quỹ dự phòng", amount: 5_000_000, target: 20_000_000 })
+    // Quỹ có sẵn từ trước — thêm mới 1 quỹ mang tên này lúc này sẽ gắn cờ lần tất toán cũ là của quỹ đã xoá.
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [{ name: "Quỹ dự phòng", amount: 5_000_000, target: 20_000_000 }],
     })
+    const { result } = renderHook(() => useFinance())
+    await waitFor(() => expect(result.current.savings).toHaveLength(1))
     act(() => {
       result.current.updateSavingsFund("Quỹ dự phòng", {
         name: "Quỹ khẩn cấp",
@@ -2903,5 +2904,81 @@ describe("useFinance — sửa quỹ đã đổi ở nơi khác", () => {
       'Đã đổi tên quỹ thành "Quỹ B" nhưng không cập nhật được mục tiêu mua xe. Chọn lại quỹ ở trang Mục tiêu.'
     )
     expect(toast.success).not.toHaveBeenCalled()
+  })
+})
+
+describe("useFinance — lịch sử tất toán của quỹ đã xoá", () => {
+  const SETTLED = {
+    id: 1,
+    month: "2026-09",
+    at: "2026-09-30T14:00:00.000Z",
+    direction: "deposit" as const,
+    amount: 200_000,
+    fundName: "Quỹ A",
+    fundAmountBefore: 800_000,
+    fundAmountAfter: 1_000_000,
+  }
+
+  async function renderFinance() {
+    const { result } = renderHook(() => useFinance())
+    await waitFor(() => expect(result.current.hydrated).toBe(true))
+    return result
+  }
+
+  beforeEach(() => {
+    window.localStorage.clear()
+    vi.clearAllMocks()
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [
+        { name: "Quỹ A", amount: 1_000_000, target: 0 },
+        { name: "Quỹ B", amount: 0, target: 0 },
+      ],
+    })
+    setStoredBudget({ ...DEFAULT_BUDGET_STATE, settlements: [SETTLED] })
+  })
+
+  it("marks the settlements of a deleted fund when a new fund takes its name", async () => {
+    const result = await renderFinance()
+
+    act(() => result.current.removeSavingsFund("Quỹ A"))
+    act(() => result.current.addSavingsFund({ name: "Quỹ A", amount: 0, target: 1_000_000 }))
+
+    expect(getStoredBudget().settlements[0]).toMatchObject({ fundName: "Quỹ A", fundRemoved: true })
+  })
+
+  it("marks them when another fund is renamed to that name, without moving them to the renamed fund", async () => {
+    const result = await renderFinance()
+
+    act(() => result.current.removeSavingsFund("Quỹ A"))
+    act(() => result.current.updateSavingsFund("Quỹ B", { name: "Quỹ A", amount: 0, target: 0 }))
+
+    expect(getStoredBudget().settlements[0]).toMatchObject({ fundName: "Quỹ A", fundRemoved: true })
+  })
+
+  it("leaves the old settlements on the old name when the new fund is renamed later", async () => {
+    const result = await renderFinance()
+
+    act(() => result.current.removeSavingsFund("Quỹ A"))
+    act(() => result.current.addSavingsFund({ name: "Quỹ A", amount: 0, target: 1_000_000 }))
+    act(() => result.current.updateSavingsFund("Quỹ A", { name: "Quỹ C", amount: 0, target: 1_000_000 }))
+
+    expect(getStoredBudget().settlements[0]).toMatchObject({ fundName: "Quỹ A", fundRemoved: true })
+  })
+
+  it("does not add the fund when the old settlements cannot be marked", async () => {
+    const result = await renderFinance()
+    act(() => result.current.removeSavingsFund("Quỹ A"))
+
+    const realSetItem = Storage.prototype.setItem
+    const spy = vi.spyOn(Storage.prototype, "setItem").mockImplementation((key: string, value: string) => {
+      if (key === BUDGET_STORAGE_KEY) throw new Error("QuotaExceededError")
+      realSetItem.call(window.localStorage, key, value)
+    })
+    act(() => result.current.addSavingsFund({ name: "Quỹ A", amount: 0, target: 1_000_000 }))
+    spy.mockRestore()
+
+    expect(getStoredFinance().savings.map((f) => f.name)).toEqual(["Quỹ B"])
+    expect(toast.error).toHaveBeenCalledWith('Không thể thêm quỹ tiết kiệm "Quỹ A". Vui lòng thử lại.')
   })
 })

@@ -640,6 +640,18 @@ describe("BudgetView", () => {
     expect(await screen.findByText("Nạp vào sổ Quỹ cũ (đã xoá) · 10/09")).toBeInTheDocument()
   })
 
+  it("keeps marking a settlement of a deleted fund as deleted after a new fund took its name", async () => {
+    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ cũ", amount: 0, target: 500_000 }] })
+    setStoredBudget({
+      ...DEFAULT_BUDGET_STATE,
+      settlements: [settlement({ fundName: "Quỹ cũ", fundRemoved: true, at: new Date(2026, 8, 10, 9).toISOString() })],
+    })
+
+    render(<BudgetView />)
+
+    expect(await screen.findByText("Nạp vào sổ Quỹ cũ (đã xoá) · 10/09")).toBeInTheDocument()
+  })
+
   it("locks this month's settle button and asks for the salary when this month has no salary record", async () => {
     setStoredBudget({
       ...DEFAULT_BUDGET_STATE,

@@ -43,6 +43,9 @@ interface Settlement {
   fundName: string
   fundAmountBefore: number
   fundAmountAfter: number
+  // true: quỹ của lần tất toán đã bị xoá và sau đó có quỹ khác mang lại đúng tên này — lần tất toán không thuộc quỹ
+  // mới (như MetalSale.fundRemoved): "Chốt sổ" ghi "(đã xoá)", đổi tên quỹ mới không kéo theo.
+  fundRemoved?: boolean
 }
 
 export type {

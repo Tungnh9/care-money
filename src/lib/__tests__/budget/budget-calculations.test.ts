@@ -499,6 +499,12 @@ describe("settlementsMadeInMonth", () => {
     expect(settlementsMadeInMonth([made], "2026-09", ["Quỹ B"])[0].fundDeleted).toBe(true)
     expect(settlementsMadeInMonth([made], "2026-09", ["Quỹ A"])[0].fundDeleted).toBe(false)
   })
+
+  it("keeps a settlement flagged as from a deleted fund marked, even when a fund with that name exists again", () => {
+    const made = settlement({ fundName: "Quỹ A", fundRemoved: true, at: new Date(2026, 8, 10, 9).toISOString() })
+
+    expect(settlementsMadeInMonth([made], "2026-09", ["Quỹ A"])[0].fundDeleted).toBe(true)
+  })
 })
 
 describe("card swipes", () => {

@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest"
+import { describe, it, expect, beforeEach, vi } from "vitest"
 
 import {
   BUDGET_STORAGE_KEY,
@@ -8,8 +8,9 @@ import {
   renameFundInSettlements,
   renameCardInExpenses,
   detachCardFromExpenses,
+  markFundRemovedInSettlements,
 } from "@/lib/budget/budget-storage"
-import type { Expense } from "@/lib/budget/types"
+import type { Expense, Settlement } from "@/lib/budget/types"
 
 describe("getStoredBudget", () => {
   beforeEach(() => {
@@ -334,5 +335,81 @@ describe("renameCardInExpenses / detachCardFromExpenses", () => {
       masterSwipe,
       plain,
     ])
+  })
+})
+
+describe("settlements of a fund whose name comes back", () => {
+  const settled = (overrides: Partial<Settlement>): Settlement => ({
+    id: 1,
+    month: "2026-09",
+    at: "2026-09-30T00:00:00.000Z",
+    direction: "deposit",
+    amount: 100_000,
+    fundName: "Quỹ A",
+    fundAmountBefore: 0,
+    fundAmountAfter: 100_000,
+    ...overrides,
+  })
+
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
+  it("markFundRemovedInSettlements flags only the settlements carrying that name", () => {
+    setStoredBudget({
+      ...DEFAULT_BUDGET_STATE,
+      settlements: [settled({ id: 1 }), settled({ id: 2, fundName: "Quỹ B" })],
+    })
+
+    markFundRemovedInSettlements("Quỹ A")
+
+    expect(getStoredBudget().settlements).toEqual([
+      settled({ id: 1, fundRemoved: true }),
+      settled({ id: 2, fundName: "Quỹ B" }),
+    ])
+  })
+
+  it("markFundRemovedInSettlements writes nothing when no settlement needs the flag", () => {
+    setStoredBudget({ ...DEFAULT_BUDGET_STATE, settlements: [settled({ fundName: "Quỹ B" })] })
+    const spy = vi.spyOn(Storage.prototype, "setItem")
+
+    markFundRemovedInSettlements("Quỹ A")
+
+    expect(spy).not.toHaveBeenCalled()
+    spy.mockRestore()
+  })
+
+  it("renameFundInSettlements flags the settlements of a deleted fund that had the new name", () => {
+    setStoredBudget({
+      ...DEFAULT_BUDGET_STATE,
+      settlements: [settled({ id: 1, fundName: "Quỹ B" }), settled({ id: 2, fundName: "Quỹ A" })],
+    })
+
+    renameFundInSettlements("Quỹ A", "Quỹ B")
+
+    expect(getStoredBudget().settlements).toEqual([
+      settled({ id: 1, fundName: "Quỹ B", fundRemoved: true }),
+      settled({ id: 2, fundName: "Quỹ B" }),
+    ])
+  })
+
+  it("renameFundInSettlements leaves flagged settlements on their old name", () => {
+    setStoredBudget({ ...DEFAULT_BUDGET_STATE, settlements: [settled({ fundRemoved: true })] })
+
+    renameFundInSettlements("Quỹ A", "Quỹ C")
+
+    expect(getStoredBudget().settlements).toEqual([settled({ fundRemoved: true })])
+  })
+
+  it("keeps the flag through a reload and ignores a flag that is not a boolean", () => {
+    window.localStorage.setItem(
+      BUDGET_STORAGE_KEY,
+      JSON.stringify({
+        ...DEFAULT_BUDGET_STATE,
+        settlements: [settled({ id: 1, fundRemoved: true }), { ...settled({ id: 2 }), fundRemoved: "yes" }],
+      })
+    )
+
+    expect(getStoredBudget().settlements).toEqual([settled({ id: 1, fundRemoved: true }), settled({ id: 2 })])
   })
 })

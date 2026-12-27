@@ -50,6 +50,7 @@ const settlementSchema: z.ZodType<Settlement> = z.object({
   // Số dư sổ có thể lẻ khi nhập từ file (savingsFundSchema.amount là z.number()); bỏ bản ghi thì tháng mở lại, dễ bị tất toán hai lần.
   fundAmountBefore: z.number(),
   fundAmountAfter: z.number(),
+  fundRemoved: z.boolean().optional().catch(undefined),
 })
 
 // expenses/settlements là lịch sử tích luỹ dài hạn — 1 bản ghi hỏng chỉ bị bỏ riêng nó (safeArray),
@@ -80,12 +81,29 @@ function setStoredBudget(state: BudgetState) {
 
 // Settlement chỉ là lịch sử đã đóng băng (fundAmountBefore/After đã lưu đủ) — đổi tên quỹ
 // vẫn cascade để lịch sử hiển thị đúng tên hiện tại, nhưng xoá quỹ thì không cần chặn gì
-// (khác removeGoldStore) vì không có tính toán sống nào phụ thuộc quỹ còn tồn tại.
+// (khác removeGoldStore) vì không có tính toán sống nào phụ thuộc quỹ còn tồn tại. Lần tất toán đã gắn cờ
+// `fundRemoved` là của 1 quỹ đã xoá — giữ nguyên tên; lần còn mang sẵn tên mới là của 1 quỹ đã xoá trùng tên —
+// gắn cờ trước khi quỹ đổi tên chiếm tên đó.
 function renameFundInSettlements(oldName: string, newName: string) {
   const state = getStoredBudget()
   setStoredBudget({
     ...state,
-    settlements: state.settlements.map((s) => (s.fundName === oldName ? { ...s, fundName: newName } : s)),
+    settlements: state.settlements.map((s) => {
+      if (s.fundRemoved) return s
+      if (s.fundName === newName) return { ...s, fundRemoved: true }
+      return s.fundName === oldName ? { ...s, fundName: newName } : s
+    }),
+  })
+}
+
+// 1 quỹ mới sắp mang tên `name`: lần tất toán còn mang tên này (chưa gắn cờ) là của 1 quỹ đã xoá — gắn cờ để
+// "Chốt sổ" vẫn ghi "(đã xoá)" thay vì gán chúng cho quỹ mới. Chỉ ghi khi có lần cần gắn.
+function markFundRemovedInSettlements(name: string) {
+  const state = getStoredBudget()
+  if (!state.settlements.some((s) => s.fundName === name && !s.fundRemoved)) return
+  setStoredBudget({
+    ...state,
+    settlements: state.settlements.map((s) => (s.fundName === name ? { ...s, fundRemoved: true } : s)),
   })
 }
 
@@ -120,6 +138,7 @@ export {
   setStoredBudget,
   parseBudgetState,
   renameFundInSettlements,
+  markFundRemovedInSettlements,
   renameCardInExpenses,
   detachCardFromExpenses,
   type BudgetState,

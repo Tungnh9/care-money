@@ -36,7 +36,12 @@ import { toast } from "sonner"
 import { useMoneyVisibility } from "@/components/money-visibility-provider"
 import { formatMoney } from "@/lib/format"
 import { getCarGoalFundName, setCarGoalFundName } from "@/lib/goals/car-goal-storage"
-import { detachCardFromExpenses, renameCardInExpenses, renameFundInSettlements } from "@/lib/budget/budget-storage"
+import {
+  detachCardFromExpenses,
+  markFundRemovedInSettlements,
+  renameCardInExpenses,
+  renameFundInSettlements,
+} from "@/lib/budget/budget-storage"
 import { MAX_BUDGET_AMOUNT } from "@/lib/budget/budget-calculations"
 import { nextId } from "@/lib/next-id"
 import { useStorageSync } from "@/lib/use-storage-sync"
@@ -539,6 +544,9 @@ function useFinance() {
         return
       }
       try {
+        // Chưa quỹ nào mang tên này nên lần tất toán còn mang tên này là của 1 quỹ đã xoá: gắn cờ trước khi thêm quỹ
+        // (ghi budget-data trước — cờ đúng kể cả khi bước thêm quỹ sau đó lỗi); gắn cờ lỗi thì chưa thêm quỹ.
+        markFundRemovedInSettlements(fund.name)
         // Chưa sổ nào mang tên này nên lần bán còn trỏ đúng tên này (chưa gắn cờ — chỉ có từ file sửa tay) là
         // lần bán mồ côi của 1 sổ đã xoá: gắn cờ luôn, không để huỷ nó rút tiền từ sổ mới.
         persist(updateSalesOfFund({ ...current, savings: [...current.savings, fund] }, fund.name, markFundRemoved))

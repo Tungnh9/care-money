@@ -117,13 +117,14 @@ type SettlementListItem = Settlement & { dayKey: string; fundDeleted: boolean }
 // Các lần tất toán BẤM trong `month` — theo ngày giờ máy của `at`, không theo `month` của bản ghi (tháng
 // được tất toán): chốt trễ tháng 8 vào ngày 1/9 là bản ghi `month: "2026-08"` nhưng thuộc danh sách
 // tháng 9. Bản ghi có `at` không đọc được thì bỏ. Mới nhất trước theo thời điểm thật (Date.parse hiểu cả
-// múi giờ lệch UTC), bằng nhau thì id cao trước. `fundDeleted`: sổ của lần chốt không còn trong `fundNames`.
+// múi giờ lệch UTC), bằng nhau thì id cao trước. `fundDeleted`: sổ của lần chốt đã bị xoá (cờ `fundRemoved`)
+// hoặc không còn trong `fundNames`.
 function settlementsMadeInMonth(settlements: Settlement[], month: string, fundNames: string[]): SettlementListItem[] {
   const items: SettlementListItem[] = []
   for (const s of settlements) {
     const day = dayKeyFromIso(s.at)
     if (day === null || monthKeyFromDayKey(day) !== month) continue
-    items.push({ ...s, dayKey: day, fundDeleted: !fundNames.includes(s.fundName) })
+    items.push({ ...s, dayKey: day, fundDeleted: s.fundRemoved === true || !fundNames.includes(s.fundName) })
   }
   return items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || b.id - a.id)
 }
