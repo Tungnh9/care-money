@@ -16,7 +16,7 @@ import type { LifeNote, LifeNoteInput, LifePlan, LifePlanImage as LifePlanImageD
 import { getSyncSecret } from "@/lib/sync-secret-storage"
 import { cn } from "@/lib/utils"
 import { compressImage } from "../compress-image"
-import { removePhoto, removePhotos, uploadPhoto } from "../note-photos"
+import { removePhoto, removePhotos, removeUnusedPhotos, uploadPhoto } from "../note-photos"
 import { uploadNoteImages } from "../save-note-images"
 import { DiscardConfirm } from "./discard-confirm"
 import { LifePlanImage } from "./life-plan-image"
@@ -210,12 +210,12 @@ function NoteFormModal({ note, plans, today, photoLockReasons, onSubmit, onClose
       return
     }
     onClose()
-    // Ảnh cũ đã bỏ khỏi ghi chép: xoá trên Cloudinary và trong cache sau khi ghi chép đã lưu. Xoá trên cloud lỗi thì
-    // vẫn giữ ghi chép như đã lưu và báo — chấp nhận còn ảnh mồ côi.
+    // Ảnh cũ đã bỏ khỏi ghi chép: xoá trên Cloudinary và trong cache sau khi ghi chép đã lưu — trừ ảnh 1 ghi chép khác
+    // vẫn dùng. Xoá trên cloud lỗi thì vẫn giữ ghi chép như đã lưu và báo — chấp nhận còn ảnh mồ côi.
     const droppedIds = (note?.images ?? [])
       .filter((image) => !kept.some((item) => item.id === image.id))
       .map((image) => image.id)
-    if (droppedIds.length && !(await removePhotos(droppedIds, secret))) toast.error(DROPPED_NOT_DELETED)
+    if (droppedIds.length && !(await removeUnusedPhotos(droppedIds, secret))) toast.error(DROPPED_NOT_DELETED)
   }
 
   return (

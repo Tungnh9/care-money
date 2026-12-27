@@ -359,6 +359,28 @@ describe("LifePlanView — lưu ghi chép có ảnh", () => {
     expect(deleteLifePlanImage).not.toHaveBeenCalled()
     expect(deleteCachedImage).not.toHaveBeenCalled()
   })
+
+  it("keeps a photo removed while editing on Cloudinary and in the cache when another note still uses it", async () => {
+    seed({
+      notes: [
+        storedNote({ id: 1, title: "Đi xem nhà", images: [cloudPhoto(1), cloudPhoto(2)] }),
+        storedNote({ id: 2, title: "Đi xem nhà (sửa trên điện thoại)", images: [cloudPhoto(1)] }),
+      ],
+    })
+    render(<LifePlanView />)
+    fireEvent.click(await screen.findByRole("button", { name: 'Sửa ghi chép "Đi xem nhà" ngày 01/10/2026' }))
+    const dialog = screen.getByRole("dialog", { name: "Sửa ghi chép" })
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Bỏ ảnh 1" }))
+    fireEvent.click(within(dialog).getByRole("button", { name: "Lưu" }))
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    // Bước xoá ảnh đã bỏ chạy ngay sau khi form đóng: chờ nó chạy hết rồi mới kiểm.
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(getStoredLifePlan().notes.map((note) => note.images)).toEqual([[cloudPhoto(2)], [cloudPhoto(1)]])
+    expect(deleteLifePlanImage).not.toHaveBeenCalled()
+    expect(deleteCachedImage).not.toHaveBeenCalled()
+  })
 })
 
 describe("LifePlanView — xoá ghi chép", () => {
