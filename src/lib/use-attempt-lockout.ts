@@ -25,8 +25,15 @@ function readState(storageKey: string): LockoutState {
   }
 }
 
+// Bộ nhớ đầy hay trình duyệt chặn thì bỏ qua: số lần sai và khoá vẫn giữ trong trang đang mở, chỉ không nhớ qua lần
+// tải lại. Không được văng lỗi: registerFailure ghi ngay trong updater của setState, React chạy lại updater lúc
+// render — lỗi ở đó làm sập cả trang (Đăng nhập, Cài đặt).
 function writeState(storageKey: string, state: LockoutState) {
-  window.localStorage.setItem(storageKey, JSON.stringify(state))
+  try {
+    window.localStorage.setItem(storageKey, JSON.stringify(state))
+  } catch {
+    // Bỏ qua — xem chú thích trên.
+  }
 }
 
 // Dùng chung cho mọi luồng "khoá tạm sau N lần nhập sai" trong app (đăng nhập, xác nhận mật khẩu

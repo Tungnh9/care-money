@@ -9,6 +9,7 @@ describe("useAttemptLockout", () => {
   })
 
   afterEach(() => {
+    vi.restoreAllMocks()
     vi.useRealTimers()
   })
 
@@ -112,6 +113,19 @@ describe("useAttemptLockout", () => {
     expect(login.result.current.isLocked).toBe(true)
     expect(reset.result.current.isLocked).toBe(false)
     expect(reset.result.current.remainingAttempts).toBe(MAX_ATTEMPTS)
+  })
+
+  it("still counts a failed attempt when the browser cannot save it (storage full)", async () => {
+    const { result } = renderHook(() => useAttemptLockout("full-storage-lockout-test"))
+    await waitFor(() => expect(result.current.remainingAttempts).toBe(MAX_ATTEMPTS))
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Quota exceeded", "QuotaExceededError")
+    })
+
+    act(() => result.current.registerFailure())
+
+    expect(result.current.remainingAttempts).toBe(MAX_ATTEMPTS - 1)
+    expect(result.current.isLocked).toBe(false)
   })
 
   it("persists attempts across remounts via localStorage", async () => {
