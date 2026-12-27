@@ -6,7 +6,11 @@ import { DEFAULT_FINANCE_STATE, getStoredFinance, type FinanceState } from "@/li
 import { DEFAULT_JOURNAL_STATE, type JournalState } from "@/lib/journal/journal-storage"
 import { DEFAULT_STUDY_STATE, type StudyState } from "@/lib/study/study-storage"
 import { DEFAULT_BUDGET_STATE, type BudgetState } from "@/lib/budget/budget-storage"
-import { DEFAULT_NET_WORTH_HISTORY, type NetWorthHistory } from "@/lib/net-worth/net-worth-history-storage"
+import {
+  DEFAULT_NET_WORTH_HISTORY,
+  NET_WORTH_HISTORY_KEY,
+  type NetWorthHistory,
+} from "@/lib/net-worth/net-worth-history-storage"
 import { setCarGoalFundName } from "@/lib/goals/car-goal-storage"
 import { notifyDataChanged, onDataChanged } from "@/lib/data-change-bus"
 import type { AppSettings } from "@/lib/settings/settings-storage"
@@ -66,7 +70,8 @@ interface RestoreUndo {
   status: "ready" | "done"
 }
 
-// Chuỗi thô của UNDO_KEYS ngay trước lần nạp (để trả về) và ngay sau nó (để biết đã có gì ghi thêm chưa).
+// Chuỗi thô của UNDO_KEYS ngay trước lần nạp (để trả về), và của UNDO_WATCHED_KEYS ngay sau nó (để biết đã có gì ghi
+// thêm chưa).
 type UndoState = RestoreUndo & { before: Map<string, string | null>; after: Map<string, string | null> }
 
 // Tải lên bị máy chủ chặn, chưa ghi gì: bản đám mây đã đổi từ lần đồng bộ trước (hasBase), hay máy này chưa tải
@@ -92,6 +97,12 @@ interface UseDataManagementOptions {
 
 // Hoàn tác trả cả trạng thái sao lưu về như trước lần nạp, để "đã sao lưu" và ETag đám mây khớp lại dữ liệu cũ.
 const UNDO_KEYS = [...RESTORE_KEYS, BACKUP_STATUS_KEY]
+
+// Ghi vào key nào thì thôi cho hoàn tác: mọi key trừ lịch sử tài sản. Tổng quan mở ở tab khác tự ghi mốc hôm nay ngay
+// khi thấy dữ liệu tài chính vừa nạp — không ai nhập gì, mà Hoàn tác biến mất ngay sau khi nạp. Hoàn tác vẫn trả cả
+// lịch sử tài sản về trước lần nạp (chỉ là mốc tự ghi, không có gì người dùng nhập); Tổng quan tự ghi lại mốc hôm nay
+// theo dữ liệu tài chính cũ. Cùng lý do dấu vân tay sao lưu không tính key này (FINGERPRINT_KEYS).
+const UNDO_WATCHED_KEYS = UNDO_KEYS.filter((key) => key !== NET_WORTH_HISTORY_KEY)
 
 const RESTORE_WRITE_ERROR =
   "Không ghi được dữ liệu vào máy (bộ nhớ trình duyệt có thể đã đầy). Dữ liệu trên máy vẫn giữ nguyên như trước."
@@ -174,12 +185,13 @@ function useDataManagement({
 
   // Hoàn tác chỉ trả được đúng dữ liệu trước lần nạp nếu từ đó tới giờ không có gì khác ghi xuống — sửa 1 tâm
   // trạng ở Cài đặt hay viết 1 bài ở tab khác rồi bấm Hoàn tác sẽ âm thầm xoá luôn thay đổi đó. Nên hễ chuỗi thô
-  // khác lúc vừa nạp xong là thôi cho hoàn tác. Rời Cài đặt (unmount) cũng mất, vì state chỉ sống trong trang này.
+  // khác lúc vừa nạp xong là thôi cho hoàn tác — trừ lịch sử tài sản app tự ghi (UNDO_WATCHED_KEYS). Rời Cài đặt
+  // (unmount) cũng mất, vì state chỉ sống trong trang này.
   useEffect(() => {
     if (undo?.status !== "ready") return
     const after = undo.after
     function dropUndoIfChanged() {
-      if (!sameRawBackup(readRawBackup(UNDO_KEYS), after)) setUndo(null)
+      if (!sameRawBackup(readRawBackup(UNDO_WATCHED_KEYS), after)) setUndo(null)
     }
     const unsubscribe = onDataChanged(dropUndoIfChanged)
     window.addEventListener("storage", dropUndoIfChanged)
@@ -373,7 +385,7 @@ function useDataManagement({
         exact: data === pending.data,
         cloudEtag: pending.source === "cloud" && pending.etag ? pending.etag : undefined,
       })
-      setUndo({ source: pending.source, status: "ready", before, after: readRawBackup(UNDO_KEYS) })
+      setUndo({ source: pending.source, status: "ready", before, after: readRawBackup(UNDO_WATCHED_KEYS) })
       const summary = kept ? `${pending.summary} · giữ lại ${kept} chỉ có trên máy này` : pending.summary
       if (pending.source === "cloud") setSyncResult({ ok: true, summary })
       else setImported({ ok: true, file: pending.fileName, summary })

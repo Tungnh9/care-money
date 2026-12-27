@@ -1146,6 +1146,30 @@ describe("useDataManagement", () => {
       expect(result.current.restoreUndo).toEqual({ source: "file", status: "ready" })
     })
 
+    it("keeps the undo when the overview in another tab records today's net worth, and undoing still puts that history back", async () => {
+      const historyBefore = JSON.stringify([{ date: "2026-12-20", net: 1_000_000, savingsTotal: 0 }])
+      window.localStorage.setItem(NET_WORTH_HISTORY_KEY, historyBefore)
+      setStoredJournal(LOCAL_JOURNAL)
+      const { result } = renderWritingDataManagement()
+      await importAndConfirm(result, backupFile({ journal: INCOMING_JOURNAL }))
+
+      // Tổng quan ở tab khác thấy dữ liệu vừa nạp và tự ghi mốc hôm nay — không ai nhập gì.
+      act(() => {
+        window.localStorage.setItem(
+          NET_WORTH_HISTORY_KEY,
+          JSON.stringify([{ date: "2026-12-26", net: 5_000_000, savingsTotal: 0 }])
+        )
+        window.dispatchEvent(new StorageEvent("storage", { key: NET_WORTH_HISTORY_KEY }))
+      })
+      expect(result.current.restoreUndo).toEqual({ source: "file", status: "ready" })
+
+      act(() => {
+        result.current.undoRestore()
+      })
+      expect(window.localStorage.getItem(NET_WORTH_HISTORY_KEY)).toBe(historyBefore)
+      expect(getStoredJournal()).toEqual(LOCAL_JOURNAL)
+    })
+
     it("takes down the 'Đã nạp' banner on undo, so the next action can't bring it back", async () => {
       setStoredJournal(LOCAL_JOURNAL)
       vi.mocked(pushSnapshot).mockResolvedValue({ ok: false, error: "Sai secret đồng bộ." })
