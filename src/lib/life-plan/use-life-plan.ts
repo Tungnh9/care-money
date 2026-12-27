@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react"
 
 import { toast } from "sonner"
-import { dayKey } from "@/lib/date"
+import { dayKey, isDayKey } from "@/lib/date"
 import { nextId } from "@/lib/next-id"
 import { useStorageSync } from "@/lib/use-storage-sync"
 import {
@@ -11,7 +11,6 @@ import {
   LIFE_PLAN_STORAGE_KEY,
   MAX_NOTE_IMAGES,
   getStoredLifePlan,
-  isDayKey,
   isTargetMonth,
   isTargetYear,
   setStoredLifePlan,

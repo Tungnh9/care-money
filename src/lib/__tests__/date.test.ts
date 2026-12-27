@@ -11,6 +11,7 @@ import {
   formatMonthKey,
   formatShortDate,
   formatShortDayKey,
+  isDayKey,
   isMonthKey,
   monthKey,
   monthKeyFromDayKey,
@@ -86,6 +87,18 @@ describe("isMonthKey", () => {
     expect(isMonthKey("2026-9")).toBe(false)
     expect(isMonthKey("2026-13")).toBe(false)
     expect(isMonthKey("2026-00")).toBe(false)
+  })
+})
+
+describe("isDayKey", () => {
+  it("accepts only a yyyy-mm-dd key of a day that exists", () => {
+    expect(isDayKey("2026-10-13")).toBe(true)
+    expect(isDayKey("2028-02-29")).toBe(true)
+    expect(isDayKey("2026-02-30")).toBe(false)
+    expect(isDayKey("2026-1-5")).toBe(false)
+    expect(isDayKey("13/10/2026")).toBe(false)
+    expect(isDayKey(" 2026-10-13")).toBe(false)
+    expect(isDayKey("")).toBe(false)
   })
 })
 

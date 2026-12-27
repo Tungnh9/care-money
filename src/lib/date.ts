@@ -106,6 +106,12 @@ function parseDayInput(text: string): string | null {
   return dayKey(date)
 }
 
+// dayKey hợp lệ: đúng dạng "yyyy-mm-dd" của 1 ngày có thật (parseDayInput đọc ra lại y nguyên chuỗi đó). Dữ liệu được
+// xếp và so ngày bằng so chuỗi dayKey — ngày sai dạng sẽ nằm lạc chỗ, và tách ra số thì thành NaN.
+function isDayKey(value: string): boolean {
+  return parseDayInput(value) === value
+}
+
 function daysBetween(from: string, to: string): number {
   const [y1, m1, d1] = from.split("-").map(Number)
   const [y2, m2, d2] = to.split("-").map(Number)
@@ -125,6 +131,7 @@ export {
   formatDayKeyWithYear,
   formatMonthKey,
   formatShortDate,
+  isDayKey,
   isMonthKey,
   monthKey,
   monthKeyFromDayKey,

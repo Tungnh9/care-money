@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 import { notifyDataChanged } from "@/lib/data-change-bus"
-import { parseDayInput } from "@/lib/date"
+import { isDayKey } from "@/lib/date"
 import { safeArray } from "@/lib/safe-array"
 import type { LifeNote, LifePlan, LifePlanImage } from "@/lib/life-plan/types"
 
@@ -15,12 +15,6 @@ const LIFE_PLAN_STORAGE_KEY = "life-plan-data"
 const DEFAULT_LIFE_PLAN_STATE: LifePlanState = { notes: [], plans: [] }
 
 const MAX_NOTE_IMAGES = 10
-
-// dayKey hợp lệ: đúng dạng "yyyy-mm-dd" của 1 ngày có thật (parseDayInput đọc ra lại y nguyên chuỗi đó).
-// Dòng thời gian xếp và đặt vạch "Hôm nay" bằng so chuỗi dayKey — ngày sai dạng sẽ nằm lạc chỗ.
-function isDayKey(value: string): boolean {
-  return parseDayInput(value) === value
-}
 
 function isTargetYear(year: number): boolean {
   return Number.isInteger(year) && year >= 1000 && year <= 9999
@@ -111,7 +105,6 @@ export {
   LIFE_PLAN_STORAGE_KEY,
   MAX_NOTE_IMAGES,
   getStoredLifePlan,
-  isDayKey,
   isTargetMonth,
   isTargetYear,
   lifePlanImageSchema,
