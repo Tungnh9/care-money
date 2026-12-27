@@ -54,10 +54,62 @@ function useMeasuredWidth(fallback: number) {
 }
 
 interface CalloutItem {
+  key: string
+  label: string
+  emoji: string
   fraction: number
   mid: number
   color: string
-  entry: TagBreakdownEntry
+  // Chú thích "Khác" gom các lát nhỏ — không phải 1 nhãn thật.
+  other: boolean
+}
+
+// Vòng tròn chỉ đủ chỗ cho khoảng 2π / MIN_LABEL_GAP ≈ 10 chú thích — tháng dùng 11 nhãn là chú thích đè lên nhau. Chỉ
+// ghi tên tối đa MAX_NAMED_CALLOUTS lát lớn nhất, mỗi lát từ MIN_NAMED_FRACTION trở lên; các lát còn lại (đã xếp lớn
+// trước nên dồn liền nhau ở cuối vòng) gom thành 1 chú thích "Khác" với % cộng lại. Vòng màu vẫn vẽ đủ từng lát, rê
+// chuột vào lát vẫn hiện tên + số tiền (tooltip ApexCharts), thẻ "Tổng hợp chi tiêu tháng" vẫn liệt kê đủ.
+const MAX_NAMED_CALLOUTS = 6
+const MIN_NAMED_FRACTION = 0.03
+const OTHER_LABEL = "Khác"
+const OTHER_COLOR = "var(--ob-color-text-subtle)"
+
+// `entries` đã xếp lớn trước, `colors` cùng thứ tự.
+function buildCallouts(entries: TagBreakdownEntry[], colors: string[], total: number): CalloutItem[] {
+  const slices = entries.map((entry, i) => ({
+    entry,
+    color: colors[i],
+    fraction: entry.total / total,
+    start: entries.slice(0, i).reduce((sum, e) => sum + e.total, 0) / total,
+  }))
+  const firstUnnamed = slices.findIndex((s, i) => i >= MAX_NAMED_CALLOUTS || s.fraction < MIN_NAMED_FRACTION)
+  const cut = firstUnnamed === -1 ? slices.length : firstUnnamed
+  // Chỉ dư đúng 1 lát thì ghi luôn tên nó: "Khác" của 1 nhãn chỉ giấu tên mà không bớt được chú thích nào.
+  const namedCount = slices.length - cut === 1 ? slices.length : cut
+  const named: CalloutItem[] = slices.slice(0, namedCount).map((s) => ({
+    key: s.entry.label,
+    label: s.entry.label,
+    emoji: s.entry.emoji,
+    fraction: s.fraction,
+    mid: s.start + s.fraction / 2,
+    color: s.color,
+    other: false,
+  }))
+  const rest = slices.slice(namedCount)
+  if (!rest.length) return named
+  const restFraction = rest.reduce((sum, s) => sum + s.fraction, 0)
+  return [
+    ...named,
+    {
+      // Key riêng, không trùng nhãn thật nào kể cả 1 nhãn người dùng tự đặt tên "Khác".
+      key: "__other__",
+      label: OTHER_LABEL,
+      emoji: "⋯",
+      fraction: restFraction,
+      mid: rest[0].start + restFraction / 2,
+      color: OTHER_COLOR,
+      other: true,
+    },
+  ]
 }
 
 // Lỗ giữa donut có đường kính cố định (HOLE_DIAMETER) trong khi số tiền dài ngắn tuỳ ý (chi tiêu
@@ -83,27 +135,77 @@ function pointAtAngle(centerX: number, angle: number, radius: number) {
 }
 
 // Đặt nhãn đúng góc thật của mỗi lát khiến các lát nhỏ nằm cạnh nhau (vd 2% cạnh 8%) có nhãn
-// đè lên nhau — nhất là quanh khu vực nhiều lát nhỏ dồn cục. Gom các nhãn liền kề gần nhau hơn
-// MIN_LABEL_GAP thành 1 cụm rồi rải đều quanh đúng góc trung bình thật của cụm đó, thay vì đẩy
-// dồn về 1 phía (dễ trôi xa khỏi lát thật nếu nhiều lát nhỏ đứng liền nhau).
-const MIN_LABEL_GAP = 0.6 // radian (~34°) — đủ chỗ cho khối nhãn 2 dòng (%/tên) không chồng nhau
+// đè lên nhau — nhất là quanh khu vực nhiều lát nhỏ dồn cục.
+const MIN_LABEL_GAP = 0.6 // radian (~34°) — khoảng cách tối thiểu giữa 2 nhãn liền kề, ở bất kỳ đâu trên vòng
+const MAX_DECLUTTER_PASSES = 400
+const DECLUTTER_STEP = 0.01 // radian — mỗi lượt đẩy 2 nhãn còn đè chữ ra thêm chừng này
+const ANGLE_EPSILON = 1e-9
 
-function declutterAngles(trueAngles: number[]): number[] {
+// Vị trí huy hiệu và chữ của 1 chú thích, so với tâm vòng — dùng chung cho lúc vẽ và lúc kiểm tra 2 chú thích có đè nhau.
+const LABEL_RADIUS = OUTER_R + 24
+const BADGE_RADIUS = 11
+const TEXT_OFFSET = 14
+const PERCENT_FONT = 13
+const NAME_FONT = 11
+// Khối chữ 2 dòng (% ở baseline −6, tên ở baseline +9 so với tâm huy hiệu) chiếm từ ~17px trên tới ~13px dưới tâm.
+const TEXT_TOP = -17
+const TEXT_BOTTOM = 13
+
+interface Box {
+  x1: number
+  x2: number
+  y1: number
+  y2: number
+}
+
+// Lúc render chưa đo được chữ thật — ước lượng bề ngang theo số ký tự, rộng tay (~0,62em/ký tự cho dòng % đậm, ~0,58em
+// cho dòng tên) để ước sai về phía thừa chỗ.
+function calloutTextWidth(percent: string, name: string): number {
+  return Math.max(percent.length * PERCENT_FONT * 0.62, name.length * NAME_FONT * 0.58)
+}
+
+// Chữ nằm bên phải huy hiệu khi huy hiệu ở nửa phải vòng, bên trái khi ở nửa trái — như lúc vẽ.
+function calloutBoxes(angle: number, textWidth: number): Box[] {
+  const x = LABEL_RADIUS * Math.sin(angle)
+  const y = -LABEL_RADIUS * Math.cos(angle)
+  const textX = x >= 0 ? x + TEXT_OFFSET : x - TEXT_OFFSET - textWidth
+  return [
+    { x1: x - BADGE_RADIUS, x2: x + BADGE_RADIUS, y1: y - BADGE_RADIUS, y2: y + BADGE_RADIUS },
+    { x1: textX, x2: textX + textWidth, y1: y + TEXT_TOP, y2: y + TEXT_BOTTOM },
+  ]
+}
+
+function calloutsClash(a: Box[], b: Box[]): boolean {
+  return a.some((p) => b.some((q) => p.x1 < q.x2 && q.x1 < p.x2 && p.y1 < q.y2 && q.y1 < p.y2))
+}
+
+// Giãn nhãn cho mọi cặp liền kề, tính cả cặp nối qua đỉnh vòng (nhãn cuối với nhãn đầu): cặp nào gần hơn MIN_LABEL_GAP,
+// hay còn đè chữ lên nhau, thì đẩy 2 nhãn ra 2 phía bằng nhau, rồi lặp lại tới khi không còn cặp nào vướng. Khoảng góc
+// thôi chưa đủ: ở đỉnh và đáy vòng 2 nhãn đứng ngang hàng, chữ của nhãn này chĩa thẳng vào nhãn kia, nên cần xa hơn hẳn
+// so với 2 bên hông (ở đó nhãn xếp chồng theo chiều dọc). Chỉ giãn 1 lượt (cách cũ: gom cụm rồi rải đều) thì nhãn ngoài
+// cùng của cụm có thể bị đẩy sát vào nhãn kế bên mà không ai sửa lại. Tối đa MAX_NAMED_CALLOUTS + 1 = 7 nhãn nên vòng
+// luôn đủ chỗ; MAX_DECLUTTER_PASSES chỉ để chắc chắn vòng lặp dừng.
+function declutterAngles(trueAngles: number[], textWidths: number[]): number[] {
   const result = [...trueAngles]
-  let i = 0
-  while (i < result.length) {
-    let j = i
-    while (j + 1 < result.length && result[j + 1] - result[j] < MIN_LABEL_GAP) {
-      j++
-    }
-    if (j > i) {
-      const clusterAvg = trueAngles.slice(i, j + 1).reduce((a, b) => a + b, 0) / (j - i + 1)
-      const start = clusterAvg - (MIN_LABEL_GAP * (j - i)) / 2
-      for (let k = i; k <= j; k++) {
-        result[k] = start + MIN_LABEL_GAP * (k - i)
+  const count = result.length
+  if (count < 2) return result
+  for (let pass = 0; pass < MAX_DECLUTTER_PASSES; pass++) {
+    let moved = false
+    for (let i = 0; i < count; i++) {
+      const next = (i + 1) % count
+      const gap = result[next] - result[i] + (next === 0 ? 2 * Math.PI : 0)
+      const short = MIN_LABEL_GAP - gap
+      if (
+        short > ANGLE_EPSILON ||
+        calloutsClash(calloutBoxes(result[i], textWidths[i]), calloutBoxes(result[next], textWidths[next]))
+      ) {
+        const push = Math.max(short, DECLUTTER_STEP) / 2
+        result[i] -= push
+        result[next] += push
+        moved = true
       }
     }
-    i = j + 1
+    if (!moved) break
   }
   return result
 }
@@ -121,48 +223,72 @@ interface RingCalloutsProps {
 // react-hooks/immutability rule chặn reassign biến trong lúc render.
 function RingCallouts({ items, width, centerX }: RingCalloutsProps) {
   const trueAngles = items.map((item) => item.mid * 2 * Math.PI)
-  const labelAngles = declutterAngles(trueAngles)
+  const percents = items.map((item) => `${Math.round(item.fraction * 100)}%`)
+  const labelAngles = declutterAngles(
+    trueAngles,
+    items.map((item, i) => calloutTextWidth(percents[i], item.label))
+  )
 
   return (
-    <svg width={width} height={CHART_HEIGHT} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
-      {items.map(({ fraction, color, entry }, i) => {
+    <svg
+      data-callouts
+      width={width}
+      height={CHART_HEIGHT}
+      style={{ position: "absolute", inset: 0, pointerEvents: "none" }}
+    >
+      {items.map(({ key, label, emoji, color, other }, i) => {
         // Đường nối luôn bám góc THẬT của lát (trỏ đúng vị trí trên vòng); chỉ vị trí nhãn dùng
         // góc đã dời (labelAngle) để tránh chồng lên nhãn bên cạnh.
         const lineStart = pointAtAngle(centerX, trueAngles[i], OUTER_R + 4)
-        const badge = pointAtAngle(centerX, labelAngles[i], OUTER_R + 24)
+        const badge = pointAtAngle(centerX, labelAngles[i], LABEL_RADIUS)
         const isRight = badge.x >= centerX
-        const textX = badge.x + (isRight ? 14 : -14)
+        const textX = badge.x + (isRight ? TEXT_OFFSET : -TEXT_OFFSET)
 
         return (
-          <g key={entry.label}>
+          <g key={key} data-callout={label}>
             <path
               d={`M${lineStart.x},${lineStart.y} L${badge.x},${badge.y}`}
               stroke={color}
               strokeWidth={1.5}
               fill="none"
             />
-            <circle data-testid="tag-badge" cx={badge.x} cy={badge.y} r={11} fill={color} />
-            <text x={badge.x} y={badge.y} textAnchor="middle" dominantBaseline="central" fontSize={12}>
-              {entry.emoji}
+            <circle
+              data-testid={other ? "tag-badge-other" : "tag-badge"}
+              cx={badge.x}
+              cy={badge.y}
+              r={BADGE_RADIUS}
+              fill={color}
+            />
+            {/* "⋯" của chú thích Khác là chữ, không phải emoji có màu sẵn — tô sáng để nổi trên huy hiệu xám. */}
+            <text
+              x={badge.x}
+              y={badge.y}
+              textAnchor="middle"
+              dominantBaseline="central"
+              fontSize={12}
+              fontWeight={other ? 700 : undefined}
+              fill={other ? "var(--ob-color-surface)" : undefined}
+            >
+              {emoji}
             </text>
             <text
               x={textX}
               y={badge.y - 6}
               textAnchor={isRight ? "start" : "end"}
-              fontSize={13}
+              fontSize={PERCENT_FONT}
               fontWeight={700}
               fill={color}
             >
-              {Math.round(fraction * 100)}%
+              {percents[i]}
             </text>
             <text
               x={textX}
               y={badge.y + 9}
               textAnchor={isRight ? "start" : "end"}
-              fontSize={11}
+              fontSize={NAME_FONT}
               fill="var(--ob-color-text-subtle)"
             >
-              {entry.label}
+              {label}
             </text>
           </g>
         )
@@ -179,13 +305,12 @@ function TagBreakdownChart({ data, colors: tagColors }: TagBreakdownChartProps) 
     return <p className="text-[13.5px] text-[var(--ob-color-text-subtle)]">Chưa có khoản chi nào để thống kê.</p>
   }
 
-  const total = data.reduce((sum, entry) => sum + entry.total, 0)
-  const colors = data.map((entry, i) => tagColors?.get(entry.label) ?? CHART_PALETTE[i % CHART_PALETTE.length])
-  const items: CalloutItem[] = data.map((entry, i) => {
-    const fraction = entry.total / total
-    const before = data.slice(0, i).reduce((sum, e) => sum + e.total, 0) / total
-    return { fraction, mid: before + fraction / 2, color: colors[i], entry }
-  })
+  // Lớn trước, nhỏ sau theo chiều kim đồng hồ từ đỉnh vòng (thứ tự ApexCharts vẽ lát): các lát nhỏ dồn liền nhau ở cuối
+  // vòng để gom được thành 1 chú thích "Khác", thay vì nằm rải rác chen giữa các lát lớn như khi theo thứ tự ghi khoản chi.
+  const sorted = [...data].sort((a, b) => b.total - a.total)
+  const total = sorted.reduce((sum, entry) => sum + entry.total, 0)
+  const colors = sorted.map((entry, i) => tagColors?.get(entry.label) ?? CHART_PALETTE[i % CHART_PALETTE.length])
+  const items = buildCallouts(sorted, colors, total)
   const centerX = width / 2
 
   return (
@@ -194,9 +319,9 @@ function TagBreakdownChart({ data, colors: tagColors }: TagBreakdownChartProps) 
         type="donut"
         width={width}
         height={CHART_HEIGHT}
-        series={data.map((entry) => entry.total)}
+        series={sorted.map((entry) => entry.total)}
         options={{
-          labels: data.map((entry) => entry.label),
+          labels: sorted.map((entry) => entry.label),
           colors,
           legend: { show: false },
           dataLabels: { enabled: false },
@@ -233,4 +358,4 @@ function TagBreakdownChart({ data, colors: tagColors }: TagBreakdownChartProps) 
   )
 }
 
-export { TagBreakdownChart }
+export { TagBreakdownChart, MIN_LABEL_GAP }
