@@ -47,9 +47,11 @@ function buildTimeline(state: LifePlanState, planFilter: number | null, today: s
   return entries
 }
 
-// Tổng dung lượng ảnh đã đưa lên Cloudinary, tính từ kích thước lưu kèm mỗi ảnh trên máy.
+// Tổng dung lượng ảnh đã đưa lên Cloudinary, tính từ kích thước lưu kèm mỗi ảnh trên máy. Đếm theo mã ảnh: 1 ảnh
+// nhiều ghi chép cùng dùng chỉ nằm 1 lần trên Cloudinary.
 function imageBytesUsed(state: LifePlanState): number {
-  return state.notes.reduce((sum, note) => sum + note.images.reduce((noteSum, image) => noteSum + image.bytes, 0), 0)
+  const bytesById = new Map(state.notes.flatMap((note) => note.images.map((image) => [image.id, image.bytes] as const)))
+  return [...bytesById.values()].reduce((sum, bytes) => sum + bytes, 0)
 }
 
 // Những ảnh trong `ids` mà không ghi chép nào trong `notes` còn trỏ tới, giữ thứ tự của `ids`. 2 ghi chép có thể dùng

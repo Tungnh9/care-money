@@ -163,6 +163,15 @@ describe("imageBytesUsed", () => {
     expect(imageBytesUsed(state)).toBe(450_500)
   })
 
+  it("counts a photo two notes share only once, as it takes space on Cloudinary once", () => {
+    const state = {
+      notes: [note({ id: 1, images: [photo(150_000), photo(250_000)] }), note({ id: 2, images: [photo(150_000)] })],
+      plans: [],
+    }
+
+    expect(imageBytesUsed(state)).toBe(400_000)
+  })
+
   it("is zero with no photos at all", () => {
     expect(imageBytesUsed({ notes: [note({ id: 1 })], plans: [] })).toBe(0)
   })
