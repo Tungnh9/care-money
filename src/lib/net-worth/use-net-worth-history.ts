@@ -40,19 +40,29 @@ function useNetWorthHistory() {
   }, [])
   useStorageSync(NET_WORTH_HISTORY_KEY, reload)
 
+  // Cả 2 hàm ghi storage TRƯỚC rồi mới đổi ref/state: ghi lỗi (bộ nhớ đầy) thì ref và màn hình vẫn khớp đúng thứ
+  // đang lưu, không chạy trước nó.
   const recordSnapshot = useCallback((net: number, savingsTotal: number) => {
     const current = historyRef.current
     const next = appendSnapshot(current, { date: dayKey(), net, savingsTotal })
     if (next === current) return
+    try {
+      setStoredNetWorthHistory(next)
+    } catch {
+      // Gọi tự động từ effect của Tổng quan, không do bấm: văng lỗi ra effect là sập cả trang, lần mở nào cũng
+      // sập. Bỏ qua điểm hôm nay — ref chưa đổi nên lần gọi sau (số liệu đổi, lần mở trang sau) ghi lại.
+      return
+    }
     historyRef.current = next
     setHistory(next)
-    setStoredNetWorthHistory(next)
   }, [])
 
+  // Khôi phục bản sao / xoá dữ liệu ở Cài đặt: ghi lỗi thì để lỗi văng ra (nơi gọi cần nó để trả mọi key về như
+  // cũ), màn hình chưa đổi gì.
   const replaceHistory = useCallback((next: NetWorthHistory) => {
+    setStoredNetWorthHistory(next)
     historyRef.current = next
     setHistory(next)
-    setStoredNetWorthHistory(next)
   }, [])
 
   return { history, recordSnapshot, replaceHistory }

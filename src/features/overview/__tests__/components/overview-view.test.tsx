@@ -277,3 +277,31 @@ describe("OverviewView", () => {
     expect(getStoredNetWorthHistory()[0].savingsTotal).toBe(1_000_000)
   })
 })
+
+describe("OverviewView — bộ nhớ đầy", () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(new Date(2026, 7, 14, 9, 0))
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+
+  it("still opens when today's net-worth snapshot cannot be saved", async () => {
+    const { getStoredNetWorthHistory, NET_WORTH_HISTORY_KEY } =
+      await import("@/lib/net-worth/net-worth-history-storage")
+    const realSetItem = Storage.prototype.setItem
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation((key: string, value: string) => {
+      if (key === NET_WORTH_HISTORY_KEY) throw new DOMException("Quota exceeded", "QuotaExceededError")
+      realSetItem.call(window.localStorage, key, value)
+    })
+
+    render(<OverviewView vocab={VOCAB} grammar={GRAMMAR} />)
+
+    await waitFor(() => expect(screen.getByText("Tài chính")).toBeInTheDocument())
+    expect(getStoredNetWorthHistory()).toEqual([])
+  })
+})

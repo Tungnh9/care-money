@@ -127,3 +127,68 @@ describe("useNetWorthHistory — dữ liệu do tab khác ghi", () => {
     ])
   })
 })
+
+describe("useNetWorthHistory — không ghi được (bộ nhớ đầy)", () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(new Date(2026, 8, 25, 9, 0))
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+
+  function failEveryWrite() {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Quota exceeded", "QuotaExceededError")
+    })
+  }
+
+  it("recordSnapshot does not throw and keeps the history equal to what is stored when the write fails", async () => {
+    setStoredNetWorthHistory([{ date: "2026-09-24", net: 1, savingsTotal: 1 }])
+    const { result } = renderHook(() => useNetWorthHistory())
+    await waitFor(() => expect(result.current.history).toHaveLength(1))
+    failEveryWrite()
+
+    act(() => {
+      result.current.recordSnapshot(10_000_000, 5_000_000)
+    })
+
+    expect(result.current.history).toEqual([{ date: "2026-09-24", net: 1, savingsTotal: 1 }])
+    expect(getStoredNetWorthHistory()).toEqual([{ date: "2026-09-24", net: 1, savingsTotal: 1 }])
+  })
+
+  it("saves today's snapshot on the next call after a failed write, instead of believing it was saved", async () => {
+    const { result } = renderHook(() => useNetWorthHistory())
+    await waitFor(() => expect(result.current.history).toEqual([]))
+    vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+      throw new DOMException("Quota exceeded", "QuotaExceededError")
+    })
+
+    act(() => {
+      result.current.recordSnapshot(10_000_000, 5_000_000)
+    })
+    act(() => {
+      result.current.recordSnapshot(10_000_000, 5_000_000)
+    })
+
+    const today = { date: "2026-09-25", net: 10_000_000, savingsTotal: 5_000_000 }
+    expect(getStoredNetWorthHistory()).toEqual([today])
+    expect(result.current.history).toEqual([today])
+  })
+
+  it("replaceHistory lets a failed write throw and leaves the history unchanged, so a restore can roll back", async () => {
+    setStoredNetWorthHistory([{ date: "2026-09-24", net: 1, savingsTotal: 1 }])
+    const { result } = renderHook(() => useNetWorthHistory())
+    await waitFor(() => expect(result.current.history).toHaveLength(1))
+    failEveryWrite()
+
+    act(() => {
+      expect(() => result.current.replaceHistory([{ date: "2026-09-01", net: 9, savingsTotal: 9 }])).toThrow()
+    })
+
+    expect(result.current.history).toEqual([{ date: "2026-09-24", net: 1, savingsTotal: 1 }])
+  })
+})
