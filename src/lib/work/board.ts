@@ -9,6 +9,10 @@ const DEFAULT_COLUMNS: WorkColumn[] = [
   { id: 3, title: "Hoàn thành" },
 ]
 
+// Bảng luôn có ít nhất 2 cột: cột đầu nhận việc mới và việc bỏ tick, cột cuối là cột "đã xong". Chỉ 1 cột thì cột đó
+// vừa là đầu vừa là cuối — việc vừa thêm đã "xong", bỏ tick không đưa được việc ra khỏi cột.
+const MIN_COLUMNS = 2
+
 function columnTasks(state: WorkState, columnId: number): WorkTask[] {
   return state.tasks.filter((t) => t.columnId === columnId)
 }
@@ -60,18 +64,23 @@ function renameColumn(state: WorkState, columnId: number, title: string): WorkSt
   return { ...state, columns: state.columns.map((c) => (c.id === columnId ? { ...c, title: clean } : c)) }
 }
 
+// Cột cuối ("đã xong") luôn đứng cuối: không đưa nó lên, không đưa cột khác xuống thế chỗ nó. Đổi cột cuối là đổi
+// trạng thái mọi việc của 2 cột — việc rời cột cuối mất ngày xong, việc vào thì nhận ngày hôm nay, không lấy lại được.
 function moveColumn(state: WorkState, columnId: number, delta: -1 | 1, today: string): WorkState {
   const from = state.columns.findIndex((c) => c.id === columnId)
   const to = from + delta
-  if (from < 0 || to < 0 || to >= state.columns.length) return state
+  const last = state.columns.length - 1
+  if (from < 0 || to < 0 || from === last || to >= last) return state
   const columns = [...state.columns]
   ;[columns[from], columns[to]] = [columns[to], columns[from]]
   return { ...state, columns, tasks: rebuild(columns, listsOf(state), today) }
 }
 
-// Thẻ của cột bị xoá dồn xuống cuối cột đầu tiên còn lại; không bao giờ xoá cột cuối cùng còn lại.
+// Thẻ của cột bị xoá dồn xuống cuối cột đầu tiên còn lại. Không xoá cột cuối ("đã xong" — việc trong đó sẽ mất ngày
+// xong, cột trước nó thành "đã xong" thay) và không xoá khi bảng chỉ còn MIN_COLUMNS cột.
 function removeColumn(state: WorkState, columnId: number, today: string): WorkState {
-  if (state.columns.length <= 1 || !state.columns.some((c) => c.id === columnId)) return state
+  const index = state.columns.findIndex((c) => c.id === columnId)
+  if (index < 0 || index === state.columns.length - 1 || state.columns.length <= MIN_COLUMNS) return state
   const columns = state.columns.filter((c) => c.id !== columnId)
   const lists = listsOf(state)
   const orphans = lists.get(columnId) ?? []
@@ -80,4 +89,4 @@ function removeColumn(state: WorkState, columnId: number, today: string): WorkSt
   return { ...state, columns, tasks: rebuild(columns, lists, today) }
 }
 
-export { DEFAULT_COLUMNS, addColumn, columnTasks, moveColumn, moveTask, removeColumn, renameColumn }
+export { DEFAULT_COLUMNS, MIN_COLUMNS, addColumn, columnTasks, moveColumn, moveTask, removeColumn, renameColumn }

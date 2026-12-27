@@ -117,12 +117,11 @@ describe("moveColumn", () => {
     expect(moveColumn(board(), 1, 1, TODAY).columns.map((c) => c.id)).toEqual([2, 1, 3])
   })
 
-  it("re-evaluates done cards when a different column becomes last", () => {
-    const next = moveColumn(board(), 2, 1, TODAY)
+  it("never moves the done column, nor another column into its place, so no finish date is rewritten", () => {
+    const state = board()
 
-    expect(next.columns.map((c) => c.id)).toEqual([1, 3, 2])
-    expect(next.tasks.find((t) => t.id === 3)).toMatchObject({ done: true, doneAt: TODAY })
-    expect(next.tasks.find((t) => t.id === 4)).toMatchObject({ done: false, doneAt: null })
+    expect(moveColumn(state, 3, -1, TODAY)).toBe(state)
+    expect(moveColumn(state, 2, 1, TODAY)).toBe(state)
   })
 
   it("does nothing at either end", () => {
@@ -145,17 +144,16 @@ describe("removeColumn", () => {
     expect(ids(removeColumn(board(), 1, TODAY), 2)).toEqual([3, 1, 2])
   })
 
-  it("never removes the only column left", () => {
-    const one = { ...board(), columns: [DEFAULT_COLUMNS[0]], tasks: [task({ id: 1 })] }
+  it("never removes the done column, so its cards keep their finish dates", () => {
+    const state = board()
 
-    expect(removeColumn(one, 1, TODAY)).toBe(one)
+    expect(removeColumn(state, 3, TODAY)).toBe(state)
   })
 
-  it("re-evaluates done cards when the done column is removed", () => {
-    const next = removeColumn(board(), 3, TODAY)
+  it("keeps at least 2 columns: neither column of a 2-column board can be removed", () => {
+    const two = { ...board(), columns: [DEFAULT_COLUMNS[0], DEFAULT_COLUMNS[2]], tasks: [task({ id: 1 })] }
 
-    // Cột 2 thành cột cuối → thẻ 3 xong; thẻ 4 dồn về cột 1 → chưa xong.
-    expect(next.tasks.find((t) => t.id === 3)).toMatchObject({ done: true, doneAt: TODAY })
-    expect(next.tasks.find((t) => t.id === 4)).toMatchObject({ columnId: 1, done: false, doneAt: null })
+    expect(removeColumn(two, 1, TODAY)).toBe(two)
+    expect(removeColumn(two, 3, TODAY)).toBe(two)
   })
 })
