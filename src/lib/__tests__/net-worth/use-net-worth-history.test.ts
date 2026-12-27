@@ -91,6 +91,28 @@ describe("useNetWorthHistory", () => {
     ])
     expect(getStoredNetWorthHistory()[3]).toEqual({ date: "2026-09-25", net: 9_999_999, savingsTotal: 8_888_888 })
   })
+
+  it("keeps one entry for today, in date order, when a restored history already has a later date", async () => {
+    setStoredNetWorthHistory([
+      { date: "2026-09-20", net: 1, savingsTotal: 1 },
+      { date: "2026-09-28", net: 2, savingsTotal: 2 },
+    ])
+    const { result } = renderHook(() => useNetWorthHistory())
+    await waitFor(() => expect(result.current.history).toHaveLength(2))
+
+    act(() => {
+      result.current.recordSnapshot(5, 5)
+    })
+    act(() => {
+      result.current.recordSnapshot(6, 6)
+    })
+
+    expect(getStoredNetWorthHistory()).toEqual([
+      { date: "2026-09-20", net: 1, savingsTotal: 1 },
+      { date: "2026-09-25", net: 6, savingsTotal: 6 },
+      { date: "2026-09-28", net: 2, savingsTotal: 2 },
+    ])
+  })
 })
 
 describe("useNetWorthHistory — dữ liệu do tab khác ghi", () => {

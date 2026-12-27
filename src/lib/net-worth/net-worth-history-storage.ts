@@ -21,9 +21,12 @@ const netWorthSnapshotSchema: z.ZodType<NetWorthSnapshot> = z.object({
 })
 
 // Tách riêng để data-transfer.ts (import/export/đồng bộ cloud) dùng lại đúng 1 quy tắc lọc
-// từng phần tử, thay vì tự viết lại logic validate ở nơi khác.
+// từng phần tử, thay vì tự viết lại logic validate ở nơi khác. Xếp lại theo ngày tăng dần (sort ổn định — 2 điểm
+// cùng ngày giữ thứ tự gốc): biểu đồ, dự báo và appendSnapshot coi điểm cuối là mới nhất, mà bản sao sửa tay hay
+// lịch sử đã lỡ ghi lệch (điểm hôm nay nối sau 1 điểm ngày tương lai) không theo thứ tự đó. date luôn đúng dạng
+// YYYY-MM-DD nên so chuỗi là so ngày.
 function parseNetWorthHistory(value: unknown): NetWorthHistory {
-  return safeArray(netWorthSnapshotSchema, value)
+  return safeArray(netWorthSnapshotSchema, value).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
 }
 
 function getStoredNetWorthHistory(): NetWorthHistory {

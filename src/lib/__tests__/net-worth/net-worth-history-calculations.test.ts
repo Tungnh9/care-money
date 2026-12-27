@@ -1,25 +1,15 @@
 import { describe, it, expect } from "vitest"
 
-import { shouldRecordSnapshot, appendSnapshot } from "@/lib/net-worth/net-worth-history-calculations"
+import { appendSnapshot } from "@/lib/net-worth/net-worth-history-calculations"
 import type { NetWorthSnapshot } from "@/lib/net-worth/net-worth-history-storage"
 
-describe("shouldRecordSnapshot", () => {
-  it("returns true when history is empty", () => {
-    expect(shouldRecordSnapshot([], "2026-09-21")).toBe(true)
-  })
-
-  it("returns false when the last entry is already today", () => {
-    const history: NetWorthSnapshot[] = [{ date: "2026-09-21", net: 1, savingsTotal: 1 }]
-    expect(shouldRecordSnapshot(history, "2026-09-21")).toBe(false)
-  })
-
-  it("returns true when the last entry is an earlier day", () => {
-    const history: NetWorthSnapshot[] = [{ date: "2026-09-20", net: 1, savingsTotal: 1 }]
-    expect(shouldRecordSnapshot(history, "2026-09-21")).toBe(true)
-  })
-})
-
 describe("appendSnapshot", () => {
+  it("starts an empty history with the first snapshot", () => {
+    expect(appendSnapshot([], { date: "2026-09-21", net: 1, savingsTotal: 1 })).toEqual([
+      { date: "2026-09-21", net: 1, savingsTotal: 1 },
+    ])
+  })
+
   it("appends a new snapshot when today is not yet recorded", () => {
     const history: NetWorthSnapshot[] = [{ date: "2026-09-20", net: 1_000, savingsTotal: 500 }]
     const next = appendSnapshot(history, { date: "2026-09-21", net: 1_100, savingsTotal: 550 })
@@ -60,5 +50,30 @@ describe("appendSnapshot", () => {
     expect(next[0]).toEqual({ date: "2026-09-19", net: 1, savingsTotal: 1 })
     expect(next[1]).toEqual({ date: "2026-09-20", net: 2, savingsTotal: 2 })
     expect(next[2]).toEqual({ date: "2026-09-21", net: 3, savingsTotal: 3 })
+  })
+
+  it("puts a new day before a later-dated entry (backup from a device whose clock ran ahead), not after it", () => {
+    const history: NetWorthSnapshot[] = [
+      { date: "2026-09-19", net: 1, savingsTotal: 1 },
+      { date: "2026-09-30", net: 9, savingsTotal: 9 },
+    ]
+    const next = appendSnapshot(history, { date: "2026-09-21", net: 2, savingsTotal: 2 })
+
+    expect(next.map((entry) => entry.date)).toEqual(["2026-09-19", "2026-09-21", "2026-09-30"])
+  })
+
+  it("updates that day's entry in place even when a later-dated entry follows it", () => {
+    const history: NetWorthSnapshot[] = [
+      { date: "2026-09-19", net: 1, savingsTotal: 1 },
+      { date: "2026-09-21", net: 2, savingsTotal: 2 },
+      { date: "2026-09-30", net: 9, savingsTotal: 9 },
+    ]
+
+    expect(appendSnapshot(history, { date: "2026-09-21", net: 2, savingsTotal: 2 })).toBe(history)
+    expect(appendSnapshot(history, { date: "2026-09-21", net: 3, savingsTotal: 3 })).toEqual([
+      { date: "2026-09-19", net: 1, savingsTotal: 1 },
+      { date: "2026-09-21", net: 3, savingsTotal: 3 },
+      { date: "2026-09-30", net: 9, savingsTotal: 9 },
+    ])
   })
 })
