@@ -19,6 +19,7 @@ import { DEFAULT_LIFE_PLAN_STATE, type LifePlanState } from "@/lib/life-plan/lif
 import { clearImageCache } from "@/lib/life-plan/image-cache"
 import { clearJournalDraft } from "@/lib/journal/journal-draft-storage"
 import { clearSyncSecret } from "@/lib/sync-secret-storage"
+import { downloadBlob } from "@/lib/download-file"
 import {
   BACKUP_STATUS_KEY,
   clearBackupStatus,
@@ -319,13 +320,8 @@ function useDataManagement({
     const payload = buildExportPayload(readLocalSnapshot(), now.toISOString())
     const fingerprint = dataFingerprint()
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" })
-    const url = URL.createObjectURL(blob)
     const name = exportFileName(payload.exportedAt)
-    const link = document.createElement("a")
-    link.href = url
-    link.download = name
-    link.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
+    downloadBlob(name, blob)
 
     // Hoàn tác sau khi xuất sẽ trả cả trạng thái sao lưu về trước lần xuất — thôi hẳn cho gọn.
     setUndo(null)

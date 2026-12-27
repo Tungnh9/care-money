@@ -46,8 +46,15 @@ vi.mock("@/lib/life-plan/image-cache", () => ({
   putCachedImage: vi.fn(),
 }))
 
+// Bọc hàm thật: các test đọc file xuất qua URL.createObjectURL (giả ở beforeEach) vẫn chạy như cũ.
+vi.mock("@/lib/download-file", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/download-file")>()
+  return { downloadBlob: vi.fn(actual.downloadBlob) }
+})
+
 import { listCloudVersions, pushSnapshot, pullSnapshot } from "../../api"
 import { clearImageCache } from "@/lib/life-plan/image-cache"
+import { downloadBlob } from "@/lib/download-file"
 
 const WRITE_FAILED =
   "Không ghi được dữ liệu vào máy (bộ nhớ trình duyệt có thể đã đầy). Dữ liệu trên máy vẫn giữ nguyên như trước."
@@ -180,6 +187,20 @@ describe("useDataManagement", () => {
     expect(result.current.exported?.file).toMatch(/^orange-banana-\d{4}-\d{2}-\d{2}\.json$/)
     expect(result.current.exported?.size).toMatch(/KB$/)
     expect(result.current.imported).toBeNull()
+  })
+
+  it("exportData downloads the JSON file through the shared downloadBlob helper", () => {
+    vi.mocked(downloadBlob).mockClear()
+    const { result } = renderDataManagement()
+
+    act(() => {
+      result.current.exportData()
+    })
+
+    expect(downloadBlob).toHaveBeenCalledTimes(1)
+    const [name, blob] = vi.mocked(downloadBlob).mock.calls[0]
+    expect(name).toBe(result.current.exported?.file)
+    expect(blob.type).toBe("application/json")
   })
 
   it("importData stages a valid backup and replaces nothing until confirmRestore", async () => {
