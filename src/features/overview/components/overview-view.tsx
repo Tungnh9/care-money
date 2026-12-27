@@ -8,7 +8,12 @@ import { getGoals } from "@/lib/goals/get-goals"
 import { useCarGoalFund } from "@/lib/goals/use-car-goal-fund"
 import { useJournal } from "@/lib/journal/use-journal"
 import { useBudget } from "@/lib/budget/use-budget"
-import { remainingToSettle, salaryForMonth, totalExpensesForMonth } from "@/lib/budget/budget-calculations"
+import {
+  otherIncomeForMonth,
+  remainingToSettle,
+  salaryForMonth,
+  totalExpensesForMonth,
+} from "@/lib/budget/budget-calculations"
 import { useStudy } from "@/lib/study/use-study"
 import { ensureReviewStates, getTodayQueue } from "@/lib/study/srs-calculations"
 import type { GrammarEntry, VocabEntry } from "@/lib/study/types"
@@ -85,6 +90,7 @@ function OverviewView({ vocab, grammar }: OverviewViewProps) {
 
   const currentMonth = monthKey()
   const monthSalary = salaryForMonth(salaries, currentMonth)
+  const monthOtherIncome = otherIncomeForMonth(incomes, currentMonth)
   const monthSpent = totalExpensesForMonth(expenses, currentMonth)
   const monthRemaining = remainingToSettle(salaries, expenses, settlements, incomes, currentMonth)
 
@@ -176,7 +182,12 @@ function OverviewView({ vocab, grammar }: OverviewViewProps) {
             }
             href="/budget"
           />
-          <BudgetSummarySection salary={monthSalary} spent={monthSpent} remaining={monthRemaining} />
+          <BudgetSummarySection
+            salary={monthSalary}
+            otherIncome={monthOtherIncome}
+            spent={monthSpent}
+            remaining={monthRemaining}
+          />
         </>
       ) : null}
 

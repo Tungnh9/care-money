@@ -5,19 +5,24 @@ import { formatMoney } from "@/lib/format"
 
 interface BudgetSummarySectionProps {
   salary: number
+  // Tổng khoản thu ngoài lương của tháng (thưởng, làm thêm…) — không truyền là 0.
+  otherIncome?: number
   spent: number
   remaining: number
 }
 
-function BudgetSummarySection({ salary, spent, remaining }: BudgetSummarySectionProps) {
+function BudgetSummarySection({ salary, otherIncome = 0, spent, remaining }: BudgetSummarySectionProps) {
   const { hidden } = useMoneyVisibility()
+  // Mốc của thẻ là thu nhập cả tháng = lương + khoản thu khác, cùng mốc với số dư/thiếu (remainingToSettle). Tháng
+  // không có khoản thu khác thì đúng bằng lương và chữ vẫn ghi "trên lương" như trước.
+  const income = salary + otherIncome
   const isSurplus = remaining >= 0
-  const overBudget = salary > 0 && spent > salary
-  // Thanh progress chỉ thể hiện % LƯƠNG đã chi tới giờ (spent/salary) — không dùng "remaining" để
+  const overBudget = income > 0 && spent > income
+  // Thanh progress chỉ thể hiện % THU NHẬP đã chi tới giờ (spent/income) — không dùng "remaining" để
   // tính vì remaining đã trừ luôn các khoản tất toán giữa tháng (gửi/rút quỹ), nên spent+remaining
-  // chưa chắc bằng salary. Số dư/thiếu hiển thị ở delta bên dưới vẫn dùng đúng remaining thật,
+  // chưa chắc bằng income. Số dư/thiếu hiển thị ở delta bên dưới vẫn dùng đúng remaining thật,
   // khớp với hint "dư/thiếu" đã hiện ở SectionHead phía trên card này.
-  const headroom = Math.max(0, salary - spent)
+  const headroom = Math.max(0, income - spent)
 
   return (
     <div className="ob-card-grid flex flex-wrap gap-5">
@@ -30,10 +35,12 @@ function BudgetSummarySection({ salary, spent, remaining }: BudgetSummarySection
           >
             {isSurplus ? "▲" : "▼"} {formatMoney(Math.abs(remaining), hidden)}
           </span>
-          <span className="text-[var(--ob-color-text-subtle)]">trên lương {formatMoney(salary, hidden)}</span>
+          <span className="text-[var(--ob-color-text-subtle)]">
+            trên {otherIncome > 0 ? "thu nhập" : "lương"} {formatMoney(income, hidden)}
+          </span>
         </p>
         <div className="mt-5 flex h-2 gap-1.5 overflow-hidden rounded-[var(--ob-radius-pill)]">
-          {salary <= 0 ? (
+          {income <= 0 ? (
             <span className="flex-1" style={{ background: "var(--ob-color-border)" }} />
           ) : overBudget ? (
             <span data-testid="segment-spent" className="flex-1" style={{ background: "var(--ob-color-expense)" }} />
@@ -44,7 +51,7 @@ function BudgetSummarySection({ salary, spent, remaining }: BudgetSummarySection
             </>
           )}
         </div>
-        {salary > 0 ? (
+        {income > 0 ? (
           <div className="mt-2.5 flex flex-wrap gap-3.5 text-xs text-[var(--ob-color-text-subtle)]">
             <span className="inline-flex items-center gap-1.5">
               <span className="size-2 rounded-full" style={{ background: "var(--ob-color-expense)" }} />

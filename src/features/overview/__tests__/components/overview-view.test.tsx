@@ -90,6 +90,27 @@ describe("OverviewView", () => {
     expect(card).not.toHaveTextContent(formatMoney(12_000_000))
   })
 
+  it("counts this month's other income into the Chi tiêu tháng này card and the section hint", async () => {
+    setStoredBudget({
+      ...DEFAULT_BUDGET_STATE,
+      salaries: [{ month: "2026-08", amount: 20_000_000 }],
+      expenses: [{ id: 1, dayKey: "2026-08-05", amount: 5_000_000, tag: null }],
+      incomes: [
+        { id: 1, dayKey: "2026-08-10", amount: 3_000_000, source: "bonus" },
+        { id: 2, dayKey: "2026-07-31", amount: 9_000_000, source: "side-job" },
+      ],
+    })
+
+    render(<OverviewView vocab={VOCAB} grammar={GRAMMAR} />)
+
+    await waitFor(() => expect(screen.getByText("Chi tiêu tháng này")).toBeInTheDocument())
+    const card = screen.getByText("Chi tiêu tháng này").closest("section") as HTMLElement
+    await waitFor(() => expect(within(card).getByText(`trên thu nhập ${formatMoney(23_000_000)}`)).toBeInTheDocument())
+    // 20tr lương + 3tr thưởng tháng 8 − 5tr đã chi; khoản làm thêm 31/07 thuộc tháng trước.
+    expect(within(card).getByText(formatMoney(18_000_000), { exact: false })).toBeInTheDocument()
+    expect(screen.getByText(`dư ${formatMoney(18_000_000)}`)).toBeInTheDocument()
+  })
+
   it("hides the budget section when the chitieu module is turned off", async () => {
     setStoredSettings({
       ...DEFAULT_SETTINGS,

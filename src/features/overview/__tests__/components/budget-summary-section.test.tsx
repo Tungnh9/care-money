@@ -75,4 +75,23 @@ describe("BudgetSummarySection", () => {
     expect(screen.queryByText("Đã chi")).not.toBeInTheDocument()
     expect(screen.queryByText("Còn lại")).not.toBeInTheDocument()
   })
+
+  it("measures spending against salary plus other income, and says trên thu nhập", () => {
+    render(<BudgetSummarySection salary={5_000_000} otherIncome={2_000_000} spent={6_000_000} remaining={1_000_000} />)
+
+    expect(screen.getByText(`trên thu nhập ${formatMoney(7_000_000)}`)).toBeInTheDocument()
+    expect(screen.queryByText(/trên lương/)).not.toBeInTheDocument()
+    // Đã chi 6tr vượt riêng lương 5tr nhưng chưa vượt 7tr thu nhập: thanh vẫn còn phần "Còn lại".
+    expect(screen.getByTestId("segment-spent")).toBeInTheDocument()
+    expect(screen.getByTestId("segment-headroom")).toBeInTheDocument()
+    expect(screen.getByText("Còn lại")).toBeInTheDocument()
+  })
+
+  it("draws the bar from other income alone when the month has no salary", () => {
+    render(<BudgetSummarySection salary={0} otherIncome={1_000_000} spent={400_000} remaining={600_000} />)
+
+    expect(screen.getByText(`trên thu nhập ${formatMoney(1_000_000)}`)).toBeInTheDocument()
+    expect(screen.getByTestId("segment-headroom")).toBeInTheDocument()
+    expect(screen.getByText("Đã chi")).toBeInTheDocument()
+  })
 })
