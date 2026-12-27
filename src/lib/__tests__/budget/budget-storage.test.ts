@@ -474,6 +474,20 @@ describe("incomes", () => {
       { id: 2, dayKey: "2026-09-06", amount: 400_000, source: "gift" },
     ])
   })
+
+  it("reads an income saved under the dropped Lãi/cổ tức source as Khác, keeping its amount and note", () => {
+    window.localStorage.setItem(
+      BUDGET_STORAGE_KEY,
+      JSON.stringify({
+        ...DEFAULT_BUDGET_STATE,
+        incomes: [{ id: 1, dayKey: "2026-12-01", amount: 320_000, source: "interest", note: "Lãi tiết kiệm" }],
+      })
+    )
+
+    expect(getStoredBudget().incomes).toEqual([
+      { id: 1, dayKey: "2026-12-01", amount: 320_000, source: "other", note: "Lãi tiết kiệm" },
+    ])
+  })
 })
 
 describe("recurring expenses", () => {

@@ -8,7 +8,7 @@ import { IncomeCard } from "../../components/income-card"
 
 const BONUS: Income = { id: 1, dayKey: "2026-09-05", amount: 2_000_000, source: "bonus", note: "Thưởng quý" }
 const SIDE_JOB: Income = { id: 2, dayKey: "2026-09-12", amount: 500_000, source: "side-job" }
-const INTEREST: Income = { id: 3, dayKey: "2026-09-05", amount: 120_000, source: "interest" }
+const GIFT: Income = { id: 3, dayKey: "2026-09-05", amount: 120_000, source: "gift" }
 
 const addButton = () => screen.getByRole("button", { name: "Thêm khoản thu" })
 
@@ -60,13 +60,13 @@ describe("IncomeCard", () => {
   })
 
   it("lists the incomes newest first with source, day, note and a green plus amount, then their total", () => {
-    render(<IncomeCard incomes={[BONUS, SIDE_JOB, INTEREST]} onAdd={vi.fn()} onRemove={vi.fn()} />)
+    render(<IncomeCard incomes={[BONUS, SIDE_JOB, GIFT]} onAdd={vi.fn()} onRemove={vi.fn()} />)
 
     const rows = screen.getAllByTestId("income-row")
     // 12/09 trước; 2 khoản cùng 05/09 thì khoản ghi sau (id lớn hơn) trước.
     expect(rows.map((row) => row.querySelector("[data-income-source]")?.textContent)).toEqual([
       "Làm thêm",
-      "Lãi/cổ tức",
+      "Được cho",
       "Thưởng",
     ])
     expect(within(rows[0]).getByText("12/09")).toBeInTheDocument()

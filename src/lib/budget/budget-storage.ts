@@ -56,13 +56,13 @@ const settlementSchema: z.ZodType<Settlement> = z.object({
   fundRemoved: z.boolean().optional().catch(undefined),
 })
 
-// Khoản thu là tiền thật đã nhận: nguồn lạ (bản sao từ 1 bản app mới hơn có thêm nguồn) đọc thành "Khác", ghi chú
-// hỏng thì chỉ mất ghi chú — không bỏ cả khoản thu.
+// Khoản thu là tiền thật đã nhận: nguồn lạ (bản sao từ 1 bản app mới hơn có thêm nguồn, hay "interest" — nguồn
+// "Lãi/cổ tức" đã bỏ) đọc thành "Khác", ghi chú hỏng thì chỉ mất ghi chú — không bỏ cả khoản thu.
 const incomeSchema: z.ZodType<Income> = z.object({
   id: z.number(),
   dayKey: z.string(),
   amount: z.number().int().nonnegative(),
-  source: z.enum(["bonus", "side-job", "interest", "gift", "other"]).catch("other"),
+  source: z.enum(["bonus", "side-job", "gift", "other"]).catch("other"),
   note: z.string().optional().catch(undefined),
 })
 

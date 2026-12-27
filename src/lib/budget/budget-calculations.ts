@@ -52,12 +52,11 @@ function hasSalaryRecord(salaries: MonthlySalary[], month: string): boolean {
 }
 
 // Nhãn và emoji của từng nguồn thu ngoài lương: Income chỉ lưu key, chỗ hiển thị tra bảng này. Thứ tự key là thứ tự
-// các nút chọn nguồn ở thẻ "Thu nhập khác tháng này".
+// các nút chọn nguồn ở hộp "Ghi khoản thu khác".
 const INCOME_SOURCES: Record<Income["source"], { label: string; emoji: string }> = {
   bonus: { label: "Thưởng", emoji: "🎉" },
   "side-job": { label: "Làm thêm", emoji: "💼" },
-  interest: { label: "Lãi/cổ tức", emoji: "📈" },
-  gift: { label: "Được cho/tặng", emoji: "🎁" },
+  gift: { label: "Được cho", emoji: "🤲" },
   other: { label: "Khác", emoji: "💰" },
 }
 

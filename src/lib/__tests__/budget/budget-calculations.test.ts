@@ -684,8 +684,7 @@ describe("thu nhập ngoài lương", () => {
     expect(INCOME_SOURCES).toEqual({
       bonus: { label: "Thưởng", emoji: "🎉" },
       "side-job": { label: "Làm thêm", emoji: "💼" },
-      interest: { label: "Lãi/cổ tức", emoji: "📈" },
-      gift: { label: "Được cho/tặng", emoji: "🎁" },
+      gift: { label: "Được cho", emoji: "🤲" },
       other: { label: "Khác", emoji: "💰" },
     })
   })
@@ -693,7 +692,7 @@ describe("thu nhập ngoài lương", () => {
   it("sums only the other income received in the month", () => {
     const incomes = [
       income({ id: 1, dayKey: "2026-09-01", amount: 500_000 }),
-      income({ id: 2, dayKey: "2026-09-30", amount: 300_000, source: "interest" }),
+      income({ id: 2, dayKey: "2026-09-30", amount: 300_000, source: "gift" }),
       income({ id: 3, dayKey: "2026-08-31", amount: 9_000_000 }),
     ]
 

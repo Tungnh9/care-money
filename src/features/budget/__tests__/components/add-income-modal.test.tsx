@@ -12,18 +12,12 @@ const sourceChip = (name: string) => within(sourceGroup()).getByRole("button", {
 describe("AddIncomeModal", () => {
   beforeEach(() => window.localStorage.clear())
 
-  it("shows its title and offers the five sources in order, none picked at first", () => {
+  it("shows its title and offers the four sources in order, none picked at first", () => {
     render(<AddIncomeModal onOpenChange={vi.fn()} onAdd={vi.fn()} />)
 
     expect(screen.getByRole("dialog")).toHaveTextContent("Ghi khoản thu khác")
     const chips = within(sourceGroup()).getAllByRole("button")
-    expect(chips.map((chip) => chip.textContent)).toEqual([
-      "🎉Thưởng",
-      "💼Làm thêm",
-      "📈Lãi/cổ tức",
-      "🎁Được cho/tặng",
-      "💰Khác",
-    ])
+    expect(chips.map((chip) => chip.textContent)).toEqual(["🎉Thưởng", "💼Làm thêm", "🤲Được cho", "💰Khác"])
     for (const chip of chips) expect(chip).toHaveAttribute("aria-pressed", "false")
     // Emoji chỉ để nhìn: tên nút là đúng nhãn nguồn.
     expect(sourceChip("Thưởng")).toBe(chips[0])
@@ -73,11 +67,11 @@ describe("AddIncomeModal", () => {
     render(<AddIncomeModal onOpenChange={vi.fn()} onAdd={onAdd} />)
 
     fireEvent.change(amountField(), { target: { value: "120000" } })
-    fireEvent.click(sourceChip("Lãi/cổ tức"))
+    fireEvent.click(sourceChip("Được cho"))
     fireEvent.change(noteField(), { target: { value: "   " } })
     fireEvent.click(submit())
 
-    expect(onAdd).toHaveBeenCalledWith({ amount: 120_000, source: "interest", note: undefined })
+    expect(onAdd).toHaveBeenCalledWith({ amount: 120_000, source: "gift", note: undefined })
   })
 
   it("blocks an amount above 999.999.999.999 đ", () => {

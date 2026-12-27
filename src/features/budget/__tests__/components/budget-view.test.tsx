@@ -1140,7 +1140,7 @@ describe("BudgetView — thu nhập ngoài lương", () => {
       ...DEFAULT_BUDGET_STATE,
       salaries: [{ month: "2026-08", amount: 1_000_000 }],
       expenses: [{ id: 1, dayKey: "2026-08-20", amount: 850_000, tag: null }],
-      incomes: [{ id: 1, dayKey: "2026-08-28", amount: 400_000, source: "interest" }],
+      incomes: [{ id: 1, dayKey: "2026-08-28", amount: 400_000, source: "gift" }],
     })
 
     render(<BudgetView />)
