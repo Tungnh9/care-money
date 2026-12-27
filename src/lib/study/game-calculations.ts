@@ -6,12 +6,12 @@ function pickRandomSet<T>(pool: T[], count: number): T[] {
   return sampleWithRng(pool, count, Math.random)
 }
 
-// Một số mục trong content/vocabulary.jsonl là mẫu collocation chứa dấu "..." literal (vd.
-// "offer ... (to ...)", "go to ...") — không thể gõ đúng chữ để so khớp chính xác. Loại các mục
-// này khỏi vòng Gõ từ (SpellingGame) trước khi rút ngẫu nhiên, để người chơi không bao giờ gặp
-// từ không thể thắng được. Trắc nghiệm/Ghép cặp không cần lọc vì không yêu cầu gõ chữ.
+// Gõ từ (SpellingGame) chỉ rút mục gõ lại được đúng từng chữ: chữ cái, chữ số, khoảng trắng, gạch nối ("part-time",
+// "T-shirt"). Mục có dấu khác trong content/vocabulary.jsonl — mẫu collocation "..." ("offer ... (to ...)"), ngoặc
+// ("busy (with)"), "/" ("younger brother/sister"), "+" ("dress + clothes") — không ai gõ đúng nguyên văn được: từ rơi
+// hết giờ và bị chấm "Quên" oan. Trắc nghiệm/Ghép cặp không cần lọc vì không yêu cầu gõ chữ.
 function isTypableWord(entry: VocabEntry): boolean {
-  return !entry.word.includes("...")
+  return /^[\p{L}\p{N} -]+$/u.test(entry.word)
 }
 
 // So chữ/nghĩa không phân biệt hoa thường, bỏ khoảng trắng 2 đầu. Kho từ có cặp trùng hẳn ("pay — mức

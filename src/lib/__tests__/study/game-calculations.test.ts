@@ -147,6 +147,18 @@ describe("isTypableWord", () => {
   it("accepts a normal word with no placeholder", () => {
     expect(isTypableWord(vocab("normal", "hello"))).toBe(true)
   })
+
+  it("rejects a word with brackets, a slash or a plus sign, which nobody types exactly as written", () => {
+    expect(isTypableWord(vocab("paren", "busy (with)"))).toBe(false)
+    expect(isTypableWord(vocab("slash", "younger brother/sister"))).toBe(false)
+    expect(isTypableWord(vocab("plus", "dress + clothes"))).toBe(false)
+    expect(isTypableWord(vocab("dot", "kind of + adj."))).toBe(false)
+  })
+
+  it("accepts spaces, hyphens and capitals, which are typed as is", () => {
+    expect(isTypableWord(vocab("space", "New Zealand"))).toBe(true)
+    expect(isTypableWord(vocab("hyphen", "T-shirt"))).toBe(true)
+  })
 })
 
 describe("nextStreak", () => {
