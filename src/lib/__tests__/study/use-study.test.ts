@@ -1,9 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 import { act, renderHook, waitFor } from "@testing-library/react"
+import { toast } from "sonner"
 
 import { useStudy } from "@/lib/study/use-study"
 import { DEFAULT_STUDY_STATE, STUDY_STORAGE_KEY, getStoredStudy } from "@/lib/study/study-storage"
 import { dayKey } from "@/lib/date"
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 describe("useStudy", () => {
   beforeEach(() => {
@@ -459,5 +462,93 @@ describe("useStudy", () => {
 
     expect(result.current.learned).toEqual([])
     expect(result.current.wordReviews["v-0007"]).toEqual(graded)
+  })
+})
+
+describe("useStudy — không ghi được (bộ nhớ đầy)", () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(new Date(2026, 0, 1, 9, 0))
+    vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+
+  function failEveryWrite() {
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Quota exceeded", "QuotaExceededError")
+    })
+  }
+
+  it("seedReviews (run from StudyView's mount effect) skips the write silently instead of throwing", async () => {
+    const { result } = renderHook(() => useStudy())
+    await waitFor(() => expect(result.current.hydrated).toBe(true))
+    failEveryWrite()
+
+    act(() => {
+      result.current.seedReviews([{ id: "v-0001", word: "apple", meaning: "quả táo", addedAt: "2026-01-01" }])
+    })
+
+    expect(result.current.wordReviews).toEqual({})
+    expect(getStoredStudy().wordReviews).toEqual({})
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it("grades and game results that cannot be saved show one shared error toast instead of throwing", async () => {
+    const { result } = renderHook(() => useStudy())
+    await waitFor(() => expect(result.current.hydrated).toBe(true))
+    failEveryWrite()
+
+    let outcome: { isNewHighScore: boolean } | undefined
+    act(() => {
+      result.current.gradeWord("v-0001", "good")
+      result.current.gradeWord("v-0002", "again")
+      outcome = result.current.recordGameResult("quiz", 7)
+    })
+
+    expect(outcome).toEqual({ isNewHighScore: true })
+    expect(result.current.wordReviews).toEqual({})
+    expect(result.current.gameHighScores.quiz).toBe(0)
+    expect(getStoredStudy()).toEqual(DEFAULT_STUDY_STATE)
+    expect(toast.error).toHaveBeenCalledTimes(3)
+    expect(toast.error).toHaveBeenCalledWith(
+      "Không lưu được tiến độ học (bộ nhớ trình duyệt có thể đã đầy). Xem dung lượng ở thẻ Dữ liệu trong Cài đặt.",
+      { id: "study-save-error" }
+    )
+  })
+
+  it("builds the next change from what is stored, not from a change that failed to save", async () => {
+    const { result } = renderHook(() => useStudy())
+    await waitFor(() => expect(result.current.hydrated).toBe(true))
+    vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+      throw new DOMException("Quota exceeded", "QuotaExceededError")
+    })
+
+    act(() => {
+      result.current.toggleTask(0)
+    })
+    act(() => {
+      result.current.toggleTask(1)
+    })
+
+    expect(getStoredStudy().tasks.map((task) => task.done)).toEqual([false, true, false])
+    expect(result.current.tasks.map((task) => task.done)).toEqual([false, true, false])
+  })
+
+  it("replaceStudy lets a failed write throw and leaves the state unchanged, so a restore can roll back", async () => {
+    const { result } = renderHook(() => useStudy())
+    await waitFor(() => expect(result.current.hydrated).toBe(true))
+    failEveryWrite()
+
+    act(() => {
+      expect(() => result.current.replaceStudy({ ...DEFAULT_STUDY_STATE, learned: ["v-0009"] })).toThrow()
+    })
+
+    expect(result.current.learned).toEqual([])
+    expect(toast.error).not.toHaveBeenCalled()
   })
 })

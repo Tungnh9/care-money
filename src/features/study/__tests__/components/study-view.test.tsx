@@ -301,3 +301,30 @@ describe("StudyView", () => {
     expect(screen.queryByText("word-4")).not.toBeInTheDocument()
   })
 })
+
+describe("StudyView — bộ nhớ đầy", () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(new Date(2026, 7, 14, 9, 0))
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+
+  it("still opens when the review schedule seeded on the first visit cannot be saved", async () => {
+    const realSetItem = Storage.prototype.setItem
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation((key: string, value: string) => {
+      if (key === STUDY_STORAGE_KEY) throw new DOMException("Quota exceeded", "QuotaExceededError")
+      realSetItem.call(window.localStorage, key, value)
+    })
+
+    render(<StudyView vocab={VOCAB} grammar={GRAMMAR} />)
+
+    await waitFor(() =>
+      expect(screen.getByText("0/3 nhiệm vụ · 0 từ cần ôn · 10 từ mới · ngày 14/08")).toBeInTheDocument()
+    )
+  })
+})

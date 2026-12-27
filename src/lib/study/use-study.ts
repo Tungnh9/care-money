@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react"
 
+import { toast } from "sonner"
 import { dayKey } from "@/lib/date"
 import { useStorageSync } from "@/lib/use-storage-sync"
 import { nextStreak } from "@/lib/study/game-calculations"
@@ -20,6 +21,12 @@ import {
   type StudyState,
 } from "@/lib/study/study-storage"
 import type { GameType, ReviewGrade, VocabEntry } from "@/lib/study/types"
+
+// Cùng 1 id: mini-game chấm từng từ một, cả ván không lưu được thì sonner chỉ cập nhật 1 toast, không chồng hàng
+// chục cái.
+const SAVE_ERROR =
+  "Không lưu được tiến độ học (bộ nhớ trình duyệt có thể đã đầy). Xem dung lượng ở thẻ Dữ liệu trong Cài đặt."
+const SAVE_ERROR_TOAST_ID = "study-save-error"
 
 function useStudy() {
   const [state, setState] = useState<StudyState>(DEFAULT_STUDY_STATE)
@@ -49,11 +56,27 @@ function useStudy() {
   }, [])
   useStorageSync(STUDY_STORAGE_KEY, reload)
 
+  // Ghi storage TRƯỚC rồi mới đổi ref/state: ghi lỗi (bộ nhớ đầy) thì stateRef và màn hình vẫn khớp đúng thứ đang
+  // lưu, thao tác kế tiếp không dựng tiếp từ 1 thay đổi chưa lưu được. Lỗi văng ra cho nơi gọi — khôi phục bản sao ở
+  // Cài đặt (replaceStudy) cần đúng lỗi này để trả mọi key về như cũ.
   const persist = useCallback((next: StudyState) => {
+    setStoredStudy(next)
     stateRef.current = next
     setState(next)
-    setStoredStudy(next)
   }, [])
+
+  // Thao tác của trang Học tập ghi qua đây chứ không gọi thẳng persist: mini-game chấm từ và chốt ván ngay trong
+  // effect (hết giờ, từ rơi chạm đáy), lỗi ghi văng ra effect là sập cả trang. Nuốt lỗi, báo 1 toast.
+  const save = useCallback(
+    (next: StudyState) => {
+      try {
+        persist(next)
+      } catch {
+        toast.error(SAVE_ERROR, { id: SAVE_ERROR_TOAST_ID })
+      }
+    },
+    [persist]
+  )
 
   const toggleTask = useCallback(
     (index: number) => {
@@ -64,9 +87,9 @@ function useStudy() {
       const tasks = tasksForDay(current.tasks, current.tasksDay, today).map((task, i) =>
         i === index ? { ...task, done: !task.done } : task
       )
-      persist({ ...current, tasks, tasksDay: today })
+      save({ ...current, tasks, tasksDay: today })
     },
-    [persist]
+    [save]
   )
 
   const toggleLearned = useCallback(
@@ -92,9 +115,9 @@ function useStudy() {
           }
         : current.wordReviews
 
-      persist({ ...current, learned, wordReviews })
+      save({ ...current, learned, wordReviews })
     },
-    [persist]
+    [save]
   )
 
   const recordGameResult = useCallback(
@@ -110,11 +133,11 @@ function useStudy() {
       const gameStreak = nextStreak(current.gameStreak, dayKey())
       const unchanged = gameHighScores[type] === current.gameHighScores[type] && gameStreak === current.gameStreak
       if (!unchanged) {
-        persist({ ...current, gameHighScores, gameStreak })
+        save({ ...current, gameHighScores, gameStreak })
       }
       return { isNewHighScore }
     },
-    [persist]
+    [save]
   )
 
   const gradeWord = useCallback(
@@ -143,9 +166,9 @@ function useStudy() {
         ? current.wordReviews
         : { ...current.wordReviews, [wordId]: applyGrade(existing, grade, today, new Date().toISOString()) }
       const learned = addToLearned ? [...current.learned, wordId] : current.learned
-      persist({ ...current, learned, wordReviews })
+      save({ ...current, learned, wordReviews })
     },
-    [persist]
+    [save]
   )
 
   // Ghi lại 1 lần các entry SRS còn thiếu (từ mới, hoặc lần đầu bật tính năng) ngay khi dữ liệu
@@ -156,7 +179,12 @@ function useStudy() {
       const current = stateRef.current
       const wordReviews = ensureReviewStates(current.wordReviews, vocab, current.learned, dayKey())
       if (wordReviews !== current.wordReviews) {
-        persist({ ...current, wordReviews })
+        try {
+          persist({ ...current, wordReviews })
+        } catch {
+          // Gọi từ effect lúc mở trang, không do bấm — văng lỗi ra là sập cả trang Học tập. Không báo gì: lịch ôn vẫn
+          // tính được ngay trong render (ensureReviewStates), lần mở trang sau ghi lại.
+        }
       }
     },
     [persist]
