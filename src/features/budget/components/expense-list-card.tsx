@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { CalendarRange, ChevronDown, Pencil, Trash2 } from "lucide-react"
+import { CalendarRange, ChevronDown, Pencil, Search, Tags, Trash2 } from "lucide-react"
 
 import { AlertDialog } from "@/components/ui/alert-dialog"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -14,6 +14,8 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { Field } from "@/components/ui/field"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { useMoneyVisibility } from "@/components/money-visibility-provider"
 import { ActionTooltip } from "@/components/ob/action-tooltip"
 import { formatMoney } from "@/lib/format"
@@ -33,9 +35,11 @@ import {
   DEFAULT_EXPENSE_FILTER,
   EXPENSE_RANGES,
   filterExpenses,
+  filtersByContent,
   isDefaultFilter,
   rangeLabel,
   rangeTitle,
+  tagOptions,
   type ExpenseFilter,
   type ExpenseRange,
 } from "../expense-filter"
@@ -59,8 +63,12 @@ const DAY_TONES = [
   },
 ]
 
-// Nút mở menu chọn mốc thời gian (và các nút lọc khác trên thanh lọc): viền như nút outline, cỡ nhỏ.
+// Nút mở menu chọn mốc thời gian và nút "Nhãn" trên thanh lọc: viền như nút outline, cỡ nhỏ.
 const FILTER_BUTTON = buttonVariants({ variant: "outline", size: "sm" })
+
+// Chip bật/tắt 1 nhãn trong hộp "Nhãn" — cùng dáng chip chọn nhãn ở form ghi khoản chi (TagPicker).
+const TAG_CHIP =
+  "inline-flex min-h-[var(--ob-hit-min)] items-center gap-[9px] rounded-[var(--ob-radius-pill)] border-[1.5px] px-[15px] py-[9px] text-[13px] font-semibold"
 
 interface ExpenseListCardProps {
   // MỌI khoản chi, không chỉ tháng này — thẻ tự lọc theo mốc thời gian (mặc định "Tháng này").
@@ -97,6 +105,10 @@ function ExpenseListCard({
   // Chưa từng ghi khoản chi nào thì thanh lọc không có gì để lọc — thẻ y như trước. Vẫn hiện khi đang lọc để còn
   // "Xoá lọc" nếu khoản cuối cùng vừa bị xoá ở tab khác.
   const showFilterBar = expenses.length > 0 || filtered
+  const tagChips = tagOptions(expenses, filter.range, currentMonth, filter.tags)
+  // Đang lọc theo chữ hay nhãn thì mở sẵn mọi ngày — khoản khớp nằm ngay trong ngày, không phải bấm mở từng ngày.
+  // Chỉ đổi mốc thời gian thì như mặc định: chỉ ngày mới nhất mở, các ngày khác là 1 dòng tổng gọn.
+  const openAllDays = filtersByContent(filter)
   // Như mọi nút xoá ở trang Tài chính: thùng rác chỉ mở hộp xác nhận. Giữ bản chụp khoản chi lúc bấm; khoản đó
   // không còn y nguyên trên danh sách hiện tại (tab khác vừa xoá, sửa, hay 1 khoản mới lấy lại id) thì hộp tự đóng.
   const [deletingSnapshot, setDeletingSnapshot] = useState<Expense | null>(null)
@@ -110,30 +122,90 @@ function ExpenseListCard({
     setOpenDays({})
   }
 
+  function toggleTag(label: string) {
+    const tags = filter.tags.includes(label) ? filter.tags.filter((t) => t !== label) : [...filter.tags, label]
+    changeFilter({ ...filter, tags })
+  }
+
   return (
     <Card label={rangeTitle(filter.range)} className="min-w-0 w-full">
       {showFilterBar ? (
-        <div className="flex flex-wrap items-center gap-2">
-          <DropdownMenu>
-            <DropdownMenuTrigger aria-label={`Khoảng thời gian: ${rangeLabel(filter.range)}`} className={FILTER_BUTTON}>
-              <CalendarRange size={15} aria-hidden />
-              {rangeLabel(filter.range)}
-              <ChevronDown size={15} aria-hidden />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent>
-              <DropdownMenuRadioGroup
-                value={filter.range}
-                onValueChange={(range: ExpenseRange) => changeFilter({ ...filter, range })}
+        // Thẻ hẹp (điện thoại): ô tìm 1 hàng, các nút lọc 1 hàng bên dưới; thẻ rộng từ 576px: chung 1 hàng.
+        <div className="flex flex-col gap-2 @xl:flex-row @xl:items-center">
+          <Field
+            type="search"
+            aria-label="Tìm khoản chi"
+            placeholder="Tìm theo ghi chú, nhãn, thẻ"
+            prefix={<Search size={16} aria-hidden />}
+            value={filter.query}
+            onChange={(e) => changeFilter({ ...filter, query: e.target.value })}
+            className="min-w-0 @xl:flex-1"
+          />
+          <div className="flex flex-wrap items-center gap-2">
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                aria-label={`Khoảng thời gian: ${rangeLabel(filter.range)}`}
+                className={FILTER_BUTTON}
               >
-                <DropdownMenuLabel>Khoảng thời gian</DropdownMenuLabel>
-                {EXPENSE_RANGES.map((range) => (
-                  <DropdownMenuRadioItem key={range} value={range} closeOnClick>
-                    {rangeLabel(range)}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
+                <CalendarRange size={15} aria-hidden />
+                {rangeLabel(filter.range)}
+                <ChevronDown size={15} aria-hidden />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent>
+                <DropdownMenuRadioGroup
+                  value={filter.range}
+                  onValueChange={(range: ExpenseRange) => changeFilter({ ...filter, range })}
+                >
+                  <DropdownMenuLabel>Khoảng thời gian</DropdownMenuLabel>
+                  {EXPENSE_RANGES.map((range) => (
+                    <DropdownMenuRadioItem key={range} value={range} closeOnClick>
+                      {rangeLabel(range)}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            {/* Chip nhãn nằm trong hộp bật ra thay vì 1 hàng luôn hiện: mỗi tháng có thể hơn chục nhãn, hàng chip
+                sẽ đẩy danh sách xuống. Hộp không tự đóng khi bấm chip — chọn được nhiều nhãn liền. */}
+            <Popover>
+              <PopoverTrigger className={FILTER_BUTTON}>
+                <Tags size={15} aria-hidden />
+                {filter.tags.length > 0 ? `Nhãn (${filter.tags.length})` : "Nhãn"}
+              </PopoverTrigger>
+              <PopoverContent align="start">
+                {tagChips.length > 0 ? (
+                  <div role="group" aria-label="Lọc theo nhãn" className="flex flex-wrap gap-2">
+                    {tagChips.map((chip) => {
+                      const picked = filter.tags.includes(chip.label)
+                      return (
+                        <button
+                          key={chip.label}
+                          type="button"
+                          aria-pressed={picked}
+                          onClick={() => toggleTag(chip.label)}
+                          className={cn(
+                            TAG_CHIP,
+                            picked
+                              ? "border-[var(--ob-color-action)] bg-[var(--ob-color-action-soft)] text-[var(--ob-color-action-strong)]"
+                              : "border-[var(--ob-color-border)] text-[var(--ob-color-text-muted)]"
+                          )}
+                        >
+                          <span aria-hidden className="text-base leading-none">
+                            {chip.emoji}
+                          </span>
+                          {chip.label}
+                        </button>
+                      )
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-[13px] text-[var(--ob-color-text-subtle)]">
+                    Chưa có khoản chi nào trong khoảng thời gian này.
+                  </p>
+                )}
+              </PopoverContent>
+            </Popover>
+          </div>
         </div>
       ) : null}
       {filtered ? (
@@ -157,7 +229,7 @@ function ExpenseListCard({
         )}
         {days.map((day, dayIdx) => {
           const tone = DAY_TONES[dayIdx % DAY_TONES.length]
-          const expanded = openDays[day.dayKey] ?? dayIdx === 0
+          const expanded = openDays[day.dayKey] ?? (openAllDays || dayIdx === 0)
 
           return (
             <div key={day.dayKey}>

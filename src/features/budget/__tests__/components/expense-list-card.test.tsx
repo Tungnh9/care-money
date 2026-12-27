@@ -33,6 +33,16 @@ async function pickRange(label: string) {
   fireEvent.click(await screen.findByRole("menuitemradio", { name: label }))
 }
 
+function search(text: string) {
+  fireEvent.change(screen.getByRole("searchbox", { name: "Tìm khoản chi" }), { target: { value: text } })
+}
+
+// Mở hộp "Nhãn" ở đầu thẻ, trả về nhóm chip nhãn bên trong.
+async function openTagFilter(): Promise<HTMLElement> {
+  fireEvent.click(screen.getByRole("button", { name: /^Nhãn/ }))
+  return screen.findByRole("group", { name: "Lọc theo nhãn" })
+}
+
 function closing(overrides: Partial<SettlementListItem> = {}): SettlementListItem {
   return {
     id: 1,
@@ -963,6 +973,135 @@ describe("ExpenseListCard", () => {
       const result = screen.getByTestId("expense-filter-result")
       await waitFor(() => expect(result).toHaveTextContent(`5 khoản · đã chi ${formatMoney(0, true)}`))
       expect(result.textContent).not.toMatch(/\d{1,3}(\.\d{3})+/)
+    })
+  })
+
+  describe("tìm và lọc theo nhãn", () => {
+    const FOOD = { label: "Ăn uống", emoji: "🍔", tint: "#F0ECFE" }
+    const LUNCH: Expense = { id: 3, dayKey: "2026-09-03", amount: 45_000, tag: FOOD, note: "Cà phê sữa đá" }
+    const SWIPE: Expense = {
+      id: 4,
+      dayKey: "2026-09-03",
+      amount: 500_000,
+      tag: { label: "Quẹt thẻ", emoji: "🧾", tint: "#F0ECFE" },
+      card: { kind: "swipe", cardName: "Visa Bạch Kim" },
+    }
+    const DINNER: Expense = { id: 5, dayKey: "2026-08-15", amount: 120_000, tag: FOOD, note: "Phở bò" }
+    const ALL = [LUNCH, SWIPE, ...EXPENSES, DINNER]
+
+    function renderAll() {
+      render(<ExpenseListCard currentMonth="2026-09" expenses={ALL} onRemove={vi.fn()} onEdit={vi.fn()} />)
+    }
+
+    it("finds an expense by its note, tag or card, without Vietnamese marks or case", () => {
+      renderAll()
+
+      search("ca phe")
+      expect(screen.getAllByTestId("expense-row")).toHaveLength(1)
+      expect(screen.getByTestId("expense-row")).toHaveTextContent("Cà phê sữa đá")
+      expect(screen.getByTestId("expense-filter-result")).toHaveTextContent(`1 khoản · đã chi ${formatMoney(45_000)}`)
+      // Chỉ lọc theo chữ thì vẫn là tháng này.
+      expect(screen.getByText("Khoản chi tháng này")).toBeInTheDocument()
+
+      search("bach kim")
+      expect(screen.getByTestId("expense-row")).toHaveTextContent("Thẻ Visa Bạch Kim")
+
+      search("MUA SAM")
+      expect(screen.getByTestId("expense-row")).toHaveTextContent("Mua sắm")
+    })
+
+    it("searches inside the picked range only", async () => {
+      renderAll()
+
+      search("pho")
+      expect(screen.getByText("Không có khoản chi nào khớp bộ lọc.")).toBeInTheDocument()
+
+      await pickRange("Tất cả")
+      expect(screen.getByTestId("expense-row")).toHaveTextContent("Phở bò")
+      expect(screen.getByRole("searchbox", { name: "Tìm khoản chi" })).toHaveValue("pho")
+    })
+
+    it("opens every matching day while searching, and only the latest again once the search is cleared", () => {
+      renderAll()
+
+      // "the" khớp "Quẹt thẻ" (03/09) và "Không gắn thẻ" (01/09).
+      search("the")
+      let headers = screen.getAllByTestId("expense-day-header")
+      expect(headers.map((h) => h.getAttribute("aria-expanded"))).toEqual(["true", "true"])
+      fireEvent.click(headers[1])
+      expect(headers[1]).toHaveAttribute("aria-expanded", "false")
+
+      search("")
+      headers = screen.getAllByTestId("expense-day-header")
+      expect(headers.map((h) => h.getAttribute("aria-expanded"))).toEqual(["true", "false", "false"])
+      expect(screen.queryByTestId("expense-filter-result")).not.toBeInTheDocument()
+    })
+
+    it("offers a chip per tag of the range, by name with Không gắn thẻ last, none picked", async () => {
+      renderAll()
+
+      const group = await openTagFilter()
+
+      const chips = within(group).getAllByRole("button")
+      expect(chips.map((chip) => chip.textContent)).toEqual([
+        "🍔Ăn uống",
+        "🛍️Mua sắm",
+        "🧾Quẹt thẻ",
+        `${UNTAGGED_EMOJI}${UNTAGGED_LABEL}`,
+      ])
+      chips.forEach((chip) => expect(chip).toHaveAttribute("aria-pressed", "false"))
+    })
+
+    it("keeps only the expenses of the picked tags and counts them on the Nhãn button", async () => {
+      renderAll()
+      const group = await openTagFilter()
+
+      fireEvent.click(within(group).getByRole("button", { name: "Ăn uống" }))
+      expect(within(group).getByRole("button", { name: "Ăn uống" })).toHaveAttribute("aria-pressed", "true")
+      expect(screen.getAllByTestId("expense-row")).toHaveLength(1)
+      expect(screen.getByRole("button", { name: "Nhãn (1)" })).toBeInTheDocument()
+
+      fireEvent.click(within(group).getByRole("button", { name: UNTAGGED_LABEL }))
+      expect(screen.getAllByTestId("expense-row").map((row) => row.textContent)).toEqual([
+        expect.stringContaining("Cà phê sữa đá"),
+        expect.stringContaining("Tiền nhà"),
+      ])
+      expect(screen.getByTestId("expense-filter-result")).toHaveTextContent(
+        `2 khoản · đã chi ${formatMoney(3_045_000)}`
+      )
+      expect(screen.getByRole("button", { name: "Nhãn (2)" })).toBeInTheDocument()
+
+      fireEvent.click(within(group).getByRole("button", { name: "Ăn uống" }))
+      expect(screen.getByTestId("expense-row")).toHaveTextContent("Tiền nhà")
+    })
+
+    it("keeps a picked tag on offer in a range without it, so it can still be unpicked", async () => {
+      renderAll()
+      fireEvent.click(within(await openTagFilter()).getByRole("button", { name: "Mua sắm" }))
+
+      await pickRange("Tháng trước")
+      expect(screen.getByText("Không có khoản chi nào khớp bộ lọc.")).toBeInTheDocument()
+
+      const group = await openTagFilter()
+      expect(
+        within(group)
+          .getAllByRole("button")
+          .map((chip) => chip.textContent)
+      ).toEqual(["🍔Ăn uống", "🛍️Mua sắm"])
+      fireEvent.click(within(group).getByRole("button", { name: "Mua sắm" }))
+      expect(screen.getByTestId("expense-row")).toHaveTextContent("Phở bò")
+    })
+
+    it("Xoá lọc empties the search box and unpicks every tag", async () => {
+      renderAll()
+      search("ca phe")
+      fireEvent.click(within(await openTagFilter()).getByRole("button", { name: "Ăn uống" }))
+
+      fireEvent.click(screen.getByRole("button", { name: "Xoá lọc" }))
+
+      expect(screen.getByRole("searchbox", { name: "Tìm khoản chi" })).toHaveValue("")
+      expect(screen.getByRole("button", { name: "Nhãn" })).toBeInTheDocument()
+      expect(screen.getAllByTestId("expense-day-header")).toHaveLength(3)
     })
   })
 })
