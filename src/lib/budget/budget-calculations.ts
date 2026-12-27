@@ -1,5 +1,5 @@
 import { dayKeyFromIso, isMonthKey, monthKeyFromDayKey } from "@/lib/date"
-import type { Expense, MonthlySalary, Settlement } from "@/lib/budget/types"
+import type { Expense, Income, MonthlySalary, Settlement } from "@/lib/budget/types"
 import { takeoutsInMonth } from "@/lib/finance/metal-calculations"
 import { GOLD_NAMING, SILVER_NAMING, type MetalNaming } from "@/lib/finance/metal-naming"
 import type { MetalGift, MetalSale } from "@/lib/finance/types"
@@ -51,6 +51,33 @@ function hasSalaryRecord(salaries: MonthlySalary[], month: string): boolean {
   return salaries.some((s) => s.month === month)
 }
 
+// Nhãn và emoji của từng nguồn thu ngoài lương: Income chỉ lưu key, chỗ hiển thị tra bảng này. Thứ tự key là thứ tự
+// các nút chọn nguồn ở thẻ "Thu nhập khác tháng này".
+const INCOME_SOURCES: Record<Income["source"], { label: string; emoji: string }> = {
+  bonus: { label: "Thưởng", emoji: "🎉" },
+  "side-job": { label: "Làm thêm", emoji: "💼" },
+  interest: { label: "Lãi/cổ tức", emoji: "📈" },
+  gift: { label: "Được cho/tặng", emoji: "🎁" },
+  other: { label: "Khác", emoji: "💰" },
+}
+
+// Tổng các khoản thu ngoài lương (thưởng, làm thêm…) ghi trong `month`.
+function otherIncomeForMonth(incomes: Income[], month: string): number {
+  return incomes.filter((i) => monthKeyFromDayKey(i.dayKey) === month).reduce((sum, i) => sum + i.amount, 0)
+}
+
+// Thu nhập của tháng = lương + khoản thu ngoài lương — mốc để tính dư/thiếu và tất toán. Tháng có được tất toán hay
+// không vẫn theo bản ghi lương (hasSalaryRecord): khoản thu khác không thay được việc nhập lương.
+function incomeForMonth(salaries: MonthlySalary[], incomes: Income[], month: string): number {
+  return salaryForMonth(salaries, month) + otherIncomeForMonth(incomes, month)
+}
+
+// Như sameExpense, cho hộp xác nhận xoá khoản thu: cùng id mà khác nội dung là khoản khác (id được dùng lại sau khi
+// xoá khoản có id lớn nhất) hoặc đã đổi ở nơi khác.
+function sameIncome(a: Income, b: Income): boolean {
+  return a.id === b.id && a.dayKey === b.dayKey && a.amount === b.amount && a.source === b.source && a.note === b.note
+}
+
 function signedSettledForMonth(settlements: Settlement[], month: string): number {
   return settlements
     .filter((s) => s.month === month)
@@ -58,14 +85,16 @@ function signedSettledForMonth(settlements: Settlement[], month: string): number
 }
 
 // Luôn tính lại từ dữ liệu gốc (không cache) — đúng với mọi số lần chốt (0, 1, hoặc nhiều lần
-// từng phần) mà không cần khoá tháng hay theo dõi trạng thái riêng.
+// từng phần) mà không cần khoá tháng hay theo dõi trạng thái riêng. Phần thu gồm cả khoản thu ngoài lương
+// (incomeForMonth): thưởng, làm thêm… cũng là tiền của tháng phải chốt.
 function remainingToSettle(
   salaries: MonthlySalary[],
   expenses: Expense[],
   settlements: Settlement[],
+  incomes: Income[],
   month: string
 ): number {
-  const net = salaryForMonth(salaries, month) - totalExpensesForMonth(expenses, month)
+  const net = incomeForMonth(salaries, incomes, month) - totalExpensesForMonth(expenses, month)
   return net - signedSettledForMonth(settlements, month)
 }
 
@@ -77,22 +106,24 @@ interface UnsettledMonth {
 // Mọi tháng đã qua CÓ bản ghi lương (kể cả 0 đ) mà còn dư/thiếu ≠ 0, mới nhất trước. Không giới hạn khoảng
 // cách: tháng cũ nằm lại đến khi tất toán xong (thay "Quyết định 1" của plan 2026-09-29-fix-2-budget, vốn
 // chỉ nhắc tháng liền trước). Tháng hiện tại và tương lai không vào danh sách; tháng không có bản ghi lương
-// cũng không, dù có khoản chi — chưa nhập lương thì chưa có gì để chốt. Mỗi tháng chỉ 1 dòng dù lương bị
-// ghi trùng (bản đầu thắng, như salaryForMonth), và key không đúng dạng YYYY-MM (dữ liệu import hỏng) bị bỏ.
-// Khoản chi luôn ghi vào hôm nay nên tháng đã qua chỉ còn đổi được qua tất toán — phần lệch phát sinh
-// sát lúc sang tháng (ghi thêm khoản chi sau khi đã tất toán, hay quên tất toán trước nửa đêm) chỉ
+// cũng không, dù có khoản chi hay khoản thu ngoài lương — chưa nhập lương thì chưa có gì để chốt; khoản thu
+// khác chỉ cộng vào số dư/thiếu của tháng đã có lương. Mỗi tháng chỉ 1 dòng dù lương bị ghi trùng (bản đầu
+// thắng, như salaryForMonth), và key không đúng dạng YYYY-MM (dữ liệu import hỏng) bị bỏ.
+// Khoản chi và khoản thu luôn ghi vào hôm nay nên tháng đã qua chỉ còn đổi được qua tất toán — phần lệch phát
+// sinh sát lúc sang tháng (ghi thêm khoản chi sau khi đã tất toán, hay quên tất toán trước nửa đêm) chỉ
 // còn đường này để nạp/rút. Tính lại từ dữ liệu gốc như remainingToSettle, không lưu trạng thái gì.
 function unsettledPastMonths(
   salaries: MonthlySalary[],
   expenses: Expense[],
   settlements: Settlement[],
+  incomes: Income[],
   currentMonth: string
 ): UnsettledMonth[] {
   // YYYY-MM đệm số 0 nên so chuỗi cũng là so thời gian — nhưng chỉ khi key đúng dạng, vì vậy lọc dạng trước.
   const months = [...new Set(salaries.map((s) => s.month))].filter((month) => isMonthKey(month) && month < currentMonth)
   return months
     .sort((a, b) => (a < b ? 1 : -1))
-    .map((month) => ({ month, remaining: remainingToSettle(salaries, expenses, settlements, month) }))
+    .map((month) => ({ month, remaining: remainingToSettle(salaries, expenses, settlements, incomes, month) }))
     .filter((entry) => entry.remaining !== 0)
 }
 
@@ -298,6 +329,10 @@ export {
   totalExpensesForMonth,
   salaryForMonth,
   hasSalaryRecord,
+  INCOME_SOURCES,
+  otherIncomeForMonth,
+  incomeForMonth,
+  sameIncome,
   signedSettledForMonth,
   remainingToSettle,
   unsettledPastMonths,

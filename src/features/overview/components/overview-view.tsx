@@ -60,7 +60,7 @@ function OverviewView({ vocab, grammar }: OverviewViewProps) {
     hydrated: financeHydrated,
   } = useFinance()
   const { entries } = useJournal()
-  const { salaries, expenses, settlements } = useBudget()
+  const { salaries, expenses, settlements, incomes } = useBudget()
   const { tasks, toggleTask, learned, wordReviews } = useStudy()
   const { fundName } = useCarGoalFund()
   const { tasks: workTasks, toggleTask: toggleWorkTask } = useWork()
@@ -86,7 +86,7 @@ function OverviewView({ vocab, grammar }: OverviewViewProps) {
   const currentMonth = monthKey()
   const monthSalary = salaryForMonth(salaries, currentMonth)
   const monthSpent = totalExpensesForMonth(expenses, currentMonth)
-  const monthRemaining = remainingToSettle(salaries, expenses, settlements, currentMonth)
+  const monthRemaining = remainingToSettle(salaries, expenses, settlements, incomes, currentMonth)
 
   // Đúng với cách trang Học tập tính "từ cần ôn" — không dùng pickDaily/learnedToday nữa, vì
   // 2 trang phải khớp cùng 1 khái niệm "hôm nay cần ôn từ nào" thay vì mỗi nơi tính 1 kiểu.

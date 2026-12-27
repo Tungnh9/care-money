@@ -14,6 +14,10 @@ import {
   swipedTotal,
   unsettledPastMonths,
   hasSalaryRecord,
+  INCOME_SOURCES,
+  otherIncomeForMonth,
+  incomeForMonth,
+  sameIncome,
   settlementsMadeInMonth,
   metalMovesMadeInMonth,
   tagChartColors,
@@ -23,7 +27,7 @@ import {
   MAX_BUDGET_AMOUNT,
   sameExpense,
 } from "@/lib/budget/budget-calculations"
-import type { Expense, MonthlySalary, Settlement } from "@/lib/budget/types"
+import type { Expense, Income, MonthlySalary, Settlement } from "@/lib/budget/types"
 import { GOLD_NAMING, SILVER_NAMING } from "@/lib/finance/metal-naming"
 import type { MetalGift, MetalSale } from "@/lib/finance/types"
 import { DEFAULT_TAGS } from "@/lib/settings/settings-storage"
@@ -115,19 +119,19 @@ describe("remainingToSettle", () => {
   it("equals the full net (salary - expenses) with no prior settlements", () => {
     const salaries: MonthlySalary[] = [{ month: "2026-09", amount: 1_000_000 }]
     const expenses = [expense({ dayKey: "2026-09-01", amount: 300_000 })]
-    expect(remainingToSettle(salaries, expenses, [], "2026-09")).toBe(700_000)
+    expect(remainingToSettle(salaries, expenses, [], [], "2026-09")).toBe(700_000)
   })
 
   it("hits exactly 0 after one settlement matching the full surplus", () => {
     const salaries: MonthlySalary[] = [{ month: "2026-09", amount: 1_000_000 }]
     const settlements = [settlement({ direction: "deposit", amount: 1_000_000 })]
-    expect(remainingToSettle(salaries, [], settlements, "2026-09")).toBe(0)
+    expect(remainingToSettle(salaries, [], settlements, [], "2026-09")).toBe(0)
   })
 
   it("leaves a nonzero remainder after one partial deposit", () => {
     const salaries: MonthlySalary[] = [{ month: "2026-09", amount: 1_000_000 }]
     const settlements = [settlement({ direction: "deposit", amount: 500_000 })]
-    expect(remainingToSettle(salaries, [], settlements, "2026-09")).toBe(500_000)
+    expect(remainingToSettle(salaries, [], settlements, [], "2026-09")).toBe(500_000)
   })
 
   it("goes negative when new expenses arrive after a partial deposit overshoots the true surplus", () => {
@@ -135,7 +139,7 @@ describe("remainingToSettle", () => {
     const settlements = [settlement({ direction: "deposit", amount: 500_000 })]
     const expenses = [expense({ dayKey: "2026-09-20", amount: 700_000 })]
     // net = 1,000,000 - 700,000 = 300,000 ; signedSettled = 500,000 ; remaining = 300,000 - 500,000 = -200,000
-    expect(remainingToSettle(salaries, expenses, settlements, "2026-09")).toBe(-200_000)
+    expect(remainingToSettle(salaries, expenses, settlements, [], "2026-09")).toBe(-200_000)
   })
 
   it("leaves a nonzero-negative remainder after one partial withdraw", () => {
@@ -143,7 +147,7 @@ describe("remainingToSettle", () => {
     const expenses = [expense({ dayKey: "2026-09-01", amount: 1_500_000 })]
     const settlements = [settlement({ direction: "withdraw", amount: 300_000 })]
     // net = 1,000,000 - 1,500,000 = -500,000 ; signedSettled = -300,000 ; remaining = -500,000 - (-300,000) = -200,000
-    expect(remainingToSettle(salaries, expenses, settlements, "2026-09")).toBe(-200_000)
+    expect(remainingToSettle(salaries, expenses, settlements, [], "2026-09")).toBe(-200_000)
   })
 
   it("reaches exactly 0 after multiple partial settlements summing to the full net", () => {
@@ -152,15 +156,15 @@ describe("remainingToSettle", () => {
       settlement({ id: 1, direction: "deposit", amount: 400_000 }),
       settlement({ id: 2, direction: "deposit", amount: 600_000 }),
     ]
-    expect(remainingToSettle(salaries, [], settlements, "2026-09")).toBe(0)
+    expect(remainingToSettle(salaries, [], settlements, [], "2026-09")).toBe(0)
   })
 
   it("is unaffected by the order expenses vs. settlements were logged in", () => {
     const salaries: MonthlySalary[] = [{ month: "2026-09", amount: 1_000_000 }]
     const expenses = [expense({ dayKey: "2026-09-01", amount: 200_000 })]
     const settlements = [settlement({ direction: "deposit", amount: 300_000 })]
-    const a = remainingToSettle(salaries, expenses, settlements, "2026-09")
-    const b = remainingToSettle(salaries, [...expenses].reverse(), [...settlements].reverse(), "2026-09")
+    const a = remainingToSettle(salaries, expenses, settlements, [], "2026-09")
+    const b = remainingToSettle(salaries, [...expenses].reverse(), [...settlements].reverse(), [], "2026-09")
     expect(a).toBe(b)
     expect(a).toBe(500_000)
   })
@@ -175,11 +179,11 @@ describe("remainingToSettle", () => {
       expense({ id: 2, dayKey: "2026-08-01", amount: 4_999_999 }),
     ]
     const settlements = [settlement({ id: 1, month: "2026-08", direction: "deposit", amount: 1 })]
-    expect(remainingToSettle(salaries, expenses, settlements, "2026-09")).toBe(800_000)
+    expect(remainingToSettle(salaries, expenses, settlements, [], "2026-09")).toBe(800_000)
   })
 
   it("returns 0 for an untouched month with no salary, no expenses, and no settlements", () => {
-    expect(remainingToSettle([], [], [], "2026-09")).toBe(0)
+    expect(remainingToSettle([], [], [], [], "2026-09")).toBe(0)
   })
 })
 
@@ -324,7 +328,7 @@ describe("unsettledPastMonths", () => {
     ]
     const expenses = [expense({ dayKey: "2026-08-20", amount: 850_000 })]
 
-    expect(unsettledPastMonths(salaries, expenses, [], "2026-09")).toEqual([
+    expect(unsettledPastMonths(salaries, expenses, [], [], "2026-09")).toEqual([
       { month: "2026-08", remaining: 150_000 },
       { month: "2026-07", remaining: 1_000_000 },
       { month: "2024-03", remaining: 500_000 },
@@ -338,23 +342,23 @@ describe("unsettledPastMonths", () => {
       { month: "2026-11", amount: 1_000_000 },
     ]
 
-    expect(unsettledPastMonths(salaries, [], [], "2026-09")).toEqual([{ month: "2026-08", remaining: 1_000_000 }])
+    expect(unsettledPastMonths(salaries, [], [], [], "2026-09")).toEqual([{ month: "2026-08", remaining: 1_000_000 }])
   })
 
   it("leaves out a past month without a salary record, even with spending or a settlement", () => {
     const expenses = [expense({ dayKey: "2026-08-20", amount: 500_000 })]
     const settlements = [settlement({ month: "2026-08", direction: "withdraw", amount: 200_000 })]
 
-    expect(unsettledPastMonths([], expenses, settlements, "2026-09")).toEqual([])
+    expect(unsettledPastMonths([], expenses, settlements, [], "2026-09")).toEqual([])
   })
 
   it("counts a salary record of 0 đ", () => {
     const salaries: MonthlySalary[] = [{ month: "2026-08", amount: 0 }]
 
-    expect(unsettledPastMonths(salaries, [expense({ dayKey: "2026-08-20", amount: 70_000 })], [], "2026-09")).toEqual([
-      { month: "2026-08", remaining: -70_000 },
-    ])
-    expect(unsettledPastMonths(salaries, [], [], "2026-09")).toEqual([])
+    expect(
+      unsettledPastMonths(salaries, [expense({ dayKey: "2026-08-20", amount: 70_000 })], [], [], "2026-09")
+    ).toEqual([{ month: "2026-08", remaining: -70_000 }])
+    expect(unsettledPastMonths(salaries, [], [], [], "2026-09")).toEqual([])
   })
 
   it("leaves out a fully settled month but keeps what is left of a partly settled one", () => {
@@ -368,7 +372,7 @@ describe("unsettledPastMonths", () => {
       settlement({ id: 2, month: "2026-07", direction: "deposit", amount: 400_000 }),
     ]
 
-    expect(unsettledPastMonths(salaries, expenses, settlements, "2026-09")).toEqual([
+    expect(unsettledPastMonths(salaries, expenses, settlements, [], "2026-09")).toEqual([
       { month: "2026-07", remaining: 600_000 },
     ])
   })
@@ -379,7 +383,7 @@ describe("unsettledPastMonths", () => {
       { month: "2026-08", amount: 2_000_000 },
     ]
 
-    expect(unsettledPastMonths(salaries, [], [], "2026-09")).toEqual([{ month: "2026-08", remaining: 1_000_000 }])
+    expect(unsettledPastMonths(salaries, [], [], [], "2026-09")).toEqual([{ month: "2026-08", remaining: 1_000_000 }])
   })
 
   it("ignores salary records whose month is not a YYYY-MM key", () => {
@@ -392,7 +396,7 @@ describe("unsettledPastMonths", () => {
       { month: "2026-00", amount: 1 },
     ]
 
-    expect(unsettledPastMonths(salaries, [], [], "2027-01")).toEqual([])
+    expect(unsettledPastMonths(salaries, [], [], [], "2027-01")).toEqual([])
   })
 
   it("orders months across the new year", () => {
@@ -402,7 +406,7 @@ describe("unsettledPastMonths", () => {
       { month: "2025-12", amount: 1 },
     ]
 
-    expect(unsettledPastMonths(salaries, [], [], "2026-02").map((m) => m.month)).toEqual([
+    expect(unsettledPastMonths(salaries, [], [], [], "2026-02").map((m) => m.month)).toEqual([
       "2026-01",
       "2025-12",
       "2025-11",
@@ -519,7 +523,7 @@ describe("card swipes", () => {
   })
 
   it("leaves a swipe out of what remains to settle", () => {
-    expect(remainingToSettle([{ month: "2026-09", amount: 1_000_000 }], mixed, [], "2026-09")).toBe(900_000)
+    expect(remainingToSettle([{ month: "2026-09", amount: 1_000_000 }], mixed, [], [], "2026-09")).toBe(900_000)
   })
 
   it("lists a swipe in its day but does not add it to the day total", () => {
@@ -554,7 +558,7 @@ describe("card swipes", () => {
       expense({ id: 4, dayKey: "2026-07-11", amount: 700_000, tag: TAG_SWIPE, card: SWIPE }),
     ]
 
-    expect(unsettledPastMonths(salaries, list, [], "2026-09")).toEqual([{ month: "2026-08", remaining: 900_000 }])
+    expect(unsettledPastMonths(salaries, list, [], [], "2026-09")).toEqual([{ month: "2026-08", remaining: 900_000 }])
   })
 
   it("leaves a swipe out of the monthly spending chart", () => {
@@ -664,5 +668,78 @@ describe("sameExpense", () => {
     expect(sameExpense(opened, { ...opened, card: undefined })).toBe(false)
     expect(sameExpense(opened, { ...opened, card: { kind: "payment", cardName: "Visa" } })).toBe(false)
     expect(sameExpense(opened, { ...opened, card: { kind: "swipe", cardName: "Master" } })).toBe(false)
+  })
+})
+
+describe("thu nhập ngoài lương", () => {
+  function income(overrides: Partial<Income>): Income {
+    return { id: 1, dayKey: "2026-09-05", amount: 500_000, source: "bonus", ...overrides }
+  }
+
+  it("names and badges every source", () => {
+    expect(INCOME_SOURCES).toEqual({
+      bonus: { label: "Thưởng", emoji: "🎉" },
+      "side-job": { label: "Làm thêm", emoji: "💼" },
+      interest: { label: "Lãi/cổ tức", emoji: "📈" },
+      gift: { label: "Được cho/tặng", emoji: "🎁" },
+      other: { label: "Khác", emoji: "💰" },
+    })
+  })
+
+  it("sums only the other income received in the month", () => {
+    const incomes = [
+      income({ id: 1, dayKey: "2026-09-01", amount: 500_000 }),
+      income({ id: 2, dayKey: "2026-09-30", amount: 300_000, source: "interest" }),
+      income({ id: 3, dayKey: "2026-08-31", amount: 9_000_000 }),
+    ]
+
+    expect(otherIncomeForMonth(incomes, "2026-09")).toBe(800_000)
+    expect(otherIncomeForMonth([], "2026-09")).toBe(0)
+  })
+
+  it("adds the month's other income to its salary", () => {
+    const salaries: MonthlySalary[] = [{ month: "2026-09", amount: 20_000_000 }]
+    const incomes = [income({ amount: 2_000_000 }), income({ id: 2, dayKey: "2026-10-01", amount: 7_000_000 })]
+
+    expect(incomeForMonth(salaries, incomes, "2026-09")).toBe(22_000_000)
+    expect(incomeForMonth([], incomes, "2026-09")).toBe(2_000_000)
+    expect(incomeForMonth(salaries, [], "2026-09")).toBe(20_000_000)
+  })
+
+  it("counts the month's other income in what remains to settle, net of what was already settled", () => {
+    const salaries: MonthlySalary[] = [{ month: "2026-09", amount: 1_000_000 }]
+    const expenses = [expense({ dayKey: "2026-09-02", amount: 1_200_000 })]
+    const settlements = [settlement({ direction: "deposit", amount: 100_000 })]
+    const incomes = [income({ amount: 500_000 }), income({ id: 2, dayKey: "2026-08-20", amount: 4_000_000 })]
+
+    // 1.000.000 lương + 500.000 thưởng − 1.200.000 đã chi − 100.000 đã nạp; khoản thu tháng 8 không tính.
+    expect(remainingToSettle(salaries, expenses, settlements, incomes, "2026-09")).toBe(200_000)
+  })
+
+  it("counts other income in an older month's leftover, but never lists a month without a salary record", () => {
+    const salaries: MonthlySalary[] = [{ month: "2026-08", amount: 1_000_000 }]
+    const expenses = [expense({ dayKey: "2026-08-10", amount: 1_500_000 })]
+    const incomes = [
+      // Tháng 8 chi vượt lương 500.000, khoản thưởng 500.000 bù đủ — không còn gì để tất toán.
+      income({ dayKey: "2026-08-15", amount: 500_000 }),
+      // Tháng 7 chỉ có khoản thu khác, chưa nhập lương — không tự vào danh sách.
+      income({ id: 2, dayKey: "2026-07-15", amount: 3_000_000, source: "side-job" }),
+    ]
+
+    expect(unsettledPastMonths(salaries, expenses, [], incomes, "2026-09")).toEqual([])
+    expect(unsettledPastMonths(salaries, expenses, [], [], "2026-09")).toEqual([
+      { month: "2026-08", remaining: -500_000 },
+    ])
+  })
+
+  it("tells apart an income that reused the id or changed elsewhere", () => {
+    const opened = income({ id: 2, note: "Thưởng quý" })
+
+    expect(sameIncome(opened, { ...opened })).toBe(true)
+    expect(sameIncome(opened, { ...opened, id: 3 })).toBe(false)
+    expect(sameIncome(opened, { ...opened, dayKey: "2026-09-06" })).toBe(false)
+    expect(sameIncome(opened, { ...opened, amount: 600_000 })).toBe(false)
+    expect(sameIncome(opened, { ...opened, source: "gift" })).toBe(false)
+    expect(sameIncome(opened, { ...opened, note: undefined })).toBe(false)
   })
 })

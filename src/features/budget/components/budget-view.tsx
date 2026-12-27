@@ -43,6 +43,7 @@ function BudgetView() {
     salaries,
     expenses,
     settlements,
+    incomes,
     hydrated,
     setSalary,
     addExpense,
@@ -88,14 +89,15 @@ function BudgetView() {
   // mua đã tính lúc mua, tiền bán đã vào sổ tiết kiệm, nên không vào monthExpenses, "đã chi" hay số còn phải
   // tất toán.
   const monthMetalMoves = metalMovesMadeInMonth({ goldGifts, silverGifts, goldSales, silverSales }, currentMonth)
-  const remaining = remainingToSettle(salaries, expenses, settlements, currentMonth)
+  const remaining = remainingToSettle(salaries, expenses, settlements, incomes, currentMonth)
   const tagBreakdown = breakdownByTag(expenses, currentMonth)
-  const pastUnsettled = unsettledPastMonths(salaries, expenses, settlements, currentMonth)
+  const pastUnsettled = unsettledPastMonths(salaries, expenses, settlements, incomes, currentMonth)
   const settleTarget = settleMonth ?? currentMonth
-  const settleRemaining = remainingToSettle(salaries, expenses, settlements, settleTarget)
+  const settleRemaining = remainingToSettle(salaries, expenses, settlements, incomes, settleTarget)
   const salaryRecorded = hasSalaryRecord(salaries, currentMonth)
   // Khoá nút khi không còn gì để tất toán, hoặc khi tháng này chưa có bản ghi lương: salary mặc định 0 nên
-  // "Bạn đang thiếu" sẽ đúng bằng cả số đã chi, và tất toán sẽ rút từ quỹ cả tháng chi tiêu.
+  // "Bạn đang thiếu" sẽ đúng bằng cả số đã chi, và tất toán sẽ rút từ quỹ cả tháng chi tiêu. Khoản thu ngoài
+  // lương không mở khoá nút — tháng vẫn phải có bản ghi lương (kể cả 0 đ), như danh sách tháng cũ còn lệch.
   const settleDisabled = remaining === 0 || !salaryRecorded
   // Chỉ nhắc khi đã đọc xong storage: trước đó salaries là mặc định rỗng, "chưa có lương" chỉ là chưa đọc xong.
   const showMissingSalaryHint = hydrated && !salaryRecorded

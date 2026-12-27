@@ -1076,3 +1076,66 @@ describe("BudgetView", () => {
     ).toBeInTheDocument()
   })
 })
+
+describe("BudgetView — thu nhập ngoài lương", () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    stubChartMeasurement()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(new Date(2026, 8, 15))
+  })
+
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+    vi.useRealTimers()
+  })
+
+  it("counts this month's other income in what is left to settle", async () => {
+    setStoredBudget({
+      ...DEFAULT_BUDGET_STATE,
+      salaries: [{ month: "2026-09", amount: 1_000_000 }],
+      expenses: [{ id: 1, dayKey: "2026-09-01", amount: 1_200_000, tag: null }],
+      incomes: [
+        { id: 1, dayKey: "2026-09-05", amount: 500_000, source: "bonus" },
+        { id: 2, dayKey: "2026-08-25", amount: 9_000_000, source: "side-job" },
+      ],
+    })
+
+    render(<BudgetView />)
+
+    expect(await screen.findByText(summaryLine(`Bạn đang dư ${formatMoney(300_000)} tháng này.`))).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Tất toán tháng" })).not.toBeDisabled()
+    // Tháng 8 chỉ có khoản thu khác, không có bản ghi lương — không thành 1 tháng cũ còn lệch.
+    expect(screen.queryByRole("button", { name: "Tất toán tháng 8, 2026" })).not.toBeInTheDocument()
+  })
+
+  it("counts a past month's other income in its leftover", async () => {
+    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ A", amount: 100_000, target: 500_000 }] })
+    setStoredBudget({
+      ...DEFAULT_BUDGET_STATE,
+      salaries: [{ month: "2026-08", amount: 1_000_000 }],
+      expenses: [{ id: 1, dayKey: "2026-08-20", amount: 850_000, tag: null }],
+      incomes: [{ id: 1, dayKey: "2026-08-28", amount: 400_000, source: "interest" }],
+    })
+
+    render(<BudgetView />)
+    fireEvent.click(await screen.findByRole("button", { name: "Tất toán tháng 8, 2026" }))
+
+    const modal = screen.getByRole("dialog")
+    expect(within(modal).getByLabelText("Số tiền", { exact: false })).toHaveValue("550.000")
+  })
+
+  it("still asks for this month's salary when only other income was recorded", async () => {
+    setStoredBudget({
+      ...DEFAULT_BUDGET_STATE,
+      incomes: [{ id: 1, dayKey: "2026-09-05", amount: 2_000_000, source: "bonus" }],
+    })
+
+    render(<BudgetView />)
+
+    expect(await screen.findByText(/Chưa nhập lương tháng này/)).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Tất toán tháng" })).toBeDisabled()
+    expect(screen.queryByText(/Bạn đang dư/)).not.toBeInTheDocument()
+  })
+})
