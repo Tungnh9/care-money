@@ -8,13 +8,13 @@ import { AlertDialog } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { dayKey, formatDayInput } from "@/lib/date"
-import { buildTimeline, imageBytesUsed } from "@/lib/life-plan/life-plan-calculations"
+import { buildTimeline, imageBytesUsed, unusedImageIds } from "@/lib/life-plan/life-plan-calculations"
 import type { LifeNote, LifePlan, LifePlanImage as LifePlanImageData } from "@/lib/life-plan/types"
 import { useLifePlan } from "@/lib/life-plan/use-life-plan"
 import { getSyncSecret } from "@/lib/sync-secret-storage"
 import { usePhotoLock } from "../hooks/use-photo-lock"
 import { formatMegabytes } from "../labels"
-import { removePhotos } from "../note-photos"
+import { removeUnusedPhotos } from "../note-photos"
 import { ImageViewer } from "./image-viewer"
 import { NoteFormModal } from "./note-form-modal"
 import { PlanBar } from "./plan-bar"
@@ -59,6 +59,13 @@ function LifePlanView() {
   if (hydrated && filter !== null && !filteredPlan) setFilter(null)
   if (deletingNoteId !== null && !deletingNote) setDeletingNoteId(null)
   if (deletingPlanId !== null && !deletingPlan) setDeletingPlanId(null)
+  // Số ảnh sẽ thật sự rời Cloudinary khi xoá: ảnh 1 ghi chép khác vẫn dùng thì được giữ (xem deleteNote).
+  const deletingPhotoCount = deletingNote
+    ? unusedImageIds(
+        deletingNote.images.map((image) => image.id),
+        notes.filter((note) => note.id !== deletingNote.id)
+      ).length
+    : 0
 
   const activeFilter = filteredPlan ? filteredPlan.id : null
   const entries = buildTimeline({ notes, plans }, activeFilter, today)
@@ -76,13 +83,14 @@ function LifePlanView() {
     setNoteForm({ note })
   }
 
-  // Xoá ghi chép trên máy trước, rồi xoá ảnh của nó trên Cloudinary và trong cache. Xoá trên cloud lỗi thì ghi chép
-  // vẫn đã xoá — báo để chủ app biết còn ảnh mồ côi.
+  // Xoá ghi chép trên máy trước, rồi xoá ảnh của nó trên Cloudinary và trong cache — trừ ảnh 1 ghi chép khác vẫn dùng
+  // (bản trên máy giữ lại khi "Nạp và giữ" mang cùng ảnh). Xoá trên cloud lỗi thì ghi chép vẫn đã xoá — báo để chủ app
+  // biết còn ảnh mồ côi.
   async function deleteNote(id: number) {
     const removed = lifePlan.removeNote(id)
     if (!removed) return
     const photoIds = removed.images.map((image) => image.id)
-    if (photoIds.length && !(await removePhotos(photoIds, getSyncSecret()))) {
+    if (photoIds.length && !(await removeUnusedPhotos(photoIds, getSyncSecret()))) {
       toast.error(NOTE_PHOTOS_NOT_DELETED)
       return
     }
@@ -183,8 +191,8 @@ function LifePlanView() {
           deletingNote ? (
             <>
               Xoá ghi chép <strong>{`"${deletingNote.title}"`}</strong> ngày {formatDayInput(deletingNote.day)}
-              {deletingNote.images.length ? ` cùng ${deletingNote.images.length} ảnh của nó trên Cloudinary` : ""} sẽ
-              không thể hoàn tác.
+              {deletingPhotoCount ? ` cùng ${deletingPhotoCount} ảnh của nó trên Cloudinary` : ""} sẽ không thể hoàn
+              tác.
             </>
           ) : null
         }

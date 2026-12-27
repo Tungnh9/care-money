@@ -52,4 +52,19 @@ function imageBytesUsed(state: LifePlanState): number {
   return state.notes.reduce((sum, note) => sum + note.images.reduce((noteSum, image) => noteSum + image.bytes, 0), 0)
 }
 
-export { buildTimeline, imageBytesUsed, isPlanOverdue, planTargetDay, planTimelineDay, type TimelineEntry }
+// Những ảnh trong `ids` mà không ghi chép nào trong `notes` còn trỏ tới, giữ thứ tự của `ids`. 2 ghi chép có thể dùng
+// chung 1 ảnh (bản trên máy giữ lại khi "Nạp và giữ", file sửa tay) — ảnh còn được dùng thì không được xoá.
+function unusedImageIds(ids: string[], notes: LifeNote[]): string[] {
+  const used = new Set(notes.flatMap((note) => note.images.map((image) => image.id)))
+  return ids.filter((id) => !used.has(id))
+}
+
+export {
+  buildTimeline,
+  imageBytesUsed,
+  isPlanOverdue,
+  planTargetDay,
+  planTimelineDay,
+  unusedImageIds,
+  type TimelineEntry,
+}

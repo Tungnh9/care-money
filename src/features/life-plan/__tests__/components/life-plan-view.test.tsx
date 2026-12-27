@@ -419,6 +419,42 @@ describe("LifePlanView — xoá ghi chép", () => {
     expect(getStoredLifePlan().notes).toEqual([])
     expect(deleteLifePlanImage).not.toHaveBeenCalled()
   })
+
+  it("keeps on Cloudinary and in the cache the photos another note still uses, deleting only the rest", async () => {
+    // Ghi chép 2 là bản trên máy giữ lại khi "Nạp và giữ": id mới, cùng ảnh 1.
+    const copy = storedNote({ id: 2, title: "Đi xem nhà (sửa trên điện thoại)", images: [cloudPhoto(1)] })
+    seed({ notes: [storedNote({ id: 1, title: "Đi xem nhà", images: [cloudPhoto(1), cloudPhoto(2)] }), copy] })
+    render(<LifePlanView />)
+
+    fireEvent.click(await screen.findByRole("button", { name: 'Xoá ghi chép "Đi xem nhà" ngày 01/10/2026' }))
+    const confirm = screen.getByRole("alertdialog", { name: "Xoá ghi chép?" })
+    expect(confirm).toHaveTextContent("cùng 1 ảnh của nó trên Cloudinary")
+    fireEvent.click(within(confirm).getByRole("button", { name: "Xoá" }))
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Đã xoá ghi chép "Đi xem nhà"'))
+    expect(getStoredLifePlan().notes).toEqual([copy])
+    expect(vi.mocked(deleteLifePlanImage).mock.calls).toEqual([[cloudPhoto(2).id, SECRET]])
+    expect(vi.mocked(deleteCachedImage).mock.calls).toEqual([[cloudPhoto(2).id]])
+  })
+
+  it("does not mention photos when every photo of the note is still used by another note", async () => {
+    seed({
+      notes: [
+        storedNote({ id: 1, title: "Đi xem nhà", images: [cloudPhoto(1)] }),
+        storedNote({ id: 2, title: "Đi xem nhà (sửa trên điện thoại)", images: [cloudPhoto(1)] }),
+      ],
+    })
+    render(<LifePlanView />)
+
+    fireEvent.click(await screen.findByRole("button", { name: 'Xoá ghi chép "Đi xem nhà" ngày 01/10/2026' }))
+    const confirm = screen.getByRole("alertdialog", { name: "Xoá ghi chép?" })
+    expect(confirm).toHaveTextContent('Xoá ghi chép "Đi xem nhà" ngày 01/10/2026 sẽ không thể hoàn tác.')
+    fireEvent.click(within(confirm).getByRole("button", { name: "Xoá" }))
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Đã xoá ghi chép "Đi xem nhà"'))
+    expect(deleteLifePlanImage).not.toHaveBeenCalled()
+    expect(deleteCachedImage).not.toHaveBeenCalled()
+  })
 })
 
 describe("LifePlanView — dòng thời gian", () => {

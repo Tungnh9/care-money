@@ -6,6 +6,7 @@ import {
   isPlanOverdue,
   planTargetDay,
   planTimelineDay,
+  unusedImageIds,
   type TimelineEntry,
 } from "@/lib/life-plan/life-plan-calculations"
 import type { LifeNote, LifePlan, LifePlanImage } from "@/lib/life-plan/types"
@@ -164,5 +165,20 @@ describe("imageBytesUsed", () => {
 
   it("is zero with no photos at all", () => {
     expect(imageBytesUsed({ notes: [note({ id: 1 })], plans: [] })).toBe(0)
+  })
+})
+
+describe("unusedImageIds", () => {
+  it("keeps only the photos no note uses, in the order given", () => {
+    const notes = [note({ id: 1, images: [photo(1)] }), note({ id: 2, images: [photo(3), photo(1)] })]
+
+    expect(unusedImageIds([photo(3).id, photo(2).id, photo(1).id, photo(4).id], notes)).toEqual([
+      photo(2).id,
+      photo(4).id,
+    ])
+  })
+
+  it("keeps every photo when no note is left", () => {
+    expect(unusedImageIds([photo(1).id], [])).toEqual([photo(1).id])
   })
 })

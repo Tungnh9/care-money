@@ -1,9 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
 
 import { deleteCachedImage, putCachedImage } from "@/lib/life-plan/image-cache"
-import type { LifePlanImage } from "@/lib/life-plan/types"
+import { setStoredLifePlan } from "@/lib/life-plan/life-plan-storage"
+import type { LifeNote, LifePlanImage } from "@/lib/life-plan/types"
 import { deleteLifePlanImage, uploadLifePlanImage } from "../image-api"
-import { removePhoto, removePhotos, uploadPhoto } from "../note-photos"
+import { removePhoto, removePhotos, removeUnusedPhotos, uploadPhoto } from "../note-photos"
 
 vi.mock("@/lib/life-plan/image-cache", () => ({
   getCachedImage: vi.fn(),
@@ -78,6 +79,38 @@ describe("removePhoto / removePhotos", () => {
   it("clears the cache but does not call the server without a sync key, reporting the photo as not deleted", async () => {
     expect(await removePhotos([cloudPhoto(1).id], "")).toBe(false)
     expect(deleteCachedImage).toHaveBeenCalledWith(cloudPhoto(1).id)
+    expect(deleteLifePlanImage).not.toHaveBeenCalled()
+  })
+})
+
+describe("removeUnusedPhotos", () => {
+  // Bản trên máy giữ lại khi "Nạp và giữ": id mới, cùng ảnh 1 với ghi chép vừa xoá.
+  const copy: LifeNote = {
+    id: 2,
+    day: "2026-10-01",
+    title: "Đi xem nhà (bản trên máy)",
+    content: "",
+    images: [cloudPhoto(1)],
+  }
+
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
+  it("deletes only the photos no note on this device still uses, from the cache and from Cloudinary", async () => {
+    vi.mocked(deleteLifePlanImage).mockResolvedValue(true)
+    setStoredLifePlan({ notes: [copy], plans: [] })
+
+    expect(await removeUnusedPhotos([cloudPhoto(1).id, cloudPhoto(2).id], SECRET)).toBe(true)
+    expect(vi.mocked(deleteCachedImage).mock.calls).toEqual([[cloudPhoto(2).id]])
+    expect(vi.mocked(deleteLifePlanImage).mock.calls).toEqual([[cloudPhoto(2).id, SECRET]])
+  })
+
+  it("touches nothing and reports success when every photo is still used", async () => {
+    setStoredLifePlan({ notes: [copy], plans: [] })
+
+    expect(await removeUnusedPhotos([cloudPhoto(1).id], SECRET)).toBe(true)
+    expect(deleteCachedImage).not.toHaveBeenCalled()
     expect(deleteLifePlanImage).not.toHaveBeenCalled()
   })
 })

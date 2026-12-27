@@ -1,4 +1,6 @@
 import { deleteCachedImage, putCachedImage } from "@/lib/life-plan/image-cache"
+import { unusedImageIds } from "@/lib/life-plan/life-plan-calculations"
+import { getStoredLifePlan } from "@/lib/life-plan/life-plan-storage"
 import type { LifePlanImage } from "@/lib/life-plan/types"
 import { deleteLifePlanImage, uploadLifePlanImage } from "./image-api"
 
@@ -28,4 +30,10 @@ async function removePhotos(ids: string[], secret: string): Promise<boolean> {
   return removed.every(Boolean)
 }
 
-export { removePhoto, removePhotos, uploadPhoto }
+// Như removePhotos nhưng chừa lại ảnh mà 1 ghi chép trên máy vẫn dùng — đọc tươi từ storage, nên gọi SAU khi ghi chép
+// đã được xoá hay lưu (bỏ ảnh). Ảnh còn dùng thì giữ cả trên Cloudinary lẫn trong cache, và tính như đã xong.
+async function removeUnusedPhotos(ids: string[], secret: string): Promise<boolean> {
+  return removePhotos(unusedImageIds(ids, getStoredLifePlan().notes), secret)
+}
+
+export { removePhoto, removePhotos, removeUnusedPhotos, uploadPhoto }
