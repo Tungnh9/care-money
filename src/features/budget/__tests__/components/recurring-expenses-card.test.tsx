@@ -96,6 +96,25 @@ describe("RecurringExpensesCard", () => {
     expect(row("Tiền nhà")).not.toHaveTextContent("🏠")
   })
 
+  it("lays out every row the same way: Sửa/Xoá on the top line, status and Ghi on the bottom line", () => {
+    renderCard()
+
+    for (const name of ["Tiền nhà", "Internet", "Gym"]) {
+      const [top, bottom] = Array.from(row(name).children) as HTMLElement[]
+      expect(within(top).getByText(name)).toBeInTheDocument()
+      expect(within(top).getByRole("button", { name: `Sửa khoản định kỳ ${name}` })).toBeInTheDocument()
+      expect(within(top).getByRole("button", { name: `Xoá khoản định kỳ ${name}` })).toBeInTheDocument()
+      expect(within(top).queryByRole("button", { name: `Ghi ${name}` })).not.toBeInTheDocument()
+      expect(bottom).not.toHaveTextContent(name)
+    }
+    expect(Array.from(row("Tiền nhà").children)[1]).toHaveTextContent("Đã ghi 03/09")
+    const internetBottom = Array.from(row("Internet").children)[1] as HTMLElement
+    expect(internetBottom).toHaveTextContent("Đến hạn")
+    expect(within(internetBottom).getByRole("button", { name: "Ghi Internet" })).toBeInTheDocument()
+    const gymBottom = Array.from(row("Gym").children)[1] as HTMLElement
+    expect(within(gymBottom).getByRole("button", { name: "Ghi Gym" })).toBeInTheDocument()
+  })
+
   it("shows the day a template was recorded instead of the Ghi button", () => {
     renderCard()
 

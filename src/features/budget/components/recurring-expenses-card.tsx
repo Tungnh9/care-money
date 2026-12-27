@@ -40,6 +40,34 @@ function RecurringExpensesCard({ statuses, tags, onAdd, onUpdate, onRemove, onRe
   const deleting =
     deletingSnapshot && statuses.some((s) => sameRecurring(s.template, deletingSnapshot)) ? deletingSnapshot : null
 
+  // Sửa / Xoá ở góc trên phải của ô; -mr/-mt để vùng bấm 36px không đẩy ô to ra.
+  function renderActions(template: RecurringExpense) {
+    return (
+      <div className="-mt-1 -mr-1 flex flex-none items-center">
+        <ActionTooltip label="Sửa">
+          <button
+            type="button"
+            aria-label={`Sửa khoản định kỳ ${template.name}`}
+            onClick={() => setEditor({ template })}
+            className="flex size-9 flex-none items-center justify-center rounded-[var(--ob-radius-sm)] text-[var(--ob-color-text-subtle)] transition-colors duration-[var(--ob-dur-fast)] ease-[var(--ob-ease-out)] hover:text-[var(--ob-color-action)]"
+          >
+            <Pencil size={17} />
+          </button>
+        </ActionTooltip>
+        <ActionTooltip label="Xoá">
+          <button
+            type="button"
+            aria-label={`Xoá khoản định kỳ ${template.name}`}
+            onClick={() => setDeletingSnapshot(template)}
+            className="flex size-9 flex-none items-center justify-center rounded-[var(--ob-radius-sm)] text-[var(--ob-color-text-subtle)] transition-colors duration-[var(--ob-dur-fast)] ease-[var(--ob-ease-out)] hover:text-[var(--ob-color-expense)]"
+          >
+            <Trash2 size={17} />
+          </button>
+        </ActionTooltip>
+      </div>
+    )
+  }
+
   return (
     <Card
       label="Khoản chi định kỳ"
@@ -58,72 +86,53 @@ function RecurringExpensesCard({ statuses, tags, onAdd, onUpdate, onRemove, onRe
             // Như hộp Ghi: nhãn theo Cài đặt bây giờ (emoji/màu đổi sau khi tạo mẫu) — đúng nhãn sẽ ghi ra khoản chi.
             const tag = resolveRecurringTag(template.tag, tags)
             return (
+              // Mọi ô cùng 1 khung, không tự xuống dòng theo độ dài chữ (trước đây ô có "Đã ghi"/"Đến hạn" bị đẩy
+              // xuống dòng còn ô chỉ có nút Ghi thì không, nên các ô lệch nhau): hàng trên là icon + tên + số tiền/hạn +
+              // Sửa/Xoá, hàng dưới luôn sát đáy ô và cao bằng nút — trạng thái bên trái, nút Ghi bên phải.
               <li
                 key={template.id}
                 data-testid="recurring-row"
-                className="flex items-center gap-3 rounded-[var(--ob-radius-md)] bg-[var(--ob-color-surface-sunken)] px-3 py-[10px]"
+                className="flex flex-col justify-between gap-1 rounded-[var(--ob-radius-md)] bg-[var(--ob-color-surface-sunken)] px-3 py-[10px]"
               >
-                <span
-                  className="flex size-10 flex-none items-center justify-center rounded-full text-[21px] leading-none"
-                  style={{ background: tag?.tint ?? "var(--ob-color-surface)" }}
-                >
-                  {tag?.emoji ?? UNTAGGED_EMOJI}
-                </span>
-                {/* Như dòng khoản chi: tên và trạng thái chung 1 hàng tự xuống dòng — hàng hẹp thì nút "Ghi" xuống
-                    dưới tên, căn phải, không đè lên tên hay đẩy nút Sửa/Xoá ra khỏi hàng. */}
-                <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-                  <div className="min-w-0 flex-[1_1_8rem]">
+                <div className="flex items-start gap-3">
+                  <span
+                    className="flex size-10 flex-none items-center justify-center rounded-full text-[21px] leading-none"
+                    style={{ background: tag?.tint ?? "var(--ob-color-surface)" }}
+                  >
+                    {tag?.emoji ?? UNTAGGED_EMOJI}
+                  </span>
+                  <div className="min-w-0 flex-1 self-center">
                     <div className="text-sm font-bold wrap-anywhere">{template.name}</div>
                     <div className="mt-0.5 text-[12.5px] text-[var(--ob-color-text-subtle)]">
                       <span className="[font-family:var(--ob-font-num)]">{formatMoney(template.amount, hidden)}</span>
                       {template.dueDay ? ` · hạn ngày ${template.dueDay}` : null}
                     </div>
                   </div>
-                  <div className="ml-auto flex flex-none items-center gap-2">
-                    {recorded ? (
-                      <span className="flex items-center gap-1 text-[13px] font-semibold text-[var(--ob-color-income)]">
-                        <Check size={15} aria-hidden />
-                        {`Đã ghi ${formatShortDayKey(recorded.dayKey)}`}
-                      </span>
-                    ) : (
-                      <>
-                        {due ? (
-                          <span className="text-[12.5px] font-semibold text-[var(--ob-color-expense)]">Đến hạn</span>
-                        ) : null}
-                        <Button
-                          variant="primary"
-                          size="sm"
-                          type="button"
-                          aria-label={`Ghi ${template.name}`}
-                          onClick={() => setRecording(template)}
-                        >
-                          Ghi
-                        </Button>
-                      </>
-                    )}
-                  </div>
+                  {renderActions(template)}
                 </div>
-                <div className="flex flex-none items-center">
-                  <ActionTooltip label="Sửa">
-                    <button
+                {/* Thụt vào bằng icon + khoảng cách (40 + 12px) để trạng thái thẳng cột với tên. */}
+                <div className="flex min-h-[var(--ob-hit-min)] items-center justify-between gap-2 pl-[52px]">
+                  {recorded ? (
+                    <span className="flex items-center gap-1 text-[13px] font-semibold text-[var(--ob-color-income)]">
+                      <Check size={15} aria-hidden />
+                      {`Đã ghi ${formatShortDayKey(recorded.dayKey)}`}
+                    </span>
+                  ) : due ? (
+                    <span className="text-[12.5px] font-semibold text-[var(--ob-color-expense)]">Đến hạn</span>
+                  ) : (
+                    <span />
+                  )}
+                  {recorded ? null : (
+                    <Button
+                      variant="primary"
+                      size="sm"
                       type="button"
-                      aria-label={`Sửa khoản định kỳ ${template.name}`}
-                      onClick={() => setEditor({ template })}
-                      className="flex size-9 flex-none items-center justify-center rounded-[var(--ob-radius-sm)] text-[var(--ob-color-text-subtle)] transition-colors duration-[var(--ob-dur-fast)] ease-[var(--ob-ease-out)] hover:text-[var(--ob-color-action)]"
+                      aria-label={`Ghi ${template.name}`}
+                      onClick={() => setRecording(template)}
                     >
-                      <Pencil size={17} />
-                    </button>
-                  </ActionTooltip>
-                  <ActionTooltip label="Xoá">
-                    <button
-                      type="button"
-                      aria-label={`Xoá khoản định kỳ ${template.name}`}
-                      onClick={() => setDeletingSnapshot(template)}
-                      className="flex size-9 flex-none items-center justify-center rounded-[var(--ob-radius-sm)] text-[var(--ob-color-text-subtle)] transition-colors duration-[var(--ob-dur-fast)] ease-[var(--ob-ease-out)] hover:text-[var(--ob-color-expense)]"
-                    >
-                      <Trash2 size={17} />
-                    </button>
-                  </ActionTooltip>
+                      Ghi
+                    </Button>
+                  )}
                 </div>
               </li>
             )

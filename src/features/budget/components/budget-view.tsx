@@ -178,10 +178,10 @@ function BudgetView() {
         tháng này
       </p>
       <div className="ob-card-grid flex flex-col gap-5">
-        {/* Các thẻ xếp thành cặp gần cao bằng nhau: Lương | Tất toán, Thu nhập khác | Khoản chi định kỳ, Ghi khoản chi |
-            Chi theo nhãn. Chỉ thẻ Lương (con đầu) không giãn theo hàng: thẻ Tất toán dài ra theo số tháng cũ thì thẻ
-            Lương vẫn gọn, còn lúc thẻ Tất toán ngắn hơn thì nó giãn ra, 2 thẻ cao bằng nhau. */}
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 [&>:first-child]:self-start">
+        {/* Các thẻ xếp thành cặp: Lương | Tất toán, Thu nhập khác | Khoản chi định kỳ, Ghi khoản chi | Chi theo nhãn. Mỗi
+            hàng là 1 lưới 2 cột giãn mặc định nên 2 thẻ cùng hàng luôn cao bằng nhau — thẻ Tất toán dài ra theo số
+            tháng cũ thì thẻ Lương giãn theo. */}
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <SalaryCard month={currentMonth} salary={salary} recorded={salaryRecorded} onSave={setSalary} />
 
           <Card
