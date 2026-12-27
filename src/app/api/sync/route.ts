@@ -148,10 +148,18 @@ async function POST(request: NextRequest) {
     saved = await put(SYNC_PATHNAME, JSON.stringify(body), {
       access: "private",
       contentType: "application/json",
-      ...(current ? { ifMatch: current.etag } : { allowOverwrite: true }),
+      // Lần tải lên đầu tiên cũng không ghi đè: 2 máy cùng tải lên lần đầu thì máy sau bị từ chối, thay vì âm thầm thay
+      // bản của máy trước (bản đó chưa từng vào lịch sử).
+      ...(current ? { ifMatch: current.etag } : { allowOverwrite: false }),
     })
   } catch (error) {
     if (error instanceof BlobPreconditionFailedError) return conflict(null)
+    // SDK 2.8.0 không có lớp lỗi riêng cho "đường dẫn đã có blob" — không đoán theo lớp lỗi mà head lại: giờ đã có bản
+    // trên đám mây thì là xung đột như mọi lần khác; chưa có thì là lỗi thật.
+    if (!current) {
+      const now = await currentSnapshot().catch(() => null)
+      if (now) return conflict(now.uploadedAt)
+    }
     throw error
   }
 

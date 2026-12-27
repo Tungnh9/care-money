@@ -195,9 +195,35 @@ describe("/api/sync", () => {
     expect(put).toHaveBeenCalledWith(
       "sync/snapshot.json",
       JSON.stringify(VALID_PAYLOAD),
-      expect.objectContaining({ access: "private", allowOverwrite: true })
+      expect.objectContaining({ access: "private", allowOverwrite: false })
     )
     expect(copy).not.toHaveBeenCalled()
+  })
+
+  it("asks instead of overwriting when another device's first upload lands at the same moment", async () => {
+    const otherFirstAt = new Date("2026-11-06T14:05:01.000Z")
+    vi.mocked(head)
+      .mockRejectedValueOnce(new BlobNotFoundError())
+      .mockResolvedValueOnce({ etag: "etag-other-first", uploadedAt: otherFirstAt } as never)
+    // SDK không có lớp lỗi riêng cho "đường dẫn đã có blob" — route không được dựa vào lớp lỗi hay chữ của lỗi.
+    vi.mocked(put).mockRejectedValue(new Error("This blob already exists"))
+
+    const response = await POST(requestWith("POST", { auth: `Bearer ${SECRET}`, body: VALID_PAYLOAD }))
+    const json = await response.json()
+
+    expect(response.status).toBe(409)
+    expect(json.conflict).toBe(true)
+    expect(json.cloudUploadedAt).toBe(otherFirstAt.toISOString())
+    expect(list).not.toHaveBeenCalled()
+  })
+
+  it("still reports a first upload that failed for another reason as an error", async () => {
+    cloudIsEmpty()
+    vi.mocked(put).mockRejectedValue(new Error("blob down"))
+
+    await expect(POST(requestWith("POST", { auth: `Bearer ${SECRET}`, body: VALID_PAYLOAD }))).rejects.toThrow(
+      "blob down"
+    )
   })
 
   it("replaces the snapshot this device was based on, keeping exactly that version in the history first", async () => {
