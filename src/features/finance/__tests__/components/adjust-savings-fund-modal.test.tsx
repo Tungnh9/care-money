@@ -41,41 +41,52 @@ describe("AdjustSavingsFundModal", () => {
     expect(addBtn).toHaveClass("border-[var(--ob-color-border)]", "text-[var(--ob-color-text-muted)]")
   })
 
-  it("confirms in add mode with the fund's amount increased by the entered delta", () => {
-    const onConfirm = vi.fn()
+  it("confirms a deposit of the entered amount and closes once it is saved", () => {
+    const onConfirm = vi.fn(() => true)
     const onOpenChange = vi.fn()
     render(<AdjustSavingsFundModal open fund={FUND} onOpenChange={onOpenChange} onConfirm={onConfirm} />)
 
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "1000000" } })
+    expect(screen.getByText(formatMoney(6_000_000))).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }))
 
-    expect(onConfirm).toHaveBeenCalledWith({ ...FUND, amount: 6_000_000 })
+    expect(onConfirm).toHaveBeenCalledWith("deposit", 1_000_000)
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
-  it("confirms in subtract mode with the fund's amount decreased by the entered delta", () => {
-    const onConfirm = vi.fn()
+  it("confirms a withdrawal of the entered amount", () => {
+    const onConfirm = vi.fn(() => true)
     render(<AdjustSavingsFundModal open fund={FUND} onOpenChange={vi.fn()} onConfirm={onConfirm} />)
 
     fireEvent.click(screen.getByRole("button", { name: "Trừ tiền" }))
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "2000000" } })
+    expect(screen.getByText(formatMoney(3_000_000))).toBeInTheDocument()
     fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }))
 
-    expect(onConfirm).toHaveBeenCalledWith({ ...FUND, amount: 3_000_000 })
+    expect(onConfirm).toHaveBeenCalledWith("withdraw", 2_000_000)
   })
 
-  it("clamps the subtract result at 0 instead of going negative", () => {
-    const onConfirm = vi.fn()
+  it("blocks taking out more than the fund holds instead of clamping to 0", () => {
+    const onConfirm = vi.fn(() => true)
     render(<AdjustSavingsFundModal open fund={FUND} onOpenChange={vi.fn()} onConfirm={onConfirm} />)
 
     fireEvent.click(screen.getByRole("button", { name: "Trừ tiền" }))
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "9000000" } })
 
-    expect(screen.getByText(formatMoney(0))).toBeInTheDocument()
+    expect(screen.getByText(`Quỹ chỉ còn ${formatMoney(5_000_000)}`)).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Xác nhận" })).toBeDisabled()
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }))
+    expect(onConfirm).not.toHaveBeenCalled()
+  })
 
+  it("stays open when the change is refused", () => {
+    const onOpenChange = vi.fn()
+    render(<AdjustSavingsFundModal open fund={FUND} onOpenChange={onOpenChange} onConfirm={vi.fn(() => false)} />)
+
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "1000000" } })
     fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }))
 
-    expect(onConfirm).toHaveBeenCalledWith({ ...FUND, amount: 0 })
+    expect(onOpenChange).not.toHaveBeenCalled()
   })
 
   it("pressing Escape closes without confirming", () => {

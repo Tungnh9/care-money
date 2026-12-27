@@ -45,6 +45,7 @@ function FinanceView() {
     invests,
     addSavingsFund,
     updateSavingsFund,
+    adjustSavingsFund,
     removeSavingsFund,
     addCard,
     updateCard,
@@ -167,6 +168,7 @@ function FinanceView() {
             onAddSavingsFund={addSavingsFund}
             sales={[...goldSales, ...silverSales]}
             onUpdateSavingsFund={updateSavingsFund}
+            onAdjustSavingsFund={adjustSavingsFund}
             onRemoveSavingsFund={removeSavingsFund}
           />
         ) : tab === "Nợ thẻ tín dụng" ? (

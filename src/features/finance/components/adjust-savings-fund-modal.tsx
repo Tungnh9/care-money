@@ -17,7 +17,8 @@ interface AdjustSavingsFundModalProps {
   open: boolean
   fund: SavingsFund | null
   onOpenChange: (open: boolean) => void
-  onConfirm: (updatedFund: SavingsFund) => void
+  // Gửi phần chênh (nạp/rút bao nhiêu), không gửi số dư mới: hook cộng/trừ trên bản đọc tươi. true = đã lưu.
+  onConfirm: (direction: "deposit" | "withdraw", amount: number) => boolean
 }
 
 function AdjustSavingsFundModal({ open, fund, onOpenChange, onConfirm }: AdjustSavingsFundModalProps) {
@@ -28,12 +29,13 @@ function AdjustSavingsFundModal({ open, fund, onOpenChange, onConfirm }: AdjustS
   if (!open || !fund) return null
 
   const delta = Number(amount) || 0
-  const previewAmount = direction === "add" ? fund.amount + delta : Math.max(fund.amount - delta, 0)
+  // Không kẹp về 0: trừ quá số dư thì tắt nút Xác nhận và nói rõ quỹ còn bao nhiêu.
+  const overdrawn = direction === "subtract" && delta > fund.amount
+  const previewAmount = direction === "add" ? fund.amount + delta : fund.amount - delta
 
   function handleConfirm() {
     if (!fund) return
-    onConfirm({ ...fund, amount: previewAmount })
-    onOpenChange(false)
+    if (onConfirm(direction === "add" ? "deposit" : "withdraw", delta)) onOpenChange(false)
   }
 
   return (
@@ -88,6 +90,8 @@ function AdjustSavingsFundModal({ open, fund, onOpenChange, onConfirm }: AdjustS
         suffix="đ"
         placeholder="0"
         autoFocus
+        invalid={overdrawn}
+        hint={overdrawn ? `Quỹ chỉ còn ${formatMoney(fund.amount, hidden)}` : undefined}
         value={amount}
         onChange={(e) => setAmount(e.target.value)}
       />
@@ -101,7 +105,7 @@ function AdjustSavingsFundModal({ open, fund, onOpenChange, onConfirm }: AdjustS
         <Button variant="ghost" size="sm" type="button" onClick={() => onOpenChange(false)}>
           Huỷ
         </Button>
-        <Button variant="primary" size="sm" type="button" disabled={!delta} onClick={handleConfirm}>
+        <Button variant="primary" size="sm" type="button" disabled={!delta || overdrawn} onClick={handleConfirm}>
           Xác nhận
         </Button>
       </div>

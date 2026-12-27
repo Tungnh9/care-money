@@ -2721,3 +2721,60 @@ describe("useFinance — trả nợ thẻ", () => {
     expect(toast.success).not.toHaveBeenCalled()
   })
 })
+
+describe("useFinance — điều chỉnh số dư quỹ", () => {
+  const FUND = { name: "Quỹ A", amount: 1_000_000, target: 5_000_000, note: "Cũ" }
+
+  function run<T>(fn: () => T): T {
+    let out: T | undefined
+    act(() => {
+      out = fn()
+    })
+    return out as T
+  }
+
+  async function renderFinance() {
+    const { result } = renderHook(() => useFinance())
+    await waitFor(() => expect(result.current.hydrated).toBe(true))
+    return result
+  }
+
+  beforeEach(() => {
+    window.localStorage.clear()
+    vi.clearAllMocks()
+    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [FUND] })
+  })
+
+  it("adds to the balance it reads now, keeping a deposit and a note saved elsewhere meanwhile", async () => {
+    const result = await renderFinance()
+    // Tab khác vừa bán vàng vào quỹ và sửa ghi chú: ghi thẳng, chưa bắn sự kiện — hộp "Điều chỉnh" ở tab này đã mở.
+    window.localStorage.setItem(
+      FINANCE_STORAGE_KEY,
+      JSON.stringify({ ...getStoredFinance(), savings: [{ ...FUND, amount: 1_300_000, note: "Mới" }] })
+    )
+
+    expect(run(() => result.current.adjustSavingsFund("Quỹ A", "deposit", 200_000))).toBe(true)
+
+    expect(getStoredFinance().savings).toEqual([{ ...FUND, amount: 1_500_000, note: "Mới" }])
+    expect(toast.success).toHaveBeenCalledWith('Đã cập nhật quỹ tiết kiệm "Quỹ A"')
+  })
+
+  it("refuses to take out more than the fund holds instead of emptying it", async () => {
+    const result = await renderFinance()
+
+    expect(run(() => result.current.adjustSavingsFund("Quỹ A", "withdraw", 1_500_000))).toBe(false)
+
+    expect(getStoredFinance().savings).toEqual([FUND])
+    expect(toast.error).toHaveBeenCalledWith('Quỹ "Quỹ A" không đủ số dư để rút 1.500.000 ₫.')
+  })
+
+  it("refuses a fund deleted in another tab", async () => {
+    const result = await renderFinance()
+    window.localStorage.setItem(FINANCE_STORAGE_KEY, JSON.stringify({ ...getStoredFinance(), savings: [] }))
+
+    expect(run(() => result.current.adjustSavingsFund("Quỹ A", "deposit", 200_000))).toBe(false)
+
+    expect(getStoredFinance().savings).toEqual([])
+    expect(toast.error).toHaveBeenCalledWith('Không tìm thấy quỹ "Quỹ A".')
+  })
+})

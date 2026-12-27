@@ -20,6 +20,8 @@ interface SavingsTabProps {
   sales?: Pick<MetalSale, "fundName" | "fundRemoved">[]
   onAddSavingsFund: (fund: SavingsFund) => void
   onUpdateSavingsFund: (originalName: string, fund: SavingsFund, amountEdited?: boolean) => void
+  // "Điều chỉnh số dư": nạp/rút 1 khoản trên số dư đang lưu. true = đã lưu (hộp chỉ đóng khi đó).
+  onAdjustSavingsFund: (name: string, direction: "deposit" | "withdraw", amount: number) => boolean
   onRemoveSavingsFund: (name: string) => void
 }
 
@@ -28,6 +30,7 @@ function SavingsTab({
   sales = [],
   onAddSavingsFund,
   onUpdateSavingsFund,
+  onAdjustSavingsFund,
   onRemoveSavingsFund,
 }: SavingsTabProps) {
   const { hidden } = useMoneyVisibility()
@@ -101,7 +104,9 @@ function SavingsTab({
         open={!!adjustingName}
         fund={savings.find((f) => f.name === adjustingName) ?? null}
         onOpenChange={(open) => !open && setAdjustingName(null)}
-        onConfirm={(updated) => onUpdateSavingsFund(updated.name, updated)}
+        onConfirm={(direction, amount) =>
+          adjustingName ? onAdjustSavingsFund(adjustingName, direction, amount) : false
+        }
       />
       <EditSavingsFundModal
         fund={savings.find((f) => f.name === editingName) ?? null}

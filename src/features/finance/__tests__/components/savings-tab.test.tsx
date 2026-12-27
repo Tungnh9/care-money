@@ -7,7 +7,13 @@ import { SavingsTab } from "../../components/savings-tab"
 describe("SavingsTab", () => {
   it("renders the empty-state message when there are no funds", () => {
     render(
-      <SavingsTab savings={[]} onAddSavingsFund={vi.fn()} onUpdateSavingsFund={vi.fn()} onRemoveSavingsFund={vi.fn()} />
+      <SavingsTab
+        savings={[]}
+        onAddSavingsFund={vi.fn()}
+        onUpdateSavingsFund={vi.fn()}
+        onAdjustSavingsFund={vi.fn()}
+        onRemoveSavingsFund={vi.fn()}
+      />
     )
 
     expect(screen.getByText(/Chưa có quỹ tiết kiệm nào/)).toBeInTheDocument()
@@ -27,6 +33,7 @@ describe("SavingsTab", () => {
         ]}
         onAddSavingsFund={vi.fn()}
         onUpdateSavingsFund={vi.fn()}
+        onAdjustSavingsFund={vi.fn()}
         onRemoveSavingsFund={vi.fn()}
       />
     )
@@ -48,6 +55,7 @@ describe("SavingsTab", () => {
         savings={[]}
         onAddSavingsFund={onAddSavingsFund}
         onUpdateSavingsFund={vi.fn()}
+        onAdjustSavingsFund={vi.fn()}
         onRemoveSavingsFund={vi.fn()}
       />
     )
@@ -88,6 +96,7 @@ describe("SavingsTab", () => {
         ]}
         onAddSavingsFund={vi.fn()}
         onUpdateSavingsFund={onUpdateSavingsFund}
+        onAdjustSavingsFund={vi.fn()}
         onRemoveSavingsFund={vi.fn()}
       />
     )
@@ -125,6 +134,7 @@ describe("SavingsTab", () => {
         savings={[{ name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 }]}
         onAddSavingsFund={vi.fn()}
         onUpdateSavingsFund={onUpdateSavingsFund}
+        onAdjustSavingsFund={vi.fn()}
         onRemoveSavingsFund={vi.fn()}
       />
     )
@@ -148,6 +158,7 @@ describe("SavingsTab", () => {
         ]}
         onAddSavingsFund={vi.fn()}
         onUpdateSavingsFund={vi.fn()}
+        onAdjustSavingsFund={vi.fn()}
         onRemoveSavingsFund={onRemoveSavingsFund}
       />
     )
@@ -171,6 +182,7 @@ describe("SavingsTab", () => {
         ]}
         onAddSavingsFund={vi.fn()}
         onUpdateSavingsFund={vi.fn()}
+        onAdjustSavingsFund={vi.fn()}
         onRemoveSavingsFund={onRemoveSavingsFund}
       />
     )
@@ -189,6 +201,7 @@ describe("SavingsTab", () => {
         savings={[{ name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 }]}
         onAddSavingsFund={vi.fn()}
         onUpdateSavingsFund={vi.fn()}
+        onAdjustSavingsFund={vi.fn()}
         onRemoveSavingsFund={onRemoveSavingsFund}
       />
     )
@@ -209,6 +222,7 @@ describe("SavingsTab", () => {
         ]}
         onAddSavingsFund={vi.fn()}
         onUpdateSavingsFund={vi.fn()}
+        onAdjustSavingsFund={vi.fn()}
         onRemoveSavingsFund={vi.fn()}
       />
     )
@@ -221,13 +235,15 @@ describe("SavingsTab", () => {
     )
   })
 
-  it("confirming the quick adjust modal reports the fund's name and updated amount", () => {
+  it("confirming the quick adjust modal reports the fund's name, direction and amount, not a new balance", () => {
     const onUpdateSavingsFund = vi.fn()
+    const onAdjustSavingsFund = vi.fn(() => true)
     render(
       <SavingsTab
         savings={[{ name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 }]}
         onAddSavingsFund={vi.fn()}
         onUpdateSavingsFund={onUpdateSavingsFund}
+        onAdjustSavingsFund={onAdjustSavingsFund}
         onRemoveSavingsFund={vi.fn()}
       />
     )
@@ -236,11 +252,8 @@ describe("SavingsTab", () => {
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "1000000" } })
     fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }))
 
-    expect(onUpdateSavingsFund).toHaveBeenCalledWith("Quỹ khẩn cấp", {
-      name: "Quỹ khẩn cấp",
-      amount: 6_000_000,
-      target: 20_000_000,
-    })
+    expect(onAdjustSavingsFund).toHaveBeenCalledWith("Quỹ khẩn cấp", "deposit", 1_000_000)
+    expect(onUpdateSavingsFund).not.toHaveBeenCalled()
     expect(screen.queryByText(/Điều chỉnh số tiền quỹ/)).not.toBeInTheDocument()
   })
 
@@ -253,6 +266,7 @@ describe("SavingsTab", () => {
         ]}
         onAddSavingsFund={vi.fn()}
         onUpdateSavingsFund={vi.fn()}
+        onAdjustSavingsFund={vi.fn()}
         onRemoveSavingsFund={vi.fn()}
       />
     )
@@ -277,6 +291,7 @@ describe("SavingsTab", () => {
         ]}
         onAddSavingsFund={vi.fn()}
         onUpdateSavingsFund={vi.fn()}
+        onAdjustSavingsFund={vi.fn()}
         onRemoveSavingsFund={vi.fn()}
       />
     )
@@ -298,6 +313,7 @@ describe("SavingsTab — tên quỹ trùng", () => {
         savings={[{ name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 }]}
         onAddSavingsFund={onAddSavingsFund}
         onUpdateSavingsFund={vi.fn()}
+        onAdjustSavingsFund={vi.fn()}
         onRemoveSavingsFund={vi.fn()}
       />
     )
@@ -324,6 +340,7 @@ describe("SavingsTab — tên quỹ trùng", () => {
         ]}
         onAddSavingsFund={vi.fn()}
         onUpdateSavingsFund={vi.fn()}
+        onAdjustSavingsFund={vi.fn()}
         onRemoveSavingsFund={vi.fn()}
       />
     )
@@ -343,6 +360,7 @@ describe("SavingsTab — quỹ có mục tiêu 0", () => {
         savings={[{ name: "Quỹ trống", amount: 0, target: 0 }]}
         onAddSavingsFund={vi.fn()}
         onUpdateSavingsFund={vi.fn()}
+        onAdjustSavingsFund={vi.fn()}
         onRemoveSavingsFund={vi.fn()}
       />
     )
@@ -374,6 +392,7 @@ describe("SavingsTab — quỹ đã nhận tiền bán vàng/bạc", () => {
         sales={SALES}
         onAddSavingsFund={vi.fn()}
         onUpdateSavingsFund={vi.fn()}
+        onAdjustSavingsFund={vi.fn()}
         onRemoveSavingsFund={vi.fn()}
       />
     )

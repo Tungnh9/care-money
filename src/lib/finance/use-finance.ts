@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react"
 
 import {
   applyCardBalanceDelta,
+  applySavingsFundDelta,
   DEFAULT_FINANCE_STATE,
   FINANCE_STORAGE_KEY,
   getStoredFinance,
@@ -595,6 +596,34 @@ function useFinance() {
     [persist]
   )
 
+  // "Điều chỉnh số dư" chỉ gửi phần chênh (nạp/rút bao nhiêu), không gửi số dư mới tính từ bản chụp lúc mở hộp:
+  // cộng/trừ trên bản đọc tươi để không xoá mất tiền bán vàng/bạc hay tất toán vừa ghi vào quỹ ở tab khác, và giữ
+  // nguyên mục tiêu/ghi chú vừa sửa ở nơi khác. Rút quá số dư thì từ chối, không âm thầm kẹp về 0.
+  const adjustSavingsFund = useCallback(
+    (name: string, direction: "deposit" | "withdraw", amount: number): boolean => {
+      let result: ReturnType<typeof applySavingsFundDelta>
+      try {
+        result = applySavingsFundDelta(name, direction, amount)
+      } catch {
+        toast.error(`Không thể cập nhật quỹ tiết kiệm "${name}". Vui lòng thử lại.`)
+        return false
+      }
+      if (!result.ok) {
+        toast.error(
+          result.reason === "fund-not-found"
+            ? `Không tìm thấy quỹ "${name}".`
+            : result.reason === "invalid-amount"
+              ? "Số tiền điều chỉnh phải lớn hơn 0."
+              : `Quỹ "${name}" không đủ số dư để rút ${formatMoney(amount, hidden)}.`
+        )
+        return false
+      }
+      toast.success(`Đã cập nhật quỹ tiết kiệm "${name}"`)
+      return true
+    },
+    [hidden]
+  )
+
   const removeSavingsFund = useCallback(
     (name: string) => {
       const current = getStoredFinance()
@@ -814,6 +843,7 @@ function useFinance() {
     hydrated,
     addSavingsFund,
     updateSavingsFund,
+    adjustSavingsFund,
     removeSavingsFund,
     addCard,
     updateCard,
