@@ -60,8 +60,8 @@ interface WordReviewState {
   repetitions: number
   dueAt: string // dayKey "YYYY-MM-DD"
   lastReviewedAt: string | null
-  // dayKey lần đầu 1 từ MỚI được chấm (thẻ ôn hay mini-game) — để đếm số từ mới đã học hôm nay. Từ chấm trước khi
-  // có field này, hay từ seed "đã học", không có.
+  // dayKey lần đầu 1 từ MỚI được chấm ở thẻ ôn (mini-game không chấm từ mới — xem useStudy().gradeFromGame) — để
+  // đếm số từ mới đã học hôm nay. Từ chấm trước khi có field này, hay từ seed "đã học", không có.
   introducedOn?: string
 }
 

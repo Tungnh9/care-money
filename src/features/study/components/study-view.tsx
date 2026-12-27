@@ -41,6 +41,7 @@ function StudyView({ vocab, grammar }: StudyViewProps) {
     recordGameResult,
     wordReviews,
     gradeWord,
+    gradeFromGame,
     hydrated,
     seedReviews,
   } = useStudy()
@@ -96,7 +97,7 @@ function StudyView({ vocab, grammar }: StudyViewProps) {
             highScores={gameHighScores}
             streak={gameStreak}
             onFinish={recordGameResult}
-            onWordReviewed={(wordId, correct) => gradeWord(wordId, correct ? "good" : "again")}
+            onWordReviewed={gradeFromGame}
           />
         </div>
       ) : (

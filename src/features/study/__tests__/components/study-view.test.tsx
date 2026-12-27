@@ -205,22 +205,45 @@ describe("StudyView", () => {
     expect(JSON.parse(window.localStorage.getItem(STUDY_STORAGE_KEY) ?? "{}").learned).toEqual([])
   })
 
-  it("feeds mini-game results into the SRS schedule via gradeWord", async () => {
-    render(<StudyView vocab={VOCAB} grammar={GRAMMAR} />)
-
-    fireEvent.click(screen.getByRole("button", { name: "Trò chơi" }))
-    fireEvent.click(screen.getByText("Ghép cặp"))
-    const cards = screen.getAllByRole("button").filter((b) => b.hasAttribute("data-vocab-id"))
-    const sorted = [...cards].sort((a, b) =>
-      (a.getAttribute("data-vocab-id") ?? "").localeCompare(b.getAttribute("data-vocab-id") ?? "")
+  it("lets a mini-game grade only the words due for review today, never new words (regression: one quiz used up the day's new words)", async () => {
+    // v-9: chấm "Nhớ" hôm qua → tới hạn ôn hôm nay. v-0..v-8: từ mới (seedReviews tạo lịch lúc mở trang).
+    window.localStorage.setItem(
+      STUDY_STORAGE_KEY,
+      JSON.stringify({
+        wordReviews: {
+          "v-9": {
+            wordId: "v-9",
+            easeFactor: 2.5,
+            intervalDays: 1,
+            repetitions: 1,
+            dueAt: "2026-08-14",
+            lastReviewedAt: "2026-08-13T09:00:00.000Z",
+          },
+        },
+      })
     )
-    fireEvent.click(sorted[0])
-    fireEvent.click(sorted[1]) // luôn là 1 cặp giống nhau — chắc chắn ăn cặp, bất kể 6 cặp nào được rút ngẫu nhiên
+    render(<StudyView vocab={VOCAB} grammar={GRAMMAR} />)
+    await waitFor(() =>
+      expect(screen.getByText("0/3 nhiệm vụ · 1 từ cần ôn · 9 từ mới · ngày 14/08")).toBeInTheDocument()
+    )
 
-    fireEvent.click(screen.getByRole("button", { name: "Hôm nay" }))
+    // Kho 10 từ → Trắc nghiệm hỏi đủ cả 10 từ, mỗi từ 1 câu; trả lời đúng hết.
+    fireEvent.click(screen.getByRole("button", { name: "Trò chơi" }))
+    fireEvent.click(screen.getByText("Trắc nghiệm"))
+    for (let i = 0; i < 10; i++) {
+      const word = screen.getByRole("heading", { level: 3 }).textContent
+      const correct = VOCAB.find((entry) => entry.word === word)!
+      fireEvent.click(screen.getByRole("button", { name: correct.meaning }))
+    }
+
     await waitFor(() =>
       expect(screen.getByText("0/3 nhiệm vụ · 0 từ cần ôn · 9 từ mới · ngày 14/08")).toBeInTheDocument()
     )
+    const { wordReviews } = JSON.parse(window.localStorage.getItem(STUDY_STORAGE_KEY) ?? "{}")
+    expect(wordReviews["v-9"]).toMatchObject({ repetitions: 2, dueAt: "2026-08-20" })
+    for (const entry of VOCAB.slice(0, 9)) {
+      expect(wordReviews[entry.id].lastReviewedAt).toBeNull()
+    }
   })
 
   it("shows the actually-due words for a returning user, not the cold-seed order (regression: ReviewDueCard must not freeze before hydration)", async () => {
