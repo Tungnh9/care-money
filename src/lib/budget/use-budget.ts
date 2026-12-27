@@ -21,13 +21,14 @@ import {
   type BudgetState,
 } from "@/lib/budget/budget-storage"
 import { cardDebtDelta } from "@/lib/budget/card-link"
-import { sameExpense, sameIncome } from "@/lib/budget/budget-calculations"
+import { sameExpense, sameIncome, sameRecurring } from "@/lib/budget/budget-calculations"
 import type {
   ActiveCardLink,
   CardLink,
   Expense,
   Income,
   IncomeSource,
+  RecurringExpense,
   Settlement,
   SettlementDirection,
 } from "@/lib/budget/types"
@@ -61,6 +62,29 @@ function findOpenedExpense(expenses: Expense[], opened: Expense): Expense | null
     return null
   }
   return original
+}
+
+// Nội dung 1 khoản định kỳ ở hộp thêm/sửa — id do hook cấp.
+type RecurringExpenseInput = Omit<RecurringExpense, "id">
+
+// Như findOpenedExpense, cho hộp sửa / xác nhận xoá / ghi của 1 khoản định kỳ: tra theo id rồi so cả nội dung, lệch là
+// từ chối — không sửa/xoá/ghi theo 1 mẫu người dùng chưa từng thấy (tab khác vừa sửa, hay xoá rồi 1 mẫu mới lấy lại id).
+function findOpenedRecurring(recurring: RecurringExpense[], opened: RecurringExpense): RecurringExpense | null {
+  const original = recurring.find((r) => r.id === opened.id)
+  if (!original) {
+    toast.error("Không tìm thấy khoản định kỳ này nữa.")
+    return null
+  }
+  if (!sameRecurring(original, opened)) {
+    toast.error("Khoản định kỳ này vừa thay đổi ở nơi khác. Mở lại để xem bản mới nhất.")
+    return null
+  }
+  return original
+}
+
+// Chỉ lấy đúng các trường của mẫu, không spread `input`: 1 trường lạ lọt vào sẽ được lưu theo.
+function recurringFrom(id: number, input: RecurringExpenseInput): RecurringExpense {
+  return { id, name: input.name, amount: input.amount, tag: input.tag, dueDay: input.dueDay }
 }
 
 // applySavingsFundDelta ghi thẳng finance-data nên có thể ném (localStorage đầy) — gói lại để
@@ -386,11 +410,74 @@ function useBudget() {
     [persist]
   )
 
+  // Khoản định kỳ chỉ là MẪU: thêm/sửa/xoá mẫu không đụng nợ thẻ (mẫu không gắn thẻ), và không đổi khoản chi nào
+  // trừ việc gỡ recurringId lúc xoá mẫu. Như khoản chi: trả true khi đã ghi xong, hộp chỉ đóng khi true; mọi nhánh lỗi
+  // tự báo toast.
+
+  const addRecurring = useCallback(
+    (input: RecurringExpenseInput): boolean => {
+      const current = getStoredBudget()
+      try {
+        persist({ ...current, recurring: [...current.recurring, recurringFrom(nextId(current.recurring), input)] })
+      } catch {
+        toast.error("Không thể thêm khoản định kỳ. Vui lòng thử lại.")
+        return false
+      }
+      toast.success("Đã thêm khoản định kỳ")
+      return true
+    },
+    [persist]
+  )
+
+  // Sửa mẫu chỉ đổi các lần ghi SAU: khoản chi đã ghi giữ số tiền/nhãn/ghi chú của lúc ghi (như mọi khoản chi khác), vẫn
+  // mang recurringId nên mẫu vẫn "Đã ghi" tháng này.
+  const updateRecurring = useCallback(
+    (opened: RecurringExpense, input: RecurringExpenseInput): boolean => {
+      const current = getStoredBudget()
+      const original = findOpenedRecurring(current.recurring, opened)
+      if (!original) return false
+      const edited = recurringFrom(original.id, input)
+      try {
+        persist({ ...current, recurring: current.recurring.map((r) => (r.id === original.id ? edited : r)) })
+      } catch {
+        toast.error("Không thể cập nhật khoản định kỳ. Vui lòng thử lại.")
+        return false
+      }
+      toast.success("Đã cập nhật khoản định kỳ")
+      return true
+    },
+    [persist]
+  )
+
+  // Khoản chi đã ghi từ mẫu là tiền đã chi thật — giữ nguyên, chỉ gỡ recurringId trong CÙNG lần ghi: nextId = id lớn
+  // nhất + 1 nên 1 mẫu thêm sau có thể lấy lại đúng id này và bị coi là "Đã ghi" nhờ khoản chi của mẫu đã xoá.
+  const removeRecurring = useCallback(
+    (opened: RecurringExpense): boolean => {
+      const current = getStoredBudget()
+      const original = findOpenedRecurring(current.recurring, opened)
+      if (!original) return false
+      try {
+        persist({
+          ...current,
+          recurring: current.recurring.filter((r) => r.id !== original.id),
+          expenses: current.expenses.map((e) => (e.recurringId === original.id ? { ...e, recurringId: undefined } : e)),
+        })
+      } catch {
+        toast.error("Không thể xoá khoản định kỳ. Vui lòng thử lại.")
+        return false
+      }
+      toast.success("Đã xoá khoản định kỳ")
+      return true
+    },
+    [persist]
+  )
+
   return {
     salaries: state.salaries,
     expenses: state.expenses,
     settlements: state.settlements,
     incomes: state.incomes,
+    recurring: state.recurring,
     hydrated,
     setSalary,
     addExpense,
@@ -399,6 +486,9 @@ function useBudget() {
     confirmSettlement,
     addIncome,
     removeIncome,
+    addRecurring,
+    updateRecurring,
+    removeRecurring,
     replaceBudget: persist,
   }
 }

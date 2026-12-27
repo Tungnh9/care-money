@@ -175,6 +175,24 @@ describe("SettingsView", () => {
     expect(screen.getByText(/bản standup/)).toHaveTextContent("2 việc, 1 bản standup")
   })
 
+  it("counts recurring expense templates too, since wiping deletes them", async () => {
+    setStoredBudget({
+      ...DEFAULT_BUDGET_STATE,
+      recurring: [
+        { id: 1, name: "Tiền nhà", amount: 3_000_000, tag: null, dueDay: 5 },
+        { id: 2, name: "Internet", amount: 250_000, tag: null },
+      ],
+    })
+
+    render(<SettingsView />)
+    await waitFor(() => expect(screen.getByText("Module hiển thị")).toBeInTheDocument())
+
+    fireEvent.click(screen.getByRole("button", { name: "Xoá toàn bộ dữ liệu" }))
+
+    expect(screen.queryByText("Không còn gì để xoá.")).not.toBeInTheDocument()
+    expect(screen.getByText(/khoản chi định kỳ/)).toHaveTextContent("2 khoản chi định kỳ")
+  })
+
   it("counts other income too, since wiping deletes it", async () => {
     setStoredBudget({
       ...DEFAULT_BUDGET_STATE,

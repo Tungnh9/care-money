@@ -1287,3 +1287,160 @@ describe("useBudget — khoản thu ngoài lương", () => {
     expect(toast.error).toHaveBeenCalledWith("Không thể xoá khoản thu. Vui lòng thử lại.")
   })
 })
+
+describe("useBudget — khoản chi định kỳ", () => {
+  const TAG_RENT = { label: "Tiền trọ", emoji: "🏠", tint: "#FFF0B8" }
+  const RENT = { id: 1, name: "Tiền nhà", amount: 3_000_000, tag: TAG_RENT, dueDay: 5 }
+  const INTERNET = { id: 2, name: "Internet", amount: 250_000, tag: null }
+  const OLDER: Expense = { id: 1, dayKey: "2026-09-01", amount: 30_000, tag: null }
+  // Khoản chi đã ghi từ mẫu Tiền nhà tháng 9.
+  const RENT_PAID: Expense = {
+    id: 2,
+    dayKey: "2026-09-05",
+    amount: 3_000_000,
+    note: "Tiền nhà",
+    tag: TAG_RENT,
+    recurringId: 1,
+  }
+
+  function run<T>(fn: () => T): T {
+    let out: T | undefined
+    act(() => {
+      out = fn()
+    })
+    return out as T
+  }
+
+  async function renderBudget() {
+    const { result } = renderHook(() => useBudget())
+    await waitFor(() => expect(result.current.hydrated).toBe(true))
+    return result
+  }
+
+  function failNextWrite() {
+    return vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+      throw new Error("QuotaExceededError")
+    })
+  }
+
+  beforeEach(() => {
+    window.localStorage.clear()
+    vi.clearAllMocks()
+    setStoredBudget({ ...DEFAULT_BUDGET_STATE, recurring: [RENT, INTERNET], expenses: [OLDER] })
+  })
+
+  it("adds a template with an id after those saved elsewhere, and says so", async () => {
+    const result = await renderBudget()
+    // Tab khác vừa thêm mẫu id 3 — hook ở tab này chưa kịp đọc lại.
+    const netflix = { id: 3, name: "Netflix", amount: 260_000, tag: null }
+    window.localStorage.setItem(
+      BUDGET_STORAGE_KEY,
+      JSON.stringify({ ...getStoredBudget(), recurring: [RENT, INTERNET, netflix] })
+    )
+
+    const ok = run(() => result.current.addRecurring({ name: "Gym", amount: 500_000, tag: null, dueDay: 10 }))
+
+    expect(ok).toBe(true)
+    const gym = { id: 4, name: "Gym", amount: 500_000, tag: null, dueDay: 10 }
+    expect(getStoredBudget().recurring).toEqual([RENT, INTERNET, netflix, gym])
+    expect(result.current.recurring).toEqual([RENT, INTERNET, netflix, gym])
+    expect(toast.success).toHaveBeenCalledWith("Đã thêm khoản định kỳ")
+  })
+
+  it("keeps the list as it was when a new template cannot be saved", async () => {
+    const result = await renderBudget()
+    const spy = failNextWrite()
+
+    const ok = run(() => result.current.addRecurring({ name: "Gym", amount: 500_000, tag: null }))
+    spy.mockRestore()
+
+    expect(ok).toBe(false)
+    expect(getStoredBudget().recurring).toEqual([RENT, INTERNET])
+    expect(result.current.recurring).toEqual([RENT, INTERNET])
+    expect(toast.error).toHaveBeenCalledWith("Không thể thêm khoản định kỳ. Vui lòng thử lại.")
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it("edits a template, leaving the expenses already recorded from it untouched", async () => {
+    setStoredBudget({ ...getStoredBudget(), expenses: [RENT_PAID, OLDER] })
+    const result = await renderBudget()
+
+    const ok = run(() => result.current.updateRecurring(RENT, { name: "Tiền phòng", amount: 3_200_000, tag: TAG_RENT }))
+
+    expect(ok).toBe(true)
+    const stored = getStoredBudget()
+    expect(stored.recurring).toEqual([{ id: 1, name: "Tiền phòng", amount: 3_200_000, tag: TAG_RENT }, INTERNET])
+    // Bỏ trống ô hạn là bỏ hạn.
+    expect(stored.recurring[0]).not.toHaveProperty("dueDay")
+    expect(stored.expenses).toEqual([RENT_PAID, OLDER])
+    expect(toast.success).toHaveBeenCalledWith("Đã cập nhật khoản định kỳ")
+  })
+
+  it("refuses to edit or delete a template that changed or was deleted elsewhere", async () => {
+    const result = await renderBudget()
+    const edit = { name: "Tiền nhà", amount: 3_200_000, tag: TAG_RENT }
+    act(() => setStoredBudget({ ...getStoredBudget(), recurring: [{ ...RENT, amount: 3_500_000 }, INTERNET] }))
+
+    expect(run(() => result.current.updateRecurring(RENT, edit))).toBe(false)
+    expect(run(() => result.current.removeRecurring(RENT))).toBe(false)
+    expect(toast.error).toHaveBeenCalledWith("Khoản định kỳ này vừa thay đổi ở nơi khác. Mở lại để xem bản mới nhất.")
+    expect(getStoredBudget().recurring).toEqual([{ ...RENT, amount: 3_500_000 }, INTERNET])
+
+    act(() => setStoredBudget({ ...getStoredBudget(), recurring: [INTERNET] }))
+    expect(run(() => result.current.updateRecurring(RENT, edit))).toBe(false)
+    expect(run(() => result.current.removeRecurring(RENT))).toBe(false)
+    expect(toast.error).toHaveBeenCalledWith("Không tìm thấy khoản định kỳ này nữa.")
+    expect(getStoredBudget().recurring).toEqual([INTERNET])
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it("deletes a template and unlinks its recorded expenses, keeping them, in one write", async () => {
+    const internetPaid: Expense = { id: 3, dayKey: "2026-09-06", amount: 250_000, tag: null, recurringId: 2 }
+    setStoredBudget({ ...getStoredBudget(), expenses: [internetPaid, RENT_PAID, OLDER] })
+    const result = await renderBudget()
+    const spy = vi.spyOn(Storage.prototype, "setItem")
+
+    const ok = run(() => result.current.removeRecurring(RENT))
+
+    expect(spy).toHaveBeenCalledTimes(1)
+    spy.mockRestore()
+    expect(ok).toBe(true)
+    const stored = getStoredBudget()
+    expect(stored.recurring).toEqual([INTERNET])
+    expect(stored.expenses).toEqual([
+      internetPaid,
+      { id: 2, dayKey: "2026-09-05", amount: 3_000_000, note: "Tiền nhà", tag: TAG_RENT },
+      OLDER,
+    ])
+    expect(stored.expenses[1]).not.toHaveProperty("recurringId")
+    expect(toast.success).toHaveBeenCalledWith("Đã xoá khoản định kỳ")
+  })
+
+  it("does not count the deleted template's expenses for a new template that reuses its id", async () => {
+    const internetPaid: Expense = { id: 3, dayKey: "2026-09-06", amount: 250_000, tag: null, recurringId: 2 }
+    setStoredBudget({ ...getStoredBudget(), expenses: [internetPaid, OLDER] })
+    const result = await renderBudget()
+
+    run(() => result.current.removeRecurring(INTERNET))
+    run(() => result.current.addRecurring({ name: "Netflix", amount: 260_000, tag: null }))
+
+    // nextId = id lớn nhất + 1: Netflix lấy lại id 2 của Internet.
+    expect(getStoredBudget().recurring).toEqual([RENT, { id: 2, name: "Netflix", amount: 260_000, tag: null }])
+    expect(getStoredBudget().expenses.some((e) => e.recurringId === 2)).toBe(false)
+  })
+
+  it("keeps the template and its expenses linked when the delete cannot be saved", async () => {
+    setStoredBudget({ ...getStoredBudget(), expenses: [RENT_PAID, OLDER] })
+    const result = await renderBudget()
+    const spy = failNextWrite()
+
+    const ok = run(() => result.current.removeRecurring(RENT))
+    spy.mockRestore()
+
+    expect(ok).toBe(false)
+    expect(getStoredBudget().recurring).toEqual([RENT, INTERNET])
+    expect(getStoredBudget().expenses).toEqual([RENT_PAID, OLDER])
+    expect(result.current.recurring).toEqual([RENT, INTERNET])
+    expect(toast.error).toHaveBeenCalledWith("Không thể xoá khoản định kỳ. Vui lòng thử lại.")
+  })
+})
