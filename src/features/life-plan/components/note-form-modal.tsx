@@ -118,13 +118,15 @@ function NoteFormModal({ note, plans, today, photoLockReasons, onSubmit, onClose
         : []),
   ]
 
+  // Ảnh vừa chọn còn đang thu nhỏ (chưa hiện trong form) cũng là thay đổi chưa lưu — đóng lúc này là mất ảnh đó.
   const dirty =
     dayText !== initial.dayText ||
     title !== initial.title ||
     content !== initial.content ||
     planId !== initial.planId ||
     kept.map((image) => image.id).join(",") !== initial.imageIds ||
-    picked.length > 0
+    picked.length > 0 ||
+    compressing
 
   // Huỷ, Esc hay chạm ra ngoài: có chữ/ảnh chưa lưu thì hỏi lại trước; đang hỏi mà lại Esc/chạm ra ngoài thì thôi
   // hỏi, ở lại soạn tiếp.
@@ -365,11 +367,13 @@ function NoteFormModal({ note, plans, today, photoLockReasons, onSubmit, onClose
             <DiscardConfirm
               title={note ? "Bỏ các thay đổi chưa lưu?" : "Bỏ ghi chép đang soạn?"}
               detail={
-                picked.length
-                  ? `Chữ vừa viết và ${picked.length} ảnh mới chọn sẽ mất.`
-                  : note
-                    ? "Những gì vừa sửa sẽ mất, ghi chép giữ như trước."
-                    : "Chữ vừa viết sẽ mất."
+                compressing
+                  ? "Chữ vừa viết và các ảnh mới chọn sẽ mất."
+                  : picked.length
+                    ? `Chữ vừa viết và ${picked.length} ảnh mới chọn sẽ mất.`
+                    : note
+                      ? "Những gì vừa sửa sẽ mất, ghi chép giữ như trước."
+                      : "Chữ vừa viết sẽ mất."
               }
               discardLabel={note ? "Bỏ thay đổi" : "Bỏ ghi chép"}
               onKeep={() => setConfirmingDiscard(false)}

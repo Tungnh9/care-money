@@ -453,4 +453,21 @@ describe("NoteFormModal — hỏi trước khi bỏ chữ/ảnh đang soạn", (
 
     expect(within(dialog).getByRole("alert")).toHaveTextContent("Chữ vừa viết và 2 ảnh mới chọn sẽ mất.")
   })
+
+  it("asks before closing while a picked photo is still being shrunk, and keeps it on Tiếp tục soạn", async () => {
+    const shrink = deferred<Blob>()
+    vi.mocked(compressImage).mockReturnValueOnce(shrink.promise)
+    const { dialog, onClose } = renderForm()
+    pickPhotos(dialog, "a.jpg")
+    expect(await within(dialog).findByText("Đang thu nhỏ ảnh…")).toBeInTheDocument()
+
+    fireEvent.keyDown(window, { key: "Escape" })
+
+    expect(onClose).not.toHaveBeenCalled()
+    expect(within(dialog).getByRole("alert")).toHaveTextContent("Chữ vừa viết và các ảnh mới chọn sẽ mất.")
+    fireEvent.click(within(dialog).getByRole("button", { name: "Tiếp tục soạn" }))
+    shrink.resolve(new Blob(["small a.jpg"], { type: "image/webp" }))
+    await waitForPreviews(dialog, 1)
+    expect(onClose).not.toHaveBeenCalled()
+  })
 })
