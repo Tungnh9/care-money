@@ -221,6 +221,23 @@ describe("useSettings", () => {
     expect(result.current.settings.dismissedInsights).toEqual(["savings-forecast"])
   })
 
+  it("shows an error toast and keeps the insight when hiding it cannot be saved", async () => {
+    const { result } = renderHook(() => useSettings())
+    await waitFor(() => expect(result.current.settings).toEqual(DEFAULT_SETTINGS))
+    const setItemSpy = vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+      throw new Error("quota exceeded")
+    })
+
+    act(() => {
+      result.current.dismissInsight("savings-forecast")
+    })
+    setItemSpy.mockRestore()
+
+    expect(toast.error).toHaveBeenCalledWith("Không thể ẩn gợi ý này. Vui lòng thử lại.")
+    expect(result.current.settings.dismissedInsights).toEqual([])
+    expect(getStoredSettings().dismissedInsights).toEqual([])
+  })
+
   it("reloads the shared settings when another tab changes them", async () => {
     const { result } = renderHook(() => useSettings())
     await waitFor(() => expect(result.current.settings).toEqual(DEFAULT_SETTINGS))

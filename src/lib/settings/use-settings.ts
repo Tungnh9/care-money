@@ -138,7 +138,11 @@ function useSettings() {
     (id: string) => {
       const current = getStoredSettings()
       if (current.dismissedInsights.includes(id)) return
-      persist({ ...current, dismissedInsights: [...current.dismissedInsights, id] })
+      try {
+        persist({ ...current, dismissedInsights: [...current.dismissedInsights, id] })
+      } catch {
+        toast.error("Không thể ẩn gợi ý này. Vui lòng thử lại.")
+      }
     },
     [persist]
   )

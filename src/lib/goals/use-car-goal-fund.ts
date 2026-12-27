@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react"
 
+import { toast } from "sonner"
 import { useStorageSync } from "@/lib/use-storage-sync"
 import { CAR_GOAL_FUND_KEY, getCarGoalFundName, setCarGoalFundName } from "@/lib/goals/car-goal-storage"
 
@@ -18,8 +19,15 @@ function useCarGoalFund() {
   const reload = useCallback(() => setFundName(getCarGoalFundName()), [])
   useStorageSync(CAR_GOAL_FUND_KEY, reload)
 
+  // Ghi trước, đổi state sau: không ghi được (bộ nhớ đầy) thì báo và giữ nguyên quỹ đang gắn, thay vì văng lỗi khỏi
+  // handler mà người dùng không thấy gì.
   const selectFund = useCallback((name: string | null) => {
-    setCarGoalFundName(name)
+    try {
+      setCarGoalFundName(name)
+    } catch {
+      toast.error("Không thể lưu quỹ đã chọn. Vui lòng thử lại.")
+      return
+    }
     setFundName(name)
   }, [])
 
