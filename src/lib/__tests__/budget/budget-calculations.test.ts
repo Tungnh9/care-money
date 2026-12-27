@@ -26,6 +26,9 @@ import {
   exceedsBudgetAmountLimit,
   MAX_BUDGET_AMOUNT,
   sameExpense,
+  sameRecurring,
+  recordedFromRecurring,
+  recurringStatusForMonth,
 } from "@/lib/budget/budget-calculations"
 import type { Expense, Income, MonthlySalary, Settlement } from "@/lib/budget/types"
 import { GOLD_NAMING, SILVER_NAMING } from "@/lib/finance/metal-naming"
@@ -742,5 +745,93 @@ describe("thu nhập ngoài lương", () => {
     expect(sameIncome(opened, { ...opened, amount: 600_000 })).toBe(false)
     expect(sameIncome(opened, { ...opened, source: "gift" })).toBe(false)
     expect(sameIncome(opened, { ...opened, note: undefined })).toBe(false)
+  })
+})
+
+describe("sameRecurring", () => {
+  const rent = { id: 1, name: "Tiền nhà", amount: 3_000_000, tag: TAG_RENT, dueDay: 5 }
+
+  it("matches a copy of the same template", () => {
+    expect(sameRecurring(rent, { ...rent, tag: { ...TAG_RENT } })).toBe(true)
+  })
+
+  it("tells apart a template edited elsewhere or a new one that reused the id", () => {
+    expect(sameRecurring(rent, { ...rent, id: 2 })).toBe(false)
+    expect(sameRecurring(rent, { ...rent, name: "Tiền phòng" })).toBe(false)
+    expect(sameRecurring(rent, { ...rent, amount: 3_200_000 })).toBe(false)
+    expect(sameRecurring(rent, { ...rent, dueDay: undefined })).toBe(false)
+    expect(sameRecurring(rent, { ...rent, tag: null })).toBe(false)
+    expect(sameRecurring(rent, { ...rent, tag: TAG_SHOPPING })).toBe(false)
+  })
+})
+
+describe("recordedFromRecurring", () => {
+  it("finds the earliest expense recorded from the template in the month", () => {
+    const expenses = [
+      expense({ id: 5, dayKey: "2026-09-20", recurringId: 1 }),
+      expense({ id: 4, dayKey: "2026-09-03", recurringId: 1 }),
+      expense({ id: 3, dayKey: "2026-09-03", recurringId: 1 }),
+      expense({ id: 2, dayKey: "2026-08-02", recurringId: 1 }),
+      expense({ id: 1, dayKey: "2026-09-01", recurringId: 2 }),
+    ]
+
+    expect(recordedFromRecurring(expenses, 1, "2026-09")).toBe(expenses[2])
+    expect(recordedFromRecurring(expenses, 1, "2026-08")).toBe(expenses[3])
+    expect(recordedFromRecurring(expenses, 1, "2026-10")).toBeNull()
+    expect(recordedFromRecurring(expenses, 3, "2026-09")).toBeNull()
+  })
+})
+
+describe("recurringStatusForMonth", () => {
+  const RENT = { id: 1, name: "Tiền nhà", amount: 3_000_000, tag: TAG_RENT, dueDay: 5 }
+  const NETFLIX = { id: 2, name: "Netflix", amount: 260_000, tag: null, dueDay: 15 }
+  const INTERNET = { id: 3, name: "Internet", amount: 250_000, tag: null, dueDay: 15 }
+  const GYM = { id: 4, name: "Gym", amount: 500_000, tag: null }
+  const POWER = { id: 5, name: "Điện nước", amount: 400_000, tag: null, dueDay: 31 }
+  const TEMPLATES = [GYM, POWER, NETFLIX, RENT, INTERNET]
+
+  function dueNames(month: string, today: string, expenses: Expense[] = []): string[] {
+    return recurringStatusForMonth(TEMPLATES, expenses, month, today)
+      .filter((s) => s.due)
+      .map((s) => s.template.name)
+  }
+
+  it("lists templates by due day, those without one last, and by name within the same day", () => {
+    const statuses = recurringStatusForMonth(TEMPLATES, [], "2026-09", "2026-09-01")
+
+    expect(statuses.map((s) => s.template.name)).toEqual(["Tiền nhà", "Internet", "Netflix", "Điện nước", "Gym"])
+  })
+
+  it("marks a template recorded by the earliest expense carrying its id this month, never due", () => {
+    const expenses = [
+      expense({ id: 9, dayKey: "2026-09-12", recurringId: 1 }),
+      expense({ id: 8, dayKey: "2026-09-04", recurringId: 1 }),
+      // Ghi tháng 8 — không làm Netflix "đã ghi" tháng 9.
+      expense({ id: 7, dayKey: "2026-08-04", recurringId: 2 }),
+    ]
+    const statuses = recurringStatusForMonth(TEMPLATES, expenses, "2026-09", "2026-09-20")
+
+    expect(statuses.find((s) => s.template.id === 1)).toEqual({ template: RENT, recorded: expenses[1], due: false })
+    expect(statuses.find((s) => s.template.id === 2)).toEqual({ template: NETFLIX, recorded: null, due: true })
+  })
+
+  it("is due from the due day on while not recorded, and never without a due day", () => {
+    expect(dueNames("2026-09", "2026-09-04")).toEqual([])
+    expect(dueNames("2026-09", "2026-09-05")).toEqual(["Tiền nhà"])
+    expect(dueNames("2026-09", "2026-09-15")).toEqual(["Tiền nhà", "Internet", "Netflix"])
+    expect(dueNames("2026-09", "2026-09-15", [expense({ id: 1, dayKey: "2026-09-02", recurringId: 1 })])).toEqual([
+      "Internet",
+      "Netflix",
+    ])
+  })
+
+  it("treats a due day past the end of the month as the last day of that month", () => {
+    expect(dueNames("2026-09", "2026-09-29")).not.toContain("Điện nước")
+    expect(dueNames("2026-09", "2026-09-30")).toContain("Điện nước")
+    expect(dueNames("2027-02", "2027-02-28")).toContain("Điện nước")
+  })
+
+  it("marks nothing due when today is not in the month", () => {
+    expect(dueNames("2026-08", "2026-09-20")).toEqual([])
   })
 })

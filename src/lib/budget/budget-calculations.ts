@@ -1,5 +1,5 @@
-import { dayKeyFromIso, isMonthKey, monthKeyFromDayKey } from "@/lib/date"
-import type { Expense, Income, MonthlySalary, Settlement } from "@/lib/budget/types"
+import { dayKeyFromIso, daysInMonth, isMonthKey, monthKeyFromDayKey } from "@/lib/date"
+import type { Expense, Income, MonthlySalary, RecurringExpense, Settlement } from "@/lib/budget/types"
 import { takeoutsInMonth } from "@/lib/finance/metal-calculations"
 import { GOLD_NAMING, SILVER_NAMING, type MetalNaming } from "@/lib/finance/metal-naming"
 import type { MetalGift, MetalSale } from "@/lib/finance/types"
@@ -142,6 +142,72 @@ function sameExpense(a: Expense, b: Expense): boolean {
     a.card?.cardName === b.card?.cardName &&
     a.recurringId === b.recurringId
   )
+}
+
+// Như sameExpense, cho hộp sửa / xác nhận xoá / ghi của 1 khoản định kỳ: cùng id mà khác nội dung là mẫu đã bị sửa ở
+// nơi khác, hay 1 mẫu mới lấy lại id của mẫu đã xoá (nextId = id lớn nhất + 1).
+function sameRecurring(a: RecurringExpense, b: RecurringExpense): boolean {
+  return (
+    a.id === b.id &&
+    a.name === b.name &&
+    a.amount === b.amount &&
+    a.dueDay === b.dueDay &&
+    a.tag?.label === b.tag?.label &&
+    a.tag?.emoji === b.tag?.emoji &&
+    a.tag?.tint === b.tag?.tint
+  )
+}
+
+// Khoản chi ghi từ khoản định kỳ `recurringId` trong `month`; có nhiều (vd. 2 máy cùng ghi rồi đồng bộ) thì lấy khoản
+// sớm nhất, cùng ngày thì id nhỏ (ghi trước). null: tháng đó chưa ghi.
+function recordedFromRecurring(expenses: Expense[], recurringId: number, month: string): Expense | null {
+  let first: Expense | null = null
+  for (const e of expenses) {
+    if (e.recurringId !== recurringId || monthKeyFromDayKey(e.dayKey) !== month) continue
+    if (!first || e.dayKey < first.dayKey || (e.dayKey === first.dayKey && e.id < first.id)) first = e
+  }
+  return first
+}
+
+interface RecurringStatus {
+  template: RecurringExpense
+  // Khoản chi đã ghi từ mẫu trong tháng (sớm nhất); null = chưa ghi.
+  recorded: Expense | null
+  // Chưa ghi mà hôm nay đã tới hoặc qua ngày hạn của tháng.
+  due: boolean
+}
+
+// Mẫu không có hạn xếp sau mọi ngày 1–31.
+const NO_DUE_DAY_ORDER = 32
+
+// Trạng thái từng khoản định kỳ trong `month`, tính lại từ khoản chi mang recurringId (không lưu cờ "đã ghi" trên mẫu):
+// xoá khoản chi đã ghi thì mẫu tự về "chưa ghi". Hạn 31 ở tháng 30 ngày (hay 29–31 ở tháng 2) là ngày cuối tháng.
+// `today` không thuộc `month` thì không mẫu nào "Đến hạn". Xếp theo hạn tăng dần, mẫu không có hạn xuống cuối, cùng
+// hạn thì theo tên.
+function recurringStatusForMonth(
+  recurring: RecurringExpense[],
+  expenses: Expense[],
+  month: string,
+  today: string
+): RecurringStatus[] {
+  const lastDay = daysInMonth(month)
+  const todayInMonth = monthKeyFromDayKey(today) === month
+  const todayDate = Number(today.split("-")[2])
+  return recurring
+    .map((template) => {
+      const recorded = recordedFromRecurring(expenses, template.id, month)
+      const due =
+        recorded === null &&
+        template.dueDay !== undefined &&
+        todayInMonth &&
+        todayDate >= Math.min(template.dueDay, lastDay)
+      return { template, recorded, due }
+    })
+    .sort(
+      (a, b) =>
+        (a.template.dueDay ?? NO_DUE_DAY_ORDER) - (b.template.dueDay ?? NO_DUE_DAY_ORDER) ||
+        a.template.name.localeCompare(b.template.name, "vi")
+    )
 }
 
 type SettlementListItem = Settlement & { dayKey: string; fundDeleted: boolean }
@@ -325,6 +391,9 @@ function monthlyTagBreakdown(expenses: Expense[], months: string[]): MonthlyTagS
 export {
   countedAmount,
   sameExpense,
+  sameRecurring,
+  recordedFromRecurring,
+  recurringStatusForMonth,
   swipedAmount,
   swipedTotal,
   totalExpensesForMonth,
@@ -351,6 +420,7 @@ export {
   UNTAGGED_EMOJI,
   MAX_BUDGET_AMOUNT,
   BUDGET_AMOUNT_LIMIT_HINT,
+  type RecurringStatus,
   type TagBreakdownEntry,
   type UnsettledMonth,
   type SettlementListItem,
