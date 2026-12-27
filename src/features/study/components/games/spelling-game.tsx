@@ -146,10 +146,10 @@ function SpellingGame({ vocab, onFinish, onWordReviewed }: SpellingGameProps) {
   // Side effect thật sự (báo SRS từ nào vừa bị rơi/quên) tách hẳn khỏi updater ở effect trên,
   // đặt trong effect riêng theo dõi round.lastMissedIds — đúng pattern đã dùng cho onFinish bên
   // dưới (effect riêng phản ứng với state kết quả, không side-effect ngay trong updater).
-  // onWordReviewed CỐ Ý không nằm trong deps: StudyView truyền 1 arrow function inline (tạo mới
-  // mỗi lần StudyView re-render vì lý do bất kỳ, không chỉ vì SpellingGame) — nếu liệt kê đủ,
-  // effect sẽ chạy lại và báo lại đúng các id cũ mỗi khi component cha re-render, gây chấm điểm
-  // trùng. Closure vẫn luôn dùng đúng onWordReviewed mới nhất tại thời điểm lastMissedIds đổi.
+  // onWordReviewed CỐ Ý không nằm trong deps: StudyView hiện truyền useStudy().gradeFromGame (ổn
+  // định), nhưng nơi gọi nào truyền 1 arrow function inline (tạo mới mỗi lần cha re-render) thì
+  // liệt kê đủ deps sẽ làm effect chạy lại và báo lại đúng các id cũ mỗi khi cha re-render, gây
+  // chấm điểm trùng. Closure vẫn luôn dùng đúng onWordReviewed mới nhất lúc lastMissedIds đổi.
   useEffect(() => {
     if (round.lastMissedIds.length > 0) {
       // Chốt an toàn: ván chưa nhận được lần gõ nào (bàn phím không đưa được chữ vào game) thì từ rơi
