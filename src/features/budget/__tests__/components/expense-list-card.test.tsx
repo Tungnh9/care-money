@@ -27,6 +27,12 @@ function expandAllDays() {
   }
 }
 
+// Mở menu "Khoảng thời gian" ở đầu thẻ rồi chọn 1 mốc.
+async function pickRange(label: string) {
+  fireEvent.click(screen.getByRole("button", { name: /^Khoảng thời gian/ }))
+  fireEvent.click(await screen.findByRole("menuitemradio", { name: label }))
+}
+
 function closing(overrides: Partial<SettlementListItem> = {}): SettlementListItem {
   return {
     id: 1,
@@ -47,19 +53,19 @@ describe("ExpenseListCard", () => {
   beforeEach(() => window.localStorage.clear())
 
   it("shows the empty state when there are no expenses", () => {
-    render(<ExpenseListCard expenses={[]} onRemove={vi.fn()} onEdit={vi.fn()} />)
+    render(<ExpenseListCard currentMonth="2026-09" expenses={[]} onRemove={vi.fn()} onEdit={vi.fn()} />)
 
     expect(screen.getByText(/Chưa có khoản chi nào/)).toBeInTheDocument()
   })
 
   it("shows the card title", () => {
-    render(<ExpenseListCard expenses={[]} onRemove={vi.fn()} onEdit={vi.fn()} />)
+    render(<ExpenseListCard currentMonth="2026-09" expenses={[]} onRemove={vi.fn()} onEdit={vi.fn()} />)
 
     expect(screen.getByText("Khoản chi tháng này")).toBeInTheDocument()
   })
 
   it("renders each expense's amount, tag label (or untagged) and note", () => {
-    render(<ExpenseListCard expenses={EXPENSES} onRemove={vi.fn()} onEdit={vi.fn()} />)
+    render(<ExpenseListCard currentMonth="2026-09" expenses={EXPENSES} onRemove={vi.fn()} onEdit={vi.fn()} />)
     expandAllDays()
 
     expect(screen.getAllByText("50.000 ₫").length).toBeGreaterThan(0)
@@ -71,7 +77,7 @@ describe("ExpenseListCard", () => {
 
   it("asks for confirmation, naming the tag, amount and day, before removing an expense", () => {
     const onRemove = vi.fn()
-    render(<ExpenseListCard expenses={EXPENSES} onRemove={onRemove} onEdit={vi.fn()} />)
+    render(<ExpenseListCard currentMonth="2026-09" expenses={EXPENSES} onRemove={onRemove} onEdit={vi.fn()} />)
 
     fireEvent.click(screen.getByRole("button", { name: "Xoá khoản chi Mua sắm" }))
 
@@ -92,7 +98,7 @@ describe("ExpenseListCard", () => {
     window.localStorage.setItem("hide-money", "1")
     render(
       <MoneyVisibilityProvider>
-        <ExpenseListCard expenses={EXPENSES} onRemove={vi.fn()} onEdit={vi.fn()} />
+        <ExpenseListCard currentMonth="2026-09" expenses={EXPENSES} onRemove={vi.fn()} onEdit={vi.fn()} />
       </MoneyVisibilityProvider>
     )
     await waitFor(() => expect(screen.queryByText("50.000 ₫")).not.toBeInTheDocument())
@@ -106,7 +112,7 @@ describe("ExpenseListCard", () => {
 
   it("keeps the expense when the confirmation is cancelled", () => {
     const onRemove = vi.fn()
-    render(<ExpenseListCard expenses={EXPENSES} onRemove={onRemove} onEdit={vi.fn()} />)
+    render(<ExpenseListCard currentMonth="2026-09" expenses={EXPENSES} onRemove={onRemove} onEdit={vi.fn()} />)
     expandAllDays()
 
     fireEvent.click(screen.getByRole("button", { name: "Xoá khoản chi Không gắn thẻ" }))
@@ -118,13 +124,17 @@ describe("ExpenseListCard", () => {
 
   it("closes the confirmation when the expense changed elsewhere, even if its id came back", async () => {
     const onRemove = vi.fn()
-    const { rerender } = render(<ExpenseListCard expenses={EXPENSES} onRemove={onRemove} onEdit={vi.fn()} />)
+    const { rerender } = render(
+      <ExpenseListCard currentMonth="2026-09" expenses={EXPENSES} onRemove={onRemove} onEdit={vi.fn()} />
+    )
     fireEvent.click(screen.getByRole("button", { name: "Xoá khoản chi Mua sắm" }))
     expect(screen.getByRole("alertdialog")).toBeInTheDocument()
 
     // Tab khác xoá khoản 50.000 ₫ rồi ghi 1 khoản mới lấy lại id 2.
     const reused: Expense = { id: 2, dayKey: "2026-09-02", amount: 900_000, tag: null, note: "Khoản khác" }
-    rerender(<ExpenseListCard expenses={[reused, EXPENSES[1]]} onRemove={onRemove} onEdit={vi.fn()} />)
+    rerender(
+      <ExpenseListCard currentMonth="2026-09" expenses={[reused, EXPENSES[1]]} onRemove={onRemove} onEdit={vi.fn()} />
+    )
 
     await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument())
     expect(onRemove).not.toHaveBeenCalled()
@@ -132,7 +142,7 @@ describe("ExpenseListCard", () => {
 
   it("calls onEdit with the full expense when its edit button is clicked", () => {
     const onEdit = vi.fn()
-    render(<ExpenseListCard expenses={EXPENSES} onRemove={vi.fn()} onEdit={onEdit} />)
+    render(<ExpenseListCard currentMonth="2026-09" expenses={EXPENSES} onRemove={vi.fn()} onEdit={onEdit} />)
 
     fireEvent.click(screen.getAllByRole("button", { name: /Sửa/ })[0])
 
@@ -140,7 +150,7 @@ describe("ExpenseListCard", () => {
   })
 
   it("groups expenses under a date header per day, most recent day first", () => {
-    render(<ExpenseListCard expenses={EXPENSES} onRemove={vi.fn()} onEdit={vi.fn()} />)
+    render(<ExpenseListCard currentMonth="2026-09" expenses={EXPENSES} onRemove={vi.fn()} onEdit={vi.fn()} />)
 
     const headers = screen.getAllByTestId("expense-day-header").map((el) => el.textContent)
     expect(headers[0]).toContain("02/09")
@@ -152,7 +162,7 @@ describe("ExpenseListCard", () => {
       { id: 1, dayKey: "2026-09-01", amount: 100_000, tag: null },
       { id: 2, dayKey: "2026-09-01", amount: 50_000, tag: null },
     ]
-    render(<ExpenseListCard expenses={sameDay} onRemove={vi.fn()} onEdit={vi.fn()} />)
+    render(<ExpenseListCard currentMonth="2026-09" expenses={sameDay} onRemove={vi.fn()} onEdit={vi.fn()} />)
 
     expect(screen.getByTestId("expense-day-header")).toHaveTextContent(formatMoney(150_000))
   })
@@ -162,7 +172,7 @@ describe("ExpenseListCard", () => {
       { id: 1, dayKey: "2026-09-01", amount: 100_000, tag: null },
       { id: 2, dayKey: "2026-09-01", amount: 50_000, tag: null },
     ]
-    render(<ExpenseListCard expenses={sameDay} onRemove={vi.fn()} onEdit={vi.fn()} />)
+    render(<ExpenseListCard currentMonth="2026-09" expenses={sameDay} onRemove={vi.fn()} onEdit={vi.fn()} />)
 
     const rows = screen.getAllByTestId("expense-row")
     const bgClass = [...rows[0].classList].find((c) => c.startsWith("bg-"))
@@ -170,7 +180,7 @@ describe("ExpenseListCard", () => {
   })
 
   it("alternates the day block's background between consecutive days", () => {
-    render(<ExpenseListCard expenses={EXPENSES} onRemove={vi.fn()} onEdit={vi.fn()} />)
+    render(<ExpenseListCard currentMonth="2026-09" expenses={EXPENSES} onRemove={vi.fn()} onEdit={vi.fn()} />)
     expandAllDays()
 
     const rows = screen.getAllByTestId("expense-row")
@@ -180,7 +190,7 @@ describe("ExpenseListCard", () => {
 
   it("gives the header a more distinct background than its own day's transaction rows", () => {
     const sameDay: Expense[] = [{ id: 1, dayKey: "2026-09-01", amount: 100_000, tag: null }]
-    render(<ExpenseListCard expenses={sameDay} onRemove={vi.fn()} onEdit={vi.fn()} />)
+    render(<ExpenseListCard currentMonth="2026-09" expenses={sameDay} onRemove={vi.fn()} onEdit={vi.fn()} />)
 
     const header = screen.getByTestId("expense-day-header")
     const row = screen.getByTestId("expense-row")
@@ -194,7 +204,7 @@ describe("ExpenseListCard", () => {
       { id: 1, dayKey: "2026-09-01", amount: 100_000, tag: null },
       { id: 2, dayKey: "2026-09-01", amount: 50_000, tag: null },
     ]
-    render(<ExpenseListCard expenses={sameDay} onRemove={vi.fn()} onEdit={vi.fn()} />)
+    render(<ExpenseListCard currentMonth="2026-09" expenses={sameDay} onRemove={vi.fn()} onEdit={vi.fn()} />)
 
     const rows = screen.getAllByTestId("expense-row")
     expect(rows[0].className).toContain("border-b")
@@ -204,6 +214,7 @@ describe("ExpenseListCard", () => {
   it("names and badges untagged rows exactly like the tag charts do", () => {
     render(
       <ExpenseListCard
+        currentMonth="2026-09"
         expenses={[{ id: 1, dayKey: "2026-09-01", amount: 10_000, tag: null }]}
         onRemove={vi.fn()}
         onEdit={vi.fn()}
@@ -216,7 +227,7 @@ describe("ExpenseListCard", () => {
   })
 
   it("opens only the most recent day; older days show just the date, total and item count", () => {
-    render(<ExpenseListCard expenses={EXPENSES} onRemove={vi.fn()} onEdit={vi.fn()} />)
+    render(<ExpenseListCard currentMonth="2026-09" expenses={EXPENSES} onRemove={vi.fn()} onEdit={vi.fn()} />)
 
     const [latest, older] = screen.getAllByTestId("expense-day-header")
     expect(latest).toHaveAttribute("aria-expanded", "true")
@@ -234,7 +245,7 @@ describe("ExpenseListCard", () => {
   })
 
   it("expands and collapses a day when its header is clicked", () => {
-    render(<ExpenseListCard expenses={EXPENSES} onRemove={vi.fn()} onEdit={vi.fn()} />)
+    render(<ExpenseListCard currentMonth="2026-09" expenses={EXPENSES} onRemove={vi.fn()} onEdit={vi.fn()} />)
     const [latest, older] = screen.getAllByTestId("expense-day-header")
     const [latestRows, olderRows] = screen.getAllByTestId("expense-day-rows")
 
@@ -252,11 +263,15 @@ describe("ExpenseListCard", () => {
   })
 
   it("keeps a day open by date, not position, when a newer day appears above it", () => {
-    const { rerender } = render(<ExpenseListCard expenses={EXPENSES} onRemove={vi.fn()} onEdit={vi.fn()} />)
+    const { rerender } = render(
+      <ExpenseListCard currentMonth="2026-09" expenses={EXPENSES} onRemove={vi.fn()} onEdit={vi.fn()} />
+    )
     fireEvent.click(screen.getAllByTestId("expense-day-header")[1])
 
     const newer: Expense = { id: 3, dayKey: "2026-09-03", amount: 20_000, tag: null, note: "Cà phê" }
-    rerender(<ExpenseListCard expenses={[newer, ...EXPENSES]} onRemove={vi.fn()} onEdit={vi.fn()} />)
+    rerender(
+      <ExpenseListCard currentMonth="2026-09" expenses={[newer, ...EXPENSES]} onRemove={vi.fn()} onEdit={vi.fn()} />
+    )
 
     const headers = screen.getAllByTestId("expense-day-header")
     expect(headers.map((h) => h.getAttribute("aria-expanded"))).toEqual(["true", "false", "true"])
@@ -265,7 +280,15 @@ describe("ExpenseListCard", () => {
   })
 
   it("shows the month's settlements in a 'Chốt sổ' block above the first day", () => {
-    render(<ExpenseListCard expenses={EXPENSES} settlements={[closing()]} onRemove={vi.fn()} onEdit={vi.fn()} />)
+    render(
+      <ExpenseListCard
+        currentMonth="2026-09"
+        expenses={EXPENSES}
+        settlements={[closing()]}
+        onRemove={vi.fn()}
+        onEdit={vi.fn()}
+      />
+    )
 
     const block = screen.getByTestId("closing-block")
     expect(within(block).getByText("Chốt sổ")).toBeInTheDocument()
@@ -274,13 +297,21 @@ describe("ExpenseListCard", () => {
   })
 
   it("has no 'Chốt sổ' block when nothing was settled this month", () => {
-    render(<ExpenseListCard expenses={EXPENSES} onRemove={vi.fn()} onEdit={vi.fn()} />)
+    render(<ExpenseListCard currentMonth="2026-09" expenses={EXPENSES} onRemove={vi.fn()} onEdit={vi.fn()} />)
 
     expect(screen.queryByTestId("closing-block")).not.toBeInTheDocument()
   })
 
   it("describes a withdrawal: settled month, fund, day, balances and a red minus amount", () => {
-    render(<ExpenseListCard expenses={[]} settlements={[closing()]} onRemove={vi.fn()} onEdit={vi.fn()} />)
+    render(
+      <ExpenseListCard
+        currentMonth="2026-09"
+        expenses={[]}
+        settlements={[closing()]}
+        onRemove={vi.fn()}
+        onEdit={vi.fn()}
+      />
+    )
 
     const row = screen.getByTestId("settlement-row")
     expect(within(row).getByText("Tất toán tháng 9")).toBeInTheDocument()
@@ -291,7 +322,15 @@ describe("ExpenseListCard", () => {
   })
 
   it("keeps the screen-reader sentence outside the aria-hidden 'before → after' text", () => {
-    render(<ExpenseListCard expenses={[]} settlements={[closing()]} onRemove={vi.fn()} onEdit={vi.fn()} />)
+    render(
+      <ExpenseListCard
+        currentMonth="2026-09"
+        expenses={[]}
+        settlements={[closing()]}
+        onRemove={vi.fn()}
+        onEdit={vi.fn()}
+      />
+    )
 
     const sentence = screen.getByText("Số dư sổ từ 10.000.000 ₫ thành 8.500.000 ₫")
     expect(sentence).toHaveClass("sr-only")
@@ -300,7 +339,15 @@ describe("ExpenseListCard", () => {
 
   it("marks deposits and withdrawals with the same money-bag icon, tinted by direction", () => {
     const deposit = closing({ id: 2, direction: "deposit", fundName: "Du lịch" })
-    render(<ExpenseListCard expenses={[]} settlements={[closing(), deposit]} onRemove={vi.fn()} onEdit={vi.fn()} />)
+    render(
+      <ExpenseListCard
+        currentMonth="2026-09"
+        expenses={[]}
+        settlements={[closing(), deposit]}
+        onRemove={vi.fn()}
+        onEdit={vi.fn()}
+      />
+    )
 
     const badgeOf = (fund: string) => {
       const row = screen.getByText(new RegExp(fund)).closest('[data-testid="settlement-row"]') as HTMLElement
@@ -321,7 +368,15 @@ describe("ExpenseListCard", () => {
       fundAmountBefore: 100_000,
       fundAmountAfter: 400_000,
     })
-    render(<ExpenseListCard expenses={[]} settlements={[deposit]} onRemove={vi.fn()} onEdit={vi.fn()} />)
+    render(
+      <ExpenseListCard
+        currentMonth="2026-09"
+        expenses={[]}
+        settlements={[deposit]}
+        onRemove={vi.fn()}
+        onEdit={vi.fn()}
+      />
+    )
 
     const row = screen.getByTestId("settlement-row")
     expect(within(row).getByText("Nạp vào sổ Du lịch · 30/09")).toBeInTheDocument()
@@ -330,7 +385,9 @@ describe("ExpenseListCard", () => {
 
   it("labels a late settlement with the day it was made", () => {
     const late = closing({ month: "2026-08", dayKey: "2026-09-02", at: new Date(2026, 8, 2, 9).toISOString() })
-    render(<ExpenseListCard expenses={[]} settlements={[late]} onRemove={vi.fn()} onEdit={vi.fn()} />)
+    render(
+      <ExpenseListCard currentMonth="2026-09" expenses={[]} settlements={[late]} onRemove={vi.fn()} onEdit={vi.fn()} />
+    )
 
     const row = screen.getByTestId("settlement-row")
     expect(within(row).getByText("Tất toán tháng 8")).toBeInTheDocument()
@@ -339,7 +396,15 @@ describe("ExpenseListCard", () => {
 
   it("adds the year when the settled month is in another year", () => {
     const lastYear = closing({ month: "2025-12", dayKey: "2026-01-05", at: new Date(2026, 0, 5, 9).toISOString() })
-    render(<ExpenseListCard expenses={[]} settlements={[lastYear]} onRemove={vi.fn()} onEdit={vi.fn()} />)
+    render(
+      <ExpenseListCard
+        currentMonth="2026-09"
+        expenses={[]}
+        settlements={[lastYear]}
+        onRemove={vi.fn()}
+        onEdit={vi.fn()}
+      />
+    )
 
     expect(within(screen.getByTestId("settlement-row")).getByText("Tất toán tháng 12, 2025")).toBeInTheDocument()
   })
@@ -347,7 +412,15 @@ describe("ExpenseListCard", () => {
   it.each(["garbage", "2026-13", "2026-9"])(
     "titles a settlement whose month %j is not a year-month just 'Tất toán'",
     (month) => {
-      render(<ExpenseListCard expenses={[]} settlements={[closing({ month })]} onRemove={vi.fn()} onEdit={vi.fn()} />)
+      render(
+        <ExpenseListCard
+          currentMonth="2026-09"
+          expenses={[]}
+          settlements={[closing({ month })]}
+          onRemove={vi.fn()}
+          onEdit={vi.fn()}
+        />
+      )
 
       expect(within(screen.getByTestId("settlement-row")).getByText("Tất toán")).toBeInTheDocument()
     }
@@ -356,6 +429,7 @@ describe("ExpenseListCard", () => {
   it("marks a fund that no longer exists", () => {
     render(
       <ExpenseListCard
+        currentMonth="2026-09"
         expenses={[]}
         settlements={[closing({ fundDeleted: true })]}
         onRemove={vi.fn()}
@@ -368,7 +442,9 @@ describe("ExpenseListCard", () => {
 
   it("keeps the settlements in the order given and offers no buttons on them", () => {
     const rows = [closing({ id: 2, fundName: "Mua xe" }), closing({ id: 1 })]
-    render(<ExpenseListCard expenses={[]} settlements={rows} onRemove={vi.fn()} onEdit={vi.fn()} />)
+    render(
+      <ExpenseListCard currentMonth="2026-09" expenses={[]} settlements={rows} onRemove={vi.fn()} onEdit={vi.fn()} />
+    )
 
     const rendered = screen.getAllByTestId("settlement-row")
     expect(rendered.map((r) => within(r).getByText(/^Rút từ sổ/).textContent)).toEqual([
@@ -381,6 +457,7 @@ describe("ExpenseListCard", () => {
   it("leaves the day groups, their totals and counts as they were", () => {
     render(
       <ExpenseListCard
+        currentMonth="2026-09"
         expenses={EXPENSES}
         settlements={[closing({ dayKey: "2026-09-02" })]}
         onRemove={vi.fn()}
@@ -401,7 +478,13 @@ describe("ExpenseListCard", () => {
     window.localStorage.setItem("hide-money", "1")
     render(
       <MoneyVisibilityProvider>
-        <ExpenseListCard expenses={[]} settlements={[closing()]} onRemove={vi.fn()} onEdit={vi.fn()} />
+        <ExpenseListCard
+          currentMonth="2026-09"
+          expenses={[]}
+          settlements={[closing()]}
+          onRemove={vi.fn()}
+          onEdit={vi.fn()}
+        />
       </MoneyVisibilityProvider>
     )
 
@@ -411,7 +494,15 @@ describe("ExpenseListCard", () => {
   })
 
   it("still shows the empty-state sentence under the block when no expense is recorded yet", () => {
-    render(<ExpenseListCard expenses={[]} settlements={[closing()]} onRemove={vi.fn()} onEdit={vi.fn()} />)
+    render(
+      <ExpenseListCard
+        currentMonth="2026-09"
+        expenses={[]}
+        settlements={[closing()]}
+        onRemove={vi.fn()}
+        onEdit={vi.fn()}
+      />
+    )
 
     const block = screen.getByTestId("closing-block")
     const empty = screen.getByText(/Chưa có khoản chi nào/)
@@ -423,6 +514,7 @@ describe("ExpenseListCard", () => {
     const longName = "QuỹDựPhòngKhẩnCấpChoCảGiaĐìnhNămNay"
     render(
       <ExpenseListCard
+        currentMonth="2026-09"
         expenses={[]}
         settlements={[closing({ fundName: longName })]}
         onRemove={vi.fn()}
@@ -447,14 +539,14 @@ describe("ExpenseListCard", () => {
     }
 
     it("shows a swipe as 0 out of its amount", () => {
-      render(<ExpenseListCard expenses={[SWIPE]} onRemove={vi.fn()} onEdit={vi.fn()} />)
+      render(<ExpenseListCard currentMonth="2026-09" expenses={[SWIPE]} onRemove={vi.fn()} onEdit={vi.fn()} />)
 
       expect(screen.getByText(wholeText(`${formatMoney(0)} / ${formatMoney(500_000)}`))).toBeInTheDocument()
     })
 
     it("keeps a swipe's 0 ₫ in the ordinary amount colour and paints the swiped amount after the slash red", () => {
       const normal: Expense = { id: 4, dayKey: "2026-09-03", amount: 100_000, tag: null }
-      render(<ExpenseListCard expenses={[SWIPE, normal]} onRemove={vi.fn()} onEdit={vi.fn()} />)
+      render(<ExpenseListCard currentMonth="2026-09" expenses={[SWIPE, normal]} onRemove={vi.fn()} onEdit={vi.fn()} />)
 
       const swipeAmount = screen.getByText(wholeText(`${formatMoney(0)} / ${formatMoney(500_000)}`))
       expect(swipeAmount).toHaveClass("text-[var(--ob-color-text-muted)]")
@@ -466,7 +558,7 @@ describe("ExpenseListCard", () => {
 
     it("leaves swipes out of the day total but counts them in the number of expenses", () => {
       const normal: Expense = { id: 4, dayKey: "2026-09-03", amount: 100_000, tag: null }
-      render(<ExpenseListCard expenses={[SWIPE, normal]} onRemove={vi.fn()} onEdit={vi.fn()} />)
+      render(<ExpenseListCard currentMonth="2026-09" expenses={[SWIPE, normal]} onRemove={vi.fn()} onEdit={vi.fn()} />)
 
       const header = screen.getByTestId("expense-day-header")
       expect(header).toHaveTextContent(formatMoney(100_000))
@@ -477,7 +569,7 @@ describe("ExpenseListCard", () => {
 
     it("shows which card a linked expense went on, or that the card was deleted", () => {
       const orphan: Expense = { ...SWIPE, id: 5, card: { kind: "swipe", cardName: null } }
-      render(<ExpenseListCard expenses={[SWIPE, orphan]} onRemove={vi.fn()} onEdit={vi.fn()} />)
+      render(<ExpenseListCard currentMonth="2026-09" expenses={[SWIPE, orphan]} onRemove={vi.fn()} onEdit={vi.fn()} />)
 
       expect(screen.getByText("Thẻ Visa")).toBeInTheDocument()
       expect(screen.getByText("Thẻ đã xoá")).toBeInTheDocument()
@@ -492,7 +584,14 @@ describe("ExpenseListCard", () => {
         card: { kind: "payment", cardName: "Master" },
       }
       const orphan: Expense = { ...SWIPE, id: 7, card: { kind: "swipe", cardName: null } }
-      render(<ExpenseListCard expenses={[SWIPE, payment, orphan]} onRemove={vi.fn()} onEdit={vi.fn()} />)
+      render(
+        <ExpenseListCard
+          currentMonth="2026-09"
+          expenses={[SWIPE, payment, orphan]}
+          onRemove={vi.fn()}
+          onEdit={vi.fn()}
+        />
+      )
 
       fireEvent.click(screen.getAllByRole("button", { name: "Xoá khoản chi Quẹt thẻ" })[0])
       expect(screen.getByRole("alertdialog")).toHaveTextContent(`Nợ thẻ "Visa" sẽ giảm ${formatMoney(500_000)}.`)
@@ -507,7 +606,7 @@ describe("ExpenseListCard", () => {
     })
 
     it("puts the amount in one wrapping column with the label, so a 320px phone never pushes Sửa/Xoá out of the row", () => {
-      render(<ExpenseListCard expenses={[SWIPE]} onRemove={vi.fn()} onEdit={vi.fn()} />)
+      render(<ExpenseListCard currentMonth="2026-09" expenses={[SWIPE]} onRemove={vi.fn()} onEdit={vi.fn()} />)
 
       const amount = screen.getByText(wholeText(`${formatMoney(0)} / ${formatMoney(500_000)}`))
       // Không còn cột số tiền cứng (flex-none + max-w-[40%]) giành chỗ của nhãn và nút: số tiền co và tự ngắt.
@@ -531,7 +630,7 @@ describe("ExpenseListCard", () => {
       window.localStorage.setItem("hide-money", "1")
       render(
         <MoneyVisibilityProvider>
-          <ExpenseListCard expenses={[SWIPE]} onRemove={vi.fn()} onEdit={vi.fn()} />
+          <ExpenseListCard currentMonth="2026-09" expenses={[SWIPE]} onRemove={vi.fn()} onEdit={vi.fn()} />
         </MoneyVisibilityProvider>
       )
 
@@ -578,7 +677,15 @@ describe("ExpenseListCard", () => {
     }
 
     it("lists this month's gifts in their own block, valued at the purchase price", () => {
-      render(<ExpenseListCard expenses={EXPENSES} metalMoves={[giftItem()]} onRemove={vi.fn()} onEdit={vi.fn()} />)
+      render(
+        <ExpenseListCard
+          currentMonth="2026-09"
+          expenses={EXPENSES}
+          metalMoves={[giftItem()]}
+          onRemove={vi.fn()}
+          onEdit={vi.fn()}
+        />
+      )
 
       const block = screen.getByTestId("metal-month-block")
       expect(within(block).getByText("Vàng/bạc tháng này")).toBeInTheDocument()
@@ -593,6 +700,7 @@ describe("ExpenseListCard", () => {
     it("lists a sale with the money received and the fund it went into, next to the gifts", () => {
       render(
         <ExpenseListCard
+          currentMonth="2026-09"
           expenses={EXPENSES}
           metalMoves={[saleItem(), giftItem()]}
           onRemove={vi.fn()}
@@ -612,6 +720,7 @@ describe("ExpenseListCard", () => {
     it("marks a sale whose fund was deleted and adds its note", () => {
       render(
         <ExpenseListCard
+          currentMonth="2026-09"
           expenses={[]}
           metalMoves={[saleItem({ fundRemoved: true, note: "bán bớt", naming: SILVER_NAMING, qty: 1 })]}
           onRemove={vi.fn()}
@@ -627,6 +736,7 @@ describe("ExpenseListCard", () => {
     it("names silver gifts in lượng and leaves out an empty note", () => {
       render(
         <ExpenseListCard
+          currentMonth="2026-09"
           expenses={[]}
           metalMoves={[giftItem({ naming: SILVER_NAMING, qty: 2, store: "Phú Quý", buy: 1_800_000, note: undefined })]}
           onRemove={vi.fn()}
@@ -641,13 +751,21 @@ describe("ExpenseListCard", () => {
     })
 
     it("has no block when nothing was given away or sold this month", () => {
-      render(<ExpenseListCard expenses={EXPENSES} onRemove={vi.fn()} onEdit={vi.fn()} />)
+      render(<ExpenseListCard currentMonth="2026-09" expenses={EXPENSES} onRemove={vi.fn()} onEdit={vi.fn()} />)
 
       expect(screen.queryByTestId("metal-month-block")).not.toBeInTheDocument()
     })
 
     it("still shows the empty-state sentence under the block, spaced from it", () => {
-      render(<ExpenseListCard expenses={[]} metalMoves={[saleItem()]} onRemove={vi.fn()} onEdit={vi.fn()} />)
+      render(
+        <ExpenseListCard
+          currentMonth="2026-09"
+          expenses={[]}
+          metalMoves={[saleItem()]}
+          onRemove={vi.fn()}
+          onEdit={vi.fn()}
+        />
+      )
 
       expect(screen.getByText("Chưa có khoản chi nào trong tháng này.")).toHaveClass("mt-3")
     })
@@ -656,7 +774,13 @@ describe("ExpenseListCard", () => {
       window.localStorage.setItem("hide-money", "1")
       render(
         <MoneyVisibilityProvider>
-          <ExpenseListCard expenses={[]} metalMoves={[giftItem(), saleItem()]} onRemove={vi.fn()} onEdit={vi.fn()} />
+          <ExpenseListCard
+            currentMonth="2026-09"
+            expenses={[]}
+            metalMoves={[giftItem(), saleItem()]}
+            onRemove={vi.fn()}
+            onEdit={vi.fn()}
+          />
         </MoneyVisibilityProvider>
       )
 
@@ -678,7 +802,7 @@ describe("ExpenseListCard", () => {
       vi.useFakeTimers()
       render(
         <TooltipProvider>
-          <ExpenseListCard expenses={EXPENSES} onRemove={vi.fn()} onEdit={vi.fn()} />
+          <ExpenseListCard currentMonth="2026-09" expenses={EXPENSES} onRemove={vi.fn()} onEdit={vi.fn()} />
         </TooltipProvider>
       )
 
@@ -695,6 +819,150 @@ describe("ExpenseListCard", () => {
         expect(screen.getByText(label)).toBeInTheDocument()
         fireEvent.mouseLeave(button)
       }
+    })
+  })
+
+  describe("mốc thời gian", () => {
+    const AUGUST: Expense = { id: 3, dayKey: "2026-08-20", amount: 120_000, tag: null, note: "Sửa xe" }
+    const AUGUST_SWIPE: Expense = {
+      id: 4,
+      dayKey: "2026-08-20",
+      amount: 500_000,
+      tag: { label: "Quẹt thẻ", emoji: "🧾", tint: "#F0ECFE" },
+      card: { kind: "swipe", cardName: "Visa" },
+    }
+    const JULY: Expense = { id: 5, dayKey: "2026-07-05", amount: 80_000, tag: null, note: "Cắt tóc" }
+    const ALL = [...EXPENSES, AUGUST, AUGUST_SWIPE, JULY]
+
+    it("shows only this month's expenses by default, under the same title and with no filter result", () => {
+      render(<ExpenseListCard currentMonth="2026-09" expenses={ALL} onRemove={vi.fn()} onEdit={vi.fn()} />)
+
+      expect(screen.getByText("Khoản chi tháng này")).toBeInTheDocument()
+      expect(screen.getAllByTestId("expense-day-header")).toHaveLength(2)
+      expect(screen.queryByText("Sửa xe")).not.toBeInTheDocument()
+      expect(screen.getByRole("button", { name: "Khoảng thời gian: Tháng này" })).toBeInTheDocument()
+      expect(screen.queryByTestId("expense-filter-result")).not.toBeInTheDocument()
+      expect(screen.queryByRole("button", { name: "Xoá lọc" })).not.toBeInTheDocument()
+    })
+
+    it("offers the 5 ranges in order, Tháng này picked", async () => {
+      render(<ExpenseListCard currentMonth="2026-09" expenses={ALL} onRemove={vi.fn()} onEdit={vi.fn()} />)
+
+      fireEvent.click(screen.getByRole("button", { name: "Khoảng thời gian: Tháng này" }))
+
+      expect(await screen.findByRole("group", { name: "Khoảng thời gian" })).toBeInTheDocument()
+      const items = screen.getAllByRole("menuitemradio")
+      expect(items.map((item) => item.textContent)).toEqual([
+        "Tháng này",
+        "Tháng trước",
+        "3 tháng gần nhất",
+        "Năm nay",
+        "Tất cả",
+      ])
+      expect(items[0]).toHaveAttribute("aria-checked", "true")
+    })
+
+    it("lists last month's expenses after picking Tháng trước, with their count and amount spent", async () => {
+      render(<ExpenseListCard currentMonth="2026-09" expenses={ALL} onRemove={vi.fn()} onEdit={vi.fn()} />)
+
+      await pickRange("Tháng trước")
+
+      expect(screen.getByText("Khoản chi tháng trước")).toBeInTheDocument()
+      expect(screen.getByRole("button", { name: "Khoảng thời gian: Tháng trước" })).toBeInTheDocument()
+      const headers = screen.getAllByTestId("expense-day-header")
+      expect(headers).toHaveLength(1)
+      expect(headers[0]).toHaveTextContent("20/08")
+      expect(screen.getByText("Sửa xe")).toBeInTheDocument()
+      // Khoản quẹt thẻ vẫn là 1 khoản nhưng tính 0 vào "đã chi", như tổng ngày.
+      expect(screen.getByTestId("expense-filter-result")).toHaveTextContent(`2 khoản · đã chi ${formatMoney(120_000)}`)
+    })
+
+    it("adds up every month of 3 tháng gần nhất and titles the card after the range", async () => {
+      render(<ExpenseListCard currentMonth="2026-09" expenses={ALL} onRemove={vi.fn()} onEdit={vi.fn()} />)
+
+      await pickRange("3 tháng gần nhất")
+
+      expect(screen.getByText("Khoản chi 3 tháng gần nhất")).toBeInTheDocument()
+      expect(screen.getAllByTestId("expense-day-header")).toHaveLength(4)
+      expect(screen.getByTestId("expense-filter-result")).toHaveTextContent(
+        `5 khoản · đã chi ${formatMoney(3_250_000)}`
+      )
+    })
+
+    it("hides the Chốt sổ and Vàng/bạc blocks while filtering, and Xoá lọc brings the card back as it was", async () => {
+      const gift: MetalMonthItem = {
+        kind: "gift",
+        id: 1,
+        purchaseId: 1,
+        date: "15/09/2026",
+        dayKey: "2026-09-15",
+        qty: 1,
+        store: "SJC",
+        buy: 900_000,
+        naming: GOLD_NAMING,
+      }
+      render(
+        <ExpenseListCard
+          currentMonth="2026-09"
+          expenses={ALL}
+          settlements={[closing()]}
+          metalMoves={[gift]}
+          onRemove={vi.fn()}
+          onEdit={vi.fn()}
+        />
+      )
+
+      await pickRange("Tất cả")
+
+      expect(screen.getByText("Tất cả khoản chi")).toBeInTheDocument()
+      expect(screen.queryByTestId("closing-block")).not.toBeInTheDocument()
+      expect(screen.queryByTestId("metal-month-block")).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole("button", { name: "Xoá lọc" }))
+
+      expect(screen.getByText("Khoản chi tháng này")).toBeInTheDocument()
+      expect(screen.getByTestId("closing-block")).toBeInTheDocument()
+      expect(screen.getByTestId("metal-month-block")).toBeInTheDocument()
+      expect(screen.getAllByTestId("expense-day-header")).toHaveLength(2)
+      expect(screen.queryByTestId("expense-filter-result")).not.toBeInTheDocument()
+    })
+
+    it("says nothing matches instead of the this-month sentence when the range is empty", async () => {
+      render(<ExpenseListCard currentMonth="2026-09" expenses={EXPENSES} onRemove={vi.fn()} onEdit={vi.fn()} />)
+
+      await pickRange("Tháng trước")
+
+      expect(screen.getByText("Không có khoản chi nào khớp bộ lọc.")).toBeInTheDocument()
+      expect(screen.queryByText(/Chưa có khoản chi nào/)).not.toBeInTheDocument()
+      expect(screen.getByTestId("expense-filter-result")).toHaveTextContent(`0 khoản · đã chi ${formatMoney(0)}`)
+    })
+
+    it("still offers the ranges when only older months have expenses", () => {
+      render(<ExpenseListCard currentMonth="2026-09" expenses={[AUGUST]} onRemove={vi.fn()} onEdit={vi.fn()} />)
+
+      expect(screen.getByText("Chưa có khoản chi nào trong tháng này.")).toHaveClass("mt-3")
+      expect(screen.getByRole("button", { name: "Khoảng thời gian: Tháng này" })).toBeInTheDocument()
+    })
+
+    it("has no filter bar before any expense is recorded", () => {
+      render(<ExpenseListCard currentMonth="2026-09" expenses={[]} onRemove={vi.fn()} onEdit={vi.fn()} />)
+
+      expect(screen.queryByRole("button", { name: /^Khoảng thời gian/ })).not.toBeInTheDocument()
+    })
+
+    it("masks the amount spent in the filter result while money is hidden", async () => {
+      window.localStorage.setItem("hide-money", "1")
+      render(
+        <MoneyVisibilityProvider>
+          <ExpenseListCard currentMonth="2026-09" expenses={ALL} onRemove={vi.fn()} onEdit={vi.fn()} />
+        </MoneyVisibilityProvider>
+      )
+
+      await pickRange("Tất cả")
+
+      const result = screen.getByTestId("expense-filter-result")
+      await waitFor(() => expect(result).toHaveTextContent(`5 khoản · đã chi ${formatMoney(0, true)}`))
+      expect(result.textContent).not.toMatch(/\d{1,3}(\.\d{3})+/)
     })
   })
 })

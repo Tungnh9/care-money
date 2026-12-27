@@ -94,19 +94,17 @@ function BudgetView() {
   // các lần tất toán (gửi/rút quỹ), nên cách đó cộng tiền gửi quỹ vào "đã chi". Cùng công thức với
   // thẻ "Chi tiêu tháng này" ở Tổng quan.
   const spent = totalExpensesForMonth(expenses, currentMonth)
-  const monthExpenses = expenses.filter((e) => monthKeyFromDayKey(e.dayKey) === currentMonth)
-  // Khối "Chốt sổ" chỉ để xem lại: tính riêng, KHÔNG gộp vào monthExpenses. monthExpenses chỉ đi vào danh sách
-  // khoản chi, nên gộp vào thì lần tất toán thành 1 dòng chi trong nhóm ngày, bị cộng vào tổng ngày và "· N khoản"
-  // ("đã chi" và các biểu đồ đọc thẳng `expenses` nên không đổi). Lọc theo ngày BẤM chứ không theo tháng được
-  // tất toán — xem settlementsMadeInMonth.
+  // Khối "Chốt sổ" chỉ để xem lại: tính riêng, KHÔNG gộp vào `expenses` của danh sách khoản chi — gộp vào thì lần
+  // tất toán thành 1 dòng chi trong nhóm ngày, bị cộng vào tổng ngày và "· N khoản", bị lọc/tìm và xuất CSV như 1
+  // khoản chi. Lọc theo ngày BẤM chứ không theo tháng được tất toán — xem settlementsMadeInMonth.
   const monthSettlements = settlementsMadeInMonth(
     settlements,
     currentMonth,
     savings.map((f) => f.name)
   )
   // Lần tặng và bán vàng/bạc trong tháng: chỉ để xem (khối "Vàng/bạc tháng này"), không phải khoản chi — tiền
-  // mua đã tính lúc mua, tiền bán đã vào sổ tiết kiệm, nên không vào monthExpenses, "đã chi" hay số còn phải
-  // tất toán.
+  // mua đã tính lúc mua, tiền bán đã vào sổ tiết kiệm, nên không vào danh sách khoản chi, "đã chi" hay số còn
+  // phải tất toán.
   const monthMetalMoves = metalMovesMadeInMonth({ goldGifts, silverGifts, goldSales, silverSales }, currentMonth)
   const remaining = remainingToSettle(salaries, expenses, settlements, incomes, currentMonth)
   const tagBreakdown = breakdownByTag(expenses, currentMonth)
@@ -278,7 +276,8 @@ function BudgetView() {
         />
 
         <ExpenseListCard
-          expenses={monthExpenses}
+          expenses={expenses}
+          currentMonth={currentMonth}
           settlements={monthSettlements}
           metalMoves={monthMetalMoves}
           onRemove={removeExpense}

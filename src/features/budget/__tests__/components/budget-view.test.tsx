@@ -263,6 +263,30 @@ describe("BudgetView", () => {
     expect(screen.queryByText("Sửa khoản chi")).not.toBeInTheDocument()
   })
 
+  it("shows last month's expenses in the expense card once Tháng trước is picked", async () => {
+    setStoredBudget({
+      ...DEFAULT_BUDGET_STATE,
+      expenses: [
+        { id: 2, dayKey: "2026-09-03", amount: 50_000, tag: null, note: "Ăn sáng" },
+        { id: 1, dayKey: "2026-08-20", amount: 120_000, tag: null, note: "Sửa xe" },
+      ],
+    })
+
+    render(<BudgetView />)
+    await screen.findByText("Ăn sáng")
+    expect(screen.queryByText("Sửa xe")).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "Khoảng thời gian: Tháng này" }))
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Tháng trước" }))
+
+    const listCard = screen.getByText("Khoản chi tháng trước").closest("section") as HTMLElement
+    expect(within(listCard).getByText("Sửa xe")).toBeInTheDocument()
+    expect(within(listCard).queryByText("Ăn sáng")).not.toBeInTheDocument()
+    expect(within(listCard).getByTestId("expense-filter-result")).toHaveTextContent(
+      `1 khoản · đã chi ${formatMoney(120_000)}`
+    )
+  })
+
   it("enables the settle button and completes a deposit settlement into a chosen fund", async () => {
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,

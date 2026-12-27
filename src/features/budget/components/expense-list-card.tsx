@@ -1,16 +1,26 @@
 "use client"
 
 import { useState } from "react"
-import { ChevronDown, Pencil, Trash2 } from "lucide-react"
+import { CalendarRange, ChevronDown, Pencil, Trash2 } from "lucide-react"
 
 import { AlertDialog } from "@/components/ui/alert-dialog"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { useMoneyVisibility } from "@/components/money-visibility-provider"
 import { ActionTooltip } from "@/components/ob/action-tooltip"
 import { formatMoney } from "@/lib/format"
 import { formatDayKey } from "@/lib/date"
 import { cn } from "@/lib/utils"
 import {
+  countedAmount,
   groupExpensesByDay,
   sameExpense,
   UNTAGGED_EMOJI,
@@ -19,6 +29,16 @@ import {
   type SettlementListItem,
 } from "@/lib/budget/budget-calculations"
 import type { Expense } from "@/lib/budget/types"
+import {
+  DEFAULT_EXPENSE_FILTER,
+  EXPENSE_RANGES,
+  filterExpenses,
+  isDefaultFilter,
+  rangeLabel,
+  rangeTitle,
+  type ExpenseFilter,
+  type ExpenseRange,
+} from "../expense-filter"
 import { ClosingBlock } from "./closing-block"
 import { MetalMonthBlock } from "./metal-month-block"
 
@@ -39,8 +59,14 @@ const DAY_TONES = [
   },
 ]
 
+// Nút mở menu chọn mốc thời gian (và các nút lọc khác trên thanh lọc): viền như nút outline, cỡ nhỏ.
+const FILTER_BUTTON = buttonVariants({ variant: "outline", size: "sm" })
+
 interface ExpenseListCardProps {
+  // MỌI khoản chi, không chỉ tháng này — thẻ tự lọc theo mốc thời gian (mặc định "Tháng này").
   expenses: Expense[]
+  // Tháng đang chạy (YYYY-MM): các mốc thời gian tính theo tháng này.
+  currentMonth: string
   // Các lần tất toán bấm trong tháng — chỉ để vẽ khối "Chốt sổ" ở đầu danh sách, KHÔNG phải khoản chi:
   // không đi qua groupExpensesByDay nên không vào tổng ngày, "· N khoản" hay các biểu đồ.
   settlements?: SettlementListItem[]
@@ -52,9 +78,25 @@ interface ExpenseListCardProps {
   onEdit: (expense: Expense) => void
 }
 
-function ExpenseListCard({ expenses, settlements = [], metalMoves = [], onRemove, onEdit }: ExpenseListCardProps) {
+function ExpenseListCard({
+  expenses,
+  currentMonth,
+  settlements = [],
+  metalMoves = [],
+  onRemove,
+  onEdit,
+}: ExpenseListCardProps) {
   const { hidden } = useMoneyVisibility()
-  const days = groupExpensesByDay(expenses)
+  // Bộ lọc chỉ sống trong thẻ: mở lại trang là về "Tháng này", không lưu đi đâu.
+  const [filter, setFilter] = useState<ExpenseFilter>(DEFAULT_EXPENSE_FILTER)
+  const filtered = !isDefaultFilter(filter)
+  const matched = filterExpenses(expenses, filter, currentMonth)
+  const days = groupExpensesByDay(matched)
+  // Cùng cách tính với tổng ngày: khoản quẹt thẻ là 1 khoản nhưng tính 0 vào "đã chi".
+  const matchedSpent = matched.reduce((sum, e) => sum + countedAmount(e), 0)
+  // Chưa từng ghi khoản chi nào thì thanh lọc không có gì để lọc — thẻ y như trước. Vẫn hiện khi đang lọc để còn
+  // "Xoá lọc" nếu khoản cuối cùng vừa bị xoá ở tab khác.
+  const showFilterBar = expenses.length > 0 || filtered
   // Như mọi nút xoá ở trang Tài chính: thùng rác chỉ mở hộp xác nhận. Giữ bản chụp khoản chi lúc bấm; khoản đó
   // không còn y nguyên trên danh sách hiện tại (tab khác vừa xoá, sửa, hay 1 khoản mới lấy lại id) thì hộp tự đóng.
   const [deletingSnapshot, setDeletingSnapshot] = useState<Expense | null>(null)
@@ -62,11 +104,57 @@ function ExpenseListCard({ expenses, settlements = [], metalMoves = [], onRemove
   // Keyed by dayKey (not index) so a day keeps its open/closed state when a newer day is added above it.
   const [openDays, setOpenDays] = useState<Record<string, boolean>>({})
 
+  // Đổi bộ lọc là ra 1 danh sách khác: bỏ các ngày đã tự đóng/mở của danh sách cũ, về lại mặc định.
+  function changeFilter(next: ExpenseFilter) {
+    setFilter(next)
+    setOpenDays({})
+  }
+
   return (
-    <Card label="Khoản chi tháng này" className="min-w-0 w-full">
+    <Card label={rangeTitle(filter.range)} className="min-w-0 w-full">
+      {showFilterBar ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger aria-label={`Khoảng thời gian: ${rangeLabel(filter.range)}`} className={FILTER_BUTTON}>
+              <CalendarRange size={15} aria-hidden />
+              {rangeLabel(filter.range)}
+              <ChevronDown size={15} aria-hidden />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuRadioGroup
+                value={filter.range}
+                onValueChange={(range: ExpenseRange) => changeFilter({ ...filter, range })}
+              >
+                <DropdownMenuLabel>Khoảng thời gian</DropdownMenuLabel>
+                {EXPENSE_RANGES.map((range) => (
+                  <DropdownMenuRadioItem key={range} value={range} closeOnClick>
+                    {rangeLabel(range)}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+      ) : null}
+      {filtered ? (
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          <p data-testid="expense-filter-result" className="text-[13px] text-[var(--ob-color-text-muted)]">
+            {`${matched.length} khoản · đã chi ${formatMoney(matchedSpent, hidden)}`}
+          </p>
+          <Button variant="secondary" size="sm" type="button" onClick={() => changeFilter(DEFAULT_EXPENSE_FILTER)}>
+            Xoá lọc
+          </Button>
+        </div>
+      ) : null}
       <div>
-        <ClosingBlock settlements={settlements} />
-        <MetalMonthBlock items={metalMoves} />
+        {/* "Chốt sổ" và "Vàng/bạc tháng này" thuộc riêng tháng này, không phải khoản chi: đang lọc thì ẩn để danh
+            sách chỉ còn đúng các khoản khớp bộ lọc. */}
+        {filtered ? null : (
+          <>
+            <ClosingBlock settlements={settlements} />
+            <MetalMonthBlock items={metalMoves} />
+          </>
+        )}
         {days.map((day, dayIdx) => {
           const tone = DAY_TONES[dayIdx % DAY_TONES.length]
           const expanded = openDays[day.dayKey] ?? dayIdx === 0
@@ -195,14 +283,14 @@ function ExpenseListCard({ expenses, settlements = [], metalMoves = [], onRemove
             </div>
           )
         })}
-        {!expenses.length ? (
+        {!matched.length ? (
           <p
             className={cn(
               "text-[13.5px] text-[var(--ob-color-text-subtle)]",
-              (settlements.length > 0 || metalMoves.length > 0) && "mt-3"
+              (showFilterBar || settlements.length > 0 || metalMoves.length > 0) && "mt-3"
             )}
           >
-            Chưa có khoản chi nào trong tháng này.
+            {filtered ? "Không có khoản chi nào khớp bộ lọc." : "Chưa có khoản chi nào trong tháng này."}
           </p>
         ) : null}
       </div>
