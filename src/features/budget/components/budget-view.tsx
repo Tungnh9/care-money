@@ -14,6 +14,7 @@ import { CARD_SWIPE_TAG_EMOJI, CARD_SWIPE_TAG_LABEL } from "@/lib/budget/card-li
 import {
   breakdownByTag,
   hasSalaryRecord,
+  otherIncomeForMonth,
   monthlyTagBreakdown,
   tagChartColors,
   remainingToSettle,
@@ -25,6 +26,7 @@ import {
   unsettledPastMonths,
 } from "@/lib/budget/budget-calculations"
 import { SalaryCard } from "./salary-card"
+import { IncomeCard } from "./income-card"
 import { ExpenseEntryForm } from "./expense-entry-form"
 import { ExpenseListCard } from "./expense-list-card"
 import { EditExpenseModal } from "./edit-expense-modal"
@@ -50,6 +52,8 @@ function BudgetView() {
     updateExpense,
     removeExpense,
     confirmSettlement,
+    addIncome,
+    removeIncome,
   } = useBudget()
   const { savings, cards, goldGifts, silverGifts, goldSales, silverSales, hydrated: cardsReady } = useFinance()
   const { settings } = useSettings()
@@ -71,6 +75,11 @@ function BudgetView() {
   const currentMonth = monthKey()
 
   const salary = salaryForMonth(salaries, currentMonth)
+  // Khoản thu ngoài lương ghi trong tháng này (thưởng, làm thêm…) — cộng với lương thành "thu nhập" ở dòng tóm tắt
+  // dưới tiêu đề; số còn phải tất toán đã tự tính cả phần này (remainingToSettle).
+  const monthIncomes = incomes.filter((i) => monthKeyFromDayKey(i.dayKey) === currentMonth)
+  const otherIncome = otherIncomeForMonth(incomes, currentMonth)
+  const totalIncome = salary + otherIncome
   // "đã chi" là tổng khoản chi của tháng — KHÔNG suy ra từ salary - remaining: remaining đã trừ cả
   // các lần tất toán (gửi/rút quỹ), nên cách đó cộng tiền gửi quỹ vào "đã chi". Cùng công thức với
   // thẻ "Chi tiêu tháng này" ở Tổng quan.
@@ -149,22 +158,30 @@ function BudgetView() {
     <div>
       <h1 className="mb-1 [font:var(--ob-text-h2)] tracking-[var(--ob-track-heading)]">Chi tiêu</h1>
       <p className="mb-5 text-sm text-[var(--ob-color-text-subtle)]">
-        Lương {formatMoney(salary, hidden)} · đã chi{" "}
-        {/* Số đã chi tách màu khỏi số lương cùng dòng: còn trong mức lương thì xanh, chi vượt lương thì đỏ
-            (chi đúng bằng lương vẫn là chưa vượt). */}
+        {otherIncome > 0 ? "Thu nhập" : "Lương"} {formatMoney(totalIncome, hidden)} · đã chi{" "}
+        {/* Số đã chi tách màu khỏi số thu nhập cùng dòng: còn trong mức thu nhập (lương + khoản thu khác) thì xanh, chi
+            vượt thì đỏ (chi đúng bằng vẫn là chưa vượt). Tháng chưa có khoản thu khác thì vẫn ghi "Lương" như trước. */}
         <span
           className="font-semibold"
-          style={{ color: spent > salary ? "var(--ob-color-expense)" : "var(--ob-color-income)" }}
+          style={{ color: spent > totalIncome ? "var(--ob-color-expense)" : "var(--ob-color-income)" }}
         >
           {formatMoney(spent, hidden)}
         </span>{" "}
         tháng này
       </p>
       <div className="ob-card-grid flex flex-col gap-5">
-        {/* Chỉ thẻ Lương (con đầu) không giãn theo hàng: thẻ Tất toán dài ra theo số tháng cũ thì thẻ Lương vẫn
-            gọn, còn lúc thẻ Tất toán ngắn hơn thì nó giãn ra, 2 thẻ cao bằng nhau như trước. */}
+        {/* Chỉ cột đầu (thẻ Lương + thẻ Thu nhập khác, con đầu) không giãn theo hàng: thẻ Tất toán dài ra theo số tháng
+            cũ thì cột đầu vẫn gọn, còn lúc thẻ Tất toán ngắn hơn thì nó giãn ra, 2 cột cao bằng nhau như trước. */}
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 [&>:first-child]:self-start">
-          <SalaryCard month={currentMonth} salary={salary} recorded={salaryRecorded} onSave={setSalary} />
+          <div className="flex min-w-0 flex-col gap-5">
+            <SalaryCard month={currentMonth} salary={salary} recorded={salaryRecorded} onSave={setSalary} />
+            {/* Khoản thu luôn ghi vào hôm nay, như khoản chi. */}
+            <IncomeCard
+              incomes={monthIncomes}
+              onAdd={(input) => addIncome({ ...input, dayKey: dayKey() })}
+              onRemove={removeIncome}
+            />
+          </div>
 
           <Card
             ref={settleCardRef}

@@ -1138,4 +1138,86 @@ describe("BudgetView — thu nhập ngoài lương", () => {
     expect(screen.getByRole("button", { name: "Tất toán tháng" })).toBeDisabled()
     expect(screen.queryByText(/Bạn đang dư/)).not.toBeInTheDocument()
   })
+
+  it("puts the other-income card right under the salary card, in the same column", async () => {
+    render(<BudgetView />)
+
+    const salaryCard = (await screen.findByText("Lương tháng này")).closest("section") as HTMLElement
+    const incomeCard = screen.getByText("Thu nhập khác tháng này").closest("section") as HTMLElement
+    expect(salaryCard.nextElementSibling).toBe(incomeCard)
+    expect(screen.getByText("Chưa có khoản thu nào ngoài lương trong tháng này.")).toBeInTheDocument()
+  })
+
+  it("records an income for today and counts it in the header and in what is left to settle", async () => {
+    setStoredBudget({
+      ...DEFAULT_BUDGET_STATE,
+      salaries: [{ month: "2026-09", amount: 1_000_000 }],
+      expenses: [{ id: 1, dayKey: "2026-09-01", amount: 200_000, tag: null }],
+    })
+
+    render(<BudgetView />)
+    const card = (await screen.findByText("Thu nhập khác tháng này")).closest("section") as HTMLElement
+    fireEvent.change(within(card).getByLabelText("Số tiền", { exact: false }), { target: { value: "500000" } })
+    fireEvent.click(within(card).getByRole("button", { name: "Thưởng" }))
+    fireEvent.click(within(card).getByRole("button", { name: "Ghi khoản thu" }))
+
+    await waitFor(() =>
+      expect(getStoredBudget().incomes).toEqual([{ id: 1, dayKey: "2026-09-15", amount: 500_000, source: "bonus" }])
+    )
+    expect(
+      screen.getByText(summaryLine(`Thu nhập ${formatMoney(1_500_000)} · đã chi ${formatMoney(200_000)} tháng này`))
+    ).toBeInTheDocument()
+    expect(screen.getByText(summaryLine(`Bạn đang dư ${formatMoney(1_300_000)} tháng này.`))).toBeInTheDocument()
+    expect(within(card).getAllByTestId("income-row")).toHaveLength(1)
+    expect(within(card).getByLabelText("Số tiền", { exact: false })).toHaveValue("")
+  })
+
+  it("keeps the Lương wording and lists nothing while this month has no other income", async () => {
+    setStoredBudget({
+      ...DEFAULT_BUDGET_STATE,
+      salaries: [{ month: "2026-09", amount: 1_000_000 }],
+      expenses: [{ id: 1, dayKey: "2026-09-01", amount: 200_000, tag: null }],
+      incomes: [{ id: 1, dayKey: "2026-08-25", amount: 3_000_000, source: "side-job" }],
+    })
+
+    render(<BudgetView />)
+
+    expect(
+      await screen.findByText(summaryLine(`Lương ${formatMoney(1_000_000)} · đã chi ${formatMoney(200_000)} tháng này`))
+    ).toBeInTheDocument()
+    expect(screen.getByText("Chưa có khoản thu nào ngoài lương trong tháng này.")).toBeInTheDocument()
+  })
+
+  it("keeps the amount spent green while it stays within salary plus other income", async () => {
+    setStoredBudget({
+      ...DEFAULT_BUDGET_STATE,
+      salaries: [{ month: "2026-09", amount: 500_000 }],
+      expenses: [{ id: 1, dayKey: "2026-09-01", amount: 800_000, tag: null }],
+      incomes: [{ id: 1, dayKey: "2026-09-05", amount: 400_000, source: "gift" }],
+    })
+
+    render(<BudgetView />)
+
+    const summary = await screen.findByText(
+      summaryLine(`Thu nhập ${formatMoney(900_000)} · đã chi ${formatMoney(800_000)} tháng này`)
+    )
+    expect(within(summary).getByText(formatMoney(800_000))).toHaveStyle({ color: "var(--ob-color-income)" })
+  })
+
+  it("deletes this month's income after confirmation and goes back to the Lương wording", async () => {
+    setStoredBudget({
+      ...DEFAULT_BUDGET_STATE,
+      salaries: [{ month: "2026-09", amount: 1_000_000 }],
+      incomes: [{ id: 1, dayKey: "2026-09-05", amount: 500_000, source: "bonus" }],
+    })
+
+    render(<BudgetView />)
+    fireEvent.click(await screen.findByRole("button", { name: "Xoá khoản thu Thưởng" }))
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Xoá" }))
+
+    await waitFor(() => expect(getStoredBudget().incomes).toEqual([]))
+    expect(
+      screen.getByText(summaryLine(`Lương ${formatMoney(1_000_000)} · đã chi ${formatMoney(0)} tháng này`))
+    ).toBeInTheDocument()
+  })
 })
