@@ -2,18 +2,19 @@ import { z } from "zod"
 
 import { notifyDataChanged } from "@/lib/data-change-bus"
 import { safeArray } from "@/lib/safe-array"
-import type { Expense, Income, MonthlySalary, Settlement } from "@/lib/budget/types"
+import type { Expense, Income, MonthlySalary, RecurringExpense, Settlement } from "@/lib/budget/types"
 
 interface BudgetState {
   salaries: MonthlySalary[]
   expenses: Expense[]
   settlements: Settlement[]
   incomes: Income[]
+  recurring: RecurringExpense[]
 }
 
 const BUDGET_STORAGE_KEY = "budget-data"
 
-const DEFAULT_BUDGET_STATE: BudgetState = { salaries: [], expenses: [], settlements: [], incomes: [] }
+const DEFAULT_BUDGET_STATE: BudgetState = { salaries: [], expenses: [], settlements: [], incomes: [], recurring: [] }
 
 const tagSnapshotSchema = z.object({
   label: z.string(),
@@ -34,6 +35,7 @@ const expenseSchema: z.ZodType<Expense> = z.object({
   tag: tagSnapshotSchema.nullable(),
   // Liên kết thẻ hỏng thì chỉ mất liên kết, không mất khoản chi (khoản chi là lịch sử tiền thật).
   card: cardLinkSchema.optional().catch(undefined),
+  recurringId: z.number().optional().catch(undefined),
 })
 
 const monthlySalarySchema: z.ZodType<MonthlySalary> = z.object({
@@ -64,6 +66,16 @@ const incomeSchema: z.ZodType<Income> = z.object({
   note: z.string().optional().catch(undefined),
 })
 
+// Mẫu khoản chi định kỳ — bản ghi dữ liệu người dùng tự nhập: tên rỗng hay số tiền không phải số nguyên dương thì bỏ
+// riêng mẫu đó; hạn hỏng (ngoài 1–31, số lẻ) chỉ mất hạn, không mất cả mẫu.
+const recurringExpenseSchema: z.ZodType<RecurringExpense> = z.object({
+  id: z.number(),
+  name: z.string().refine((name) => name.trim() !== ""),
+  amount: z.number().int().positive(),
+  tag: tagSnapshotSchema.nullable(),
+  dueDay: z.number().int().min(1).max(31).optional().catch(undefined),
+})
+
 // expenses/settlements là lịch sử tích luỹ dài hạn — 1 bản ghi hỏng chỉ bị bỏ riêng nó (safeArray),
 // không kéo mất cả mảng.
 function parseBudgetState(value: unknown): BudgetState {
@@ -73,6 +85,7 @@ function parseBudgetState(value: unknown): BudgetState {
     expenses: safeArray(expenseSchema, parsed.expenses),
     settlements: safeArray(settlementSchema, parsed.settlements),
     incomes: safeArray(incomeSchema, parsed.incomes),
+    recurring: safeArray(recurringExpenseSchema, parsed.recurring),
   }
 }
 

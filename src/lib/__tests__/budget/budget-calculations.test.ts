@@ -668,6 +668,7 @@ describe("sameExpense", () => {
     expect(sameExpense(opened, { ...opened, card: undefined })).toBe(false)
     expect(sameExpense(opened, { ...opened, card: { kind: "payment", cardName: "Visa" } })).toBe(false)
     expect(sameExpense(opened, { ...opened, card: { kind: "swipe", cardName: "Master" } })).toBe(false)
+    expect(sameExpense(opened, { ...opened, recurringId: 1 })).toBe(false)
   })
 })
 

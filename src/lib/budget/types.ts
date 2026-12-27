@@ -25,6 +25,8 @@ interface Expense {
   note?: string
   tag: TagSnapshot | null
   card?: CardLink
+  // Khoản chi này được ghi từ khoản định kỳ có id này — để biết mẫu đó "đã ghi" tháng nào. Xoá mẫu thì gỡ trường này.
+  recurringId?: number
 }
 
 interface MonthlySalary {
@@ -42,6 +44,18 @@ interface Income {
   amount: number
   source: IncomeSource
   note?: string
+}
+
+// Mẫu 1 khoản chi lặp lại mỗi tháng (tiền nhà, internet, gói đăng ký…) — KHÔNG phải khoản chi: mỗi tháng người dùng
+// bấm "Ghi" mới thành 1 khoản chi hôm nay (mang `recurringId`). Không gắn thẻ tín dụng.
+interface RecurringExpense {
+  id: number
+  name: string
+  // Số tiền điền sẵn lúc ghi — sửa được ở từng lần ghi (hoá đơn điện/nước đổi mỗi tháng).
+  amount: number
+  tag: TagSnapshot | null
+  // Ngày hạn trong tháng (1–31); tháng ngắn hơn thì hạn là ngày cuối tháng. Không có thì không bao giờ "Đến hạn".
+  dueDay?: number
 }
 
 type SettlementDirection = "deposit" | "withdraw"
@@ -69,6 +83,7 @@ export type {
   MonthlySalary,
   IncomeSource,
   Income,
+  RecurringExpense,
   Settlement,
   SettlementDirection,
 }

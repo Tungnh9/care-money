@@ -113,6 +113,7 @@ function isSnapshotEmpty(snapshot: ImportedSnapshot): boolean {
     budget.expenses.length === 0 &&
     budget.settlements.length === 0 &&
     budget.incomes.length === 0 &&
+    budget.recurring.length === 0 &&
     !budget.salaries.some((salary) => salary.amount > 0) &&
     work.tasks.length === 0 &&
     work.standups.length === 0 &&

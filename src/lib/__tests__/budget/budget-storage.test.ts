@@ -112,6 +112,7 @@ describe("getStoredBudget", () => {
       note: "Ăn trưa với đồng nghiệp",
       tag: { label: "Ăn uống", emoji: "🍜", tint: "#FFE0C7" },
       card: { kind: "swipe", cardName: "Visa" },
+      recurringId: 3,
     }
     const state = { ...DEFAULT_BUDGET_STATE, expenses: [expense] }
 
@@ -472,5 +473,62 @@ describe("incomes", () => {
       { id: 1, dayKey: "2026-09-05", amount: 300_000, source: "other" },
       { id: 2, dayKey: "2026-09-06", amount: 400_000, source: "gift" },
     ])
+  })
+})
+
+describe("recurring expenses", () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
+  const rentTag = { label: "Tiền trọ", emoji: "🏠", tint: "#FFF0B8" }
+  const rent = { id: 1, name: "Tiền nhà", amount: 3_000_000, tag: rentTag, dueDay: 5 }
+  const internet = { id: 2, name: "Internet", amount: 250_000, tag: null }
+
+  it("keeps recurring expenses and the recurringId of an expense through a stored round trip", () => {
+    const expenses: Expense[] = [
+      { id: 1, dayKey: "2026-09-05", amount: 3_000_000, note: "Tiền nhà", tag: rentTag, recurringId: 1 },
+    ]
+    setStoredBudget({ ...DEFAULT_BUDGET_STATE, recurring: [rent, internet], expenses })
+
+    expect(getStoredBudget().recurring).toEqual([rent, internet])
+    expect(getStoredBudget().expenses).toEqual(expenses)
+  })
+
+  it("reads budget data saved before recurring expenses existed", () => {
+    const old = { id: 1, dayKey: "2026-09-01", amount: 50_000, tag: null }
+    window.localStorage.setItem(BUDGET_STORAGE_KEY, JSON.stringify({ salaries: [], expenses: [old], settlements: [] }))
+
+    const read = getStoredBudget()
+    expect(read.recurring).toEqual([])
+    expect(read.expenses).toEqual([old])
+    expect(read.expenses[0]).not.toHaveProperty("recurringId")
+  })
+
+  it("drops only a malformed template, and only a bad due day or recurringId rather than the whole record", () => {
+    window.localStorage.setItem(
+      BUDGET_STORAGE_KEY,
+      JSON.stringify({
+        ...DEFAULT_BUDGET_STATE,
+        recurring: [
+          rent,
+          { id: 2, name: "   ", amount: 100_000, tag: null },
+          { id: 3, name: "Điện", amount: 0, tag: null },
+          { id: 4, name: "Nước", amount: 1.5, tag: null },
+          { id: 5, name: "Internet", amount: 250_000, tag: null, dueDay: 32 },
+          { id: 6, name: "Gym", amount: 500_000, tag: null, dueDay: 0 },
+        ],
+        expenses: [{ id: 1, dayKey: "2026-09-05", amount: 3_000_000, tag: null, recurringId: "1" }],
+      })
+    )
+
+    const read = getStoredBudget()
+    expect(read.recurring).toEqual([
+      rent,
+      { id: 5, name: "Internet", amount: 250_000, tag: null },
+      { id: 6, name: "Gym", amount: 500_000, tag: null },
+    ])
+    expect(read.recurring[1].dueDay).toBeUndefined()
+    expect(read.expenses).toEqual([{ id: 1, dayKey: "2026-09-05", amount: 3_000_000, tag: null }])
   })
 })

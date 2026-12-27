@@ -189,6 +189,32 @@ describe("parseImportPayload", () => {
     }
   })
 
+  it("restores recurring expense templates, and reads a copy made before they existed", () => {
+    const rent = { id: 1, name: "Tiền nhà", amount: 3_000_000, tag: null, dueDay: 5 }
+    const recorded = { id: 1, dayKey: "2026-09-05", amount: 3_000_000, note: "Tiền nhà", tag: null, recurringId: 1 }
+    const withRecurring = parseImportPayload(
+      JSON.stringify({
+        version: EXPORT_VERSION,
+        budget: { ...DEFAULT_BUDGET_STATE, recurring: [rent], expenses: [recorded] },
+      })
+    )
+    const older = parseImportPayload(
+      JSON.stringify({
+        version: EXPORT_VERSION,
+        budget: {
+          salaries: [],
+          expenses: [{ id: 1, dayKey: "2026-09-01", amount: 50_000, tag: null }],
+          settlements: [],
+        },
+      })
+    )
+
+    expect(withRecurring.ok && withRecurring.data.budget.recurring).toEqual([rent])
+    expect(withRecurring.ok && withRecurring.data.budget.expenses).toEqual([recorded])
+    expect(older.ok && older.data.budget.recurring).toEqual([])
+    expect(older.ok && older.data.budget.expenses).toEqual([{ id: 1, dayKey: "2026-09-01", amount: 50_000, tag: null }])
+  })
+
   it("keeps each expense's card link when restoring a budget section", () => {
     const swipeTag = { label: "Quẹt thẻ", emoji: "🧾", tint: "#F0ECFE" }
     const payTag = { label: "Trả nợ thẻ", emoji: "🏦", tint: "#FFE0C7" }
@@ -911,6 +937,12 @@ describe("isSnapshotEmpty", () => {
     const income = { id: 1, dayKey: "2026-11-05", amount: 2_000_000, source: "bonus" as const }
 
     expect(isSnapshotEmpty({ ...EMPTY, budget: { ...DEFAULT_BUDGET_STATE, incomes: [income] } })).toBe(false)
+  })
+
+  it("counts recurring expense templates as data", () => {
+    const rent = { id: 1, name: "Tiền nhà", amount: 3_000_000, tag: null, dueDay: 5 }
+
+    expect(isSnapshotEmpty({ ...EMPTY, budget: { ...DEFAULT_BUDGET_STATE, recurring: [rent] } })).toBe(false)
   })
 
   it("reads a fresh device as empty", () => {
