@@ -19,6 +19,13 @@ import {
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
+// Hộp sửa / hộp xác nhận xoá luôn mở trên bản khoản chi đang lưu — test lấy đúng bản đó như UI.
+function openedExpense(id: number): Expense {
+  const expense = getStoredBudget().expenses.find((e) => e.id === id)
+  if (!expense) throw new Error(`Không có khoản chi id ${id}`)
+  return expense
+}
+
 describe("useBudget", () => {
   beforeEach(() => {
     window.localStorage.clear()
@@ -103,7 +110,7 @@ describe("useBudget", () => {
     const keepId = result.current.expenses[0].id
     const removeId = result.current.expenses[1].id
 
-    act(() => result.current.removeExpense(removeId))
+    act(() => result.current.removeExpense(openedExpense(removeId)))
 
     expect(result.current.expenses.map((e) => e.id)).toEqual([keepId])
   })
@@ -118,7 +125,7 @@ describe("useBudget", () => {
     const editId = result.current.expenses[1].id
 
     act(() =>
-      result.current.updateExpense(editId, {
+      result.current.updateExpense(openedExpense(editId), {
         amount: 99_000,
         tag: { label: "Mua sắm", emoji: "🛍️", tint: "#E7F6EF" },
         note: "Sửa rồi",
@@ -589,11 +596,11 @@ describe("useBudget — nợ thẻ", () => {
     const result = await renderBudget()
     const id = addAndGetId(result, swipe(500_000))
 
-    expect(run(() => result.current.updateExpense(id, { amount: 700_000, tag: TAG_SWIPE }))).toBe(true)
+    expect(run(() => result.current.updateExpense(openedExpense(id), { amount: 700_000, tag: TAG_SWIPE }))).toBe(true)
     expect(debt("Visa")).toBe(2_700_000)
     expect(storedExpense(id)).toMatchObject({ amount: 700_000, card: swipeLink() })
 
-    expect(run(() => result.current.updateExpense(id, { amount: 200_000, tag: TAG_SWIPE }))).toBe(true)
+    expect(run(() => result.current.updateExpense(openedExpense(id), { amount: 200_000, tag: TAG_SWIPE }))).toBe(true)
     expect(debt("Visa")).toBe(2_200_000)
     expect(getStoredBudget().expenses).toHaveLength(1)
     expect(storedExpense(id)).toMatchObject({ amount: 200_000, card: swipeLink() })
@@ -605,7 +612,7 @@ describe("useBudget — nợ thẻ", () => {
     const id = addAndGetId(result, payment(500_000))
     expect(debt("Visa")).toBe(1_500_000)
 
-    expect(run(() => result.current.updateExpense(id, { amount: 600_000, tag: TAG_PAYMENT }))).toBe(true)
+    expect(run(() => result.current.updateExpense(openedExpense(id), { amount: 600_000, tag: TAG_PAYMENT }))).toBe(true)
 
     expect(debt("Visa")).toBe(1_400_000)
     expect(storedExpense(id)).toMatchObject({ amount: 600_000, card: paymentLink() })
@@ -615,7 +622,9 @@ describe("useBudget — nợ thẻ", () => {
     const result = await renderBudget()
     const id = addAndGetId(result, swipe(500_000))
 
-    const ok = run(() => result.current.updateExpense(id, { amount: 500_000, note: "Cà phê", tag: TAG_SWIPE }))
+    const ok = run(() =>
+      result.current.updateExpense(openedExpense(id), { amount: 500_000, note: "Cà phê", tag: TAG_SWIPE })
+    )
 
     expect(ok).toBe(true)
     expect(debt("Visa")).toBe(2_500_000)
@@ -628,7 +637,7 @@ describe("useBudget — nợ thẻ", () => {
     const id = addAndGetId(result, payment(2_000_000))
     expect(debt("Visa")).toBe(0)
 
-    const ok = run(() => result.current.updateExpense(id, { amount: 2_100_000, tag: TAG_PAYMENT }))
+    const ok = run(() => result.current.updateExpense(openedExpense(id), { amount: 2_100_000, tag: TAG_PAYMENT }))
 
     expect(ok).toBe(false)
     expect(debt("Visa")).toBe(0)
@@ -641,7 +650,9 @@ describe("useBudget — nợ thẻ", () => {
     const result = await renderBudget()
     const id = addAndGetId(result, swipe(500_000))
 
-    const ok = run(() => result.current.updateExpense(id, { amount: 600_000, note: "Sửa", tag: TAG_FOOD }))
+    const ok = run(() =>
+      result.current.updateExpense(openedExpense(id), { amount: 600_000, note: "Sửa", tag: TAG_FOOD })
+    )
 
     expect(ok).toBe(true)
     expect(debt("Visa")).toBe(2_600_000)
@@ -660,7 +671,7 @@ describe("useBudget — nợ thẻ", () => {
     const id = addAndGetId(result, swipe(500_000))
     expect(debt("Visa")).toBe(2_500_000)
 
-    expect(run(() => result.current.removeExpense(id))).toBe(true)
+    expect(run(() => result.current.removeExpense(openedExpense(id)))).toBe(true)
 
     expect(debt("Visa")).toBe(2_000_000)
     expect(getStoredBudget().expenses).toEqual([])
@@ -672,7 +683,7 @@ describe("useBudget — nợ thẻ", () => {
     const id = addAndGetId(result, payment(500_000))
     expect(debt("Visa")).toBe(1_500_000)
 
-    expect(run(() => result.current.removeExpense(id))).toBe(true)
+    expect(run(() => result.current.removeExpense(openedExpense(id)))).toBe(true)
 
     expect(debt("Visa")).toBe(2_000_000)
     expect(getStoredBudget().expenses).toEqual([])
@@ -685,7 +696,7 @@ describe("useBudget — nợ thẻ", () => {
     // Đã trả bớt ở nơi khác (trang Tài chính / tab khác).
     act(() => setVisaDebt(200_000))
 
-    const ok = run(() => result.current.removeExpense(id))
+    const ok = run(() => result.current.removeExpense(openedExpense(id)))
 
     expect(ok).toBe(false)
     expect(storedExpense(id)).toMatchObject({ amount: 500_000, card: swipeLink() })
@@ -703,14 +714,14 @@ describe("useBudget — nợ thẻ", () => {
     ])
     const result = await renderBudget()
 
-    expect(run(() => result.current.updateExpense(1, { amount: 900_000, tag: TAG_SWIPE }))).toBe(true)
-    expect(run(() => result.current.updateExpense(2, { amount: 100_000, tag: TAG_PAYMENT }))).toBe(true)
+    expect(run(() => result.current.updateExpense(openedExpense(1), { amount: 900_000, tag: TAG_SWIPE }))).toBe(true)
+    expect(run(() => result.current.updateExpense(openedExpense(2), { amount: 100_000, tag: TAG_PAYMENT }))).toBe(true)
     expect(storedExpense(1)).toMatchObject({ amount: 900_000, card: swipeLink(null) })
     expect(storedExpense(2)).toMatchObject({ amount: 100_000, card: paymentLink(null) })
     expect(getStoredFinance().cards).toEqual(CARDS)
 
-    expect(run(() => result.current.removeExpense(1))).toBe(true)
-    expect(run(() => result.current.removeExpense(2))).toBe(true)
+    expect(run(() => result.current.removeExpense(openedExpense(1)))).toBe(true)
+    expect(run(() => result.current.removeExpense(openedExpense(2)))).toBe(true)
     expect(getStoredBudget().expenses).toEqual([])
     expect(getStoredFinance().cards).toEqual(CARDS)
     expect(toast.success).toHaveBeenCalledWith("Đã cập nhật khoản chi")
@@ -721,14 +732,14 @@ describe("useBudget — nợ thẻ", () => {
     seedExpenses([{ id: 1, dayKey: "2026-11-03", amount: 500_000, tag: TAG_SWIPE, card: swipeLink("Amex") }])
     const result = await renderBudget()
 
-    expect(run(() => result.current.updateExpense(1, { amount: 600_000, tag: TAG_SWIPE }))).toBe(true)
+    expect(run(() => result.current.updateExpense(openedExpense(1), { amount: 600_000, tag: TAG_SWIPE }))).toBe(true)
     expect(storedExpense(1)).toMatchObject({ amount: 600_000, card: swipeLink("Amex") })
     expect(getStoredFinance().cards).toEqual(CARDS)
     expect(toast.success).toHaveBeenCalledWith(
       'Đã cập nhật khoản chi. Thẻ "Amex" không còn ở trang Tài chính nên nợ thẻ không đổi.'
     )
 
-    expect(run(() => result.current.removeExpense(1))).toBe(true)
+    expect(run(() => result.current.removeExpense(openedExpense(1)))).toBe(true)
     expect(getStoredBudget().expenses).toEqual([])
     expect(getStoredFinance().cards).toEqual(CARDS)
     expect(toast.success).toHaveBeenCalledWith(
@@ -742,12 +753,14 @@ describe("useBudget — nợ thẻ", () => {
     const result = await renderBudget()
     expect(totalExpensesForMonth(getStoredBudget().expenses, "2026-10")).toBe(5_317_725)
 
-    expect(run(() => result.current.updateExpense(1, { amount: 5_000_000, tag: TAG_PAYMENT }))).toBe(true)
+    expect(run(() => result.current.updateExpense(openedExpense(1), { amount: 5_000_000, tag: TAG_PAYMENT }))).toBe(
+      true
+    )
     expect(storedExpense(1)).toEqual({ id: 1, dayKey: "2026-10-05", amount: 5_000_000, tag: TAG_PAYMENT })
     expect(totalExpensesForMonth(getStoredBudget().expenses, "2026-10")).toBe(5_000_000)
     expect(getStoredFinance().cards).toEqual(CARDS)
 
-    expect(run(() => result.current.removeExpense(1))).toBe(true)
+    expect(run(() => result.current.removeExpense(openedExpense(1)))).toBe(true)
     expect(getStoredBudget().expenses).toEqual([])
     expect(getStoredFinance().cards).toEqual(CARDS)
   })
@@ -757,7 +770,7 @@ describe("useBudget — nợ thẻ", () => {
     const result = await renderBudget()
     const withStrayCard = { amount: 200_000, tag: TAG_SWIPE, card: swipeLink() }
 
-    expect(run(() => result.current.updateExpense(1, withStrayCard))).toBe(true)
+    expect(run(() => result.current.updateExpense(openedExpense(1), withStrayCard))).toBe(true)
 
     expect(storedExpense(1)).toEqual({ id: 1, dayKey: "2026-11-05", amount: 200_000, tag: TAG_SWIPE })
     expect(getStoredFinance().cards).toEqual(CARDS)
@@ -805,10 +818,10 @@ describe("useBudget — nợ thẻ", () => {
 
       breakBudgetWrites()
       const outcomes = [
-        run(() => result.current.updateExpense(swipeId, { amount: 900_000, tag: TAG_SWIPE })),
-        run(() => result.current.updateExpense(paymentId, { amount: 100_000, tag: TAG_PAYMENT })),
-        run(() => result.current.removeExpense(swipeId)),
-        run(() => result.current.removeExpense(paymentId)),
+        run(() => result.current.updateExpense(openedExpense(swipeId), { amount: 900_000, tag: TAG_SWIPE })),
+        run(() => result.current.updateExpense(openedExpense(paymentId), { amount: 100_000, tag: TAG_PAYMENT })),
+        run(() => result.current.removeExpense(openedExpense(swipeId))),
+        run(() => result.current.removeExpense(openedExpense(paymentId))),
       ]
 
       expect(outcomes).toEqual([false, false, false, false])
@@ -861,8 +874,8 @@ describe("useBudget — nợ thẻ", () => {
     })
     const outcomes = [
       run(() => result.current.addExpense(swipe(100_000))),
-      run(() => result.current.updateExpense(id, { amount: 700_000, tag: TAG_SWIPE })),
-      run(() => result.current.removeExpense(id)),
+      run(() => result.current.updateExpense(openedExpense(id), { amount: 700_000, tag: TAG_SWIPE })),
+      run(() => result.current.removeExpense(openedExpense(id))),
     ]
     spy.mockRestore()
 
@@ -910,7 +923,7 @@ describe("useBudget — nợ thẻ", () => {
     setVisaDebt(-500_000)
     const result = await renderBudget()
 
-    expect(run(() => result.current.removeExpense(1))).toBe(true)
+    expect(run(() => result.current.removeExpense(openedExpense(1)))).toBe(true)
 
     expect(debt("Visa")).toBe(-200_000)
     expect(getStoredBudget().expenses).toEqual([])
@@ -930,14 +943,16 @@ describe("useBudget — nợ thẻ", () => {
 
     expect(run(() => result.current.budget.addExpense(payment(2_000_000)))).toBe(true)
     const paymentId = getStoredBudget().expenses[0].id
-    const editOk = run(() => result.current.budget.updateExpense(paymentId, { amount: 2_100_000, tag: TAG_PAYMENT }))
+    const editOk = run(() =>
+      result.current.budget.updateExpense(openedExpense(paymentId), { amount: 2_100_000, tag: TAG_PAYMENT })
+    )
     expect(editOk).toBe(false)
     expect(toast.error).toHaveBeenLastCalledWith('Không thể lưu: thẻ "Visa" chỉ còn nợ •••••••• ₫.')
 
     expect(run(() => result.current.budget.addExpense(swipe(500_000)))).toBe(true)
     const swipeId = getStoredBudget().expenses[0].id
     act(() => setVisaDebt(200_000))
-    expect(run(() => result.current.budget.removeExpense(swipeId))).toBe(false)
+    expect(run(() => result.current.budget.removeExpense(openedExpense(swipeId)))).toBe(false)
     expect(toast.error).toHaveBeenLastCalledWith(
       'Không thể xoá: thẻ "Visa" chỉ còn nợ •••••••• ₫, ít hơn khoản quẹt •••••••• ₫ này.'
     )
@@ -954,10 +969,12 @@ describe("useBudget — nợ thẻ", () => {
     addAndGetId(result, payment(2_000_000))
     expect(debt("Visa")).toBe(2_000_000)
 
-    expect(run(() => result.current.updateExpense(second, { amount: 500_000, tag: TAG_SWIPE }))).toBe(true)
+    expect(run(() => result.current.updateExpense(openedExpense(second), { amount: 500_000, tag: TAG_SWIPE }))).toBe(
+      true
+    )
     expect(debt("Visa")).toBe(2_050_000)
 
-    expect(run(() => result.current.removeExpense(first))).toBe(true)
+    expect(run(() => result.current.removeExpense(openedExpense(first)))).toBe(true)
 
     expect(debt("Visa")).toBe(1_750_000)
     expect(debt("Master")).toBe(0)
@@ -991,5 +1008,105 @@ describe("useBudget — nợ thẻ", () => {
     const stored = getStoredBudget().expenses
     expect(stored.map((e) => e.id).sort((a, b) => a - b)).toEqual([1, 2])
     expect(stored.map((e) => e.amount).sort((a, b) => a - b)).toEqual([300_000, 500_000])
+  })
+})
+
+describe("useBudget — sửa/xoá khoản chi đã đổi ở nơi khác", () => {
+  const VISA = { name: "Visa", balance: 2_500_000, min: 0, limit: 50_000_000, due: "15" }
+  const OLDER: Expense = { id: 1, dayKey: "2026-11-02", amount: 30_000, tag: null }
+  const LUNCH: Expense = { id: 2, dayKey: "2026-11-03", amount: 50_000, tag: null, note: "Ăn trưa" }
+  // Tab khác xoá LUNCH rồi quẹt thẻ 1 khoản mới: nextId = id lớn nhất + 1 nên khoản mới lấy lại id 2.
+  const REUSED: Expense = {
+    id: 2,
+    dayKey: "2026-11-04",
+    amount: 400_000,
+    tag: null,
+    card: { kind: "swipe", cardName: "Visa" },
+  }
+
+  function run<T>(fn: () => T): T {
+    let out: T | undefined
+    act(() => {
+      out = fn()
+    })
+    return out as T
+  }
+
+  async function renderBudget() {
+    const { result } = renderHook(() => useBudget())
+    await waitFor(() => expect(result.current.hydrated).toBe(true))
+    return result
+  }
+
+  // Tab khác ghi budget-data trong lúc hộp sửa / hộp xác nhận xoá ở tab này vẫn mở trên LUNCH.
+  function writeFromOtherTab(expenses: Expense[]) {
+    act(() => setStoredBudget({ ...getStoredBudget(), expenses }))
+  }
+
+  beforeEach(() => {
+    window.localStorage.clear()
+    vi.clearAllMocks()
+    setStoredFinance({ ...DEFAULT_FINANCE_STATE, cards: [VISA] })
+    setStoredBudget({ ...DEFAULT_BUDGET_STATE, expenses: [LUNCH, OLDER] })
+  })
+
+  it("refuses to delete when the id now belongs to another expense, leaving it and the card debt alone", async () => {
+    const result = await renderBudget()
+    writeFromOtherTab([REUSED, OLDER])
+
+    expect(run(() => result.current.removeExpense(LUNCH))).toBe(false)
+
+    expect(getStoredBudget().expenses).toEqual([REUSED, OLDER])
+    expect(getStoredFinance().cards[0].balance).toBe(2_500_000)
+    expect(toast.error).toHaveBeenCalledWith("Khoản chi này vừa thay đổi ở nơi khác. Mở lại để xem bản mới nhất.")
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it("refuses to save an edit over another expense that reused the id, leaving the card debt alone", async () => {
+    const result = await renderBudget()
+    writeFromOtherTab([REUSED, OLDER])
+
+    const ok = run(() => result.current.updateExpense(LUNCH, { amount: 60_000, note: "Ăn trưa", tag: null }))
+
+    expect(ok).toBe(false)
+    expect(getStoredBudget().expenses).toEqual([REUSED, OLDER])
+    expect(getStoredFinance().cards[0].balance).toBe(2_500_000)
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it("says the expense is gone instead of reporting success when it was deleted elsewhere", async () => {
+    const result = await renderBudget()
+    writeFromOtherTab([OLDER])
+
+    expect(run(() => result.current.updateExpense(LUNCH, { amount: 60_000, tag: null }))).toBe(false)
+    expect(run(() => result.current.removeExpense(LUNCH))).toBe(false)
+
+    expect(getStoredBudget().expenses).toEqual([OLDER])
+    expect(toast.error).toHaveBeenCalledTimes(2)
+    expect(toast.error).toHaveBeenCalledWith("Không tìm thấy khoản chi này nữa.")
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it("does not overwrite an edit saved elsewhere while the edit box was open", async () => {
+    const result = await renderBudget()
+    writeFromOtherTab([{ ...LUNCH, amount: 55_000 }, OLDER])
+
+    const ok = run(() => result.current.updateExpense(LUNCH, { amount: 60_000, note: "Ăn trưa", tag: null }))
+
+    expect(ok).toBe(false)
+    expect(getStoredBudget().expenses).toEqual([{ ...LUNCH, amount: 55_000 }, OLDER])
+  })
+
+  it("still edits and deletes an expense nobody else touched", async () => {
+    const result = await renderBudget()
+
+    const ok = run(() => result.current.updateExpense(LUNCH, { amount: 60_000, note: "Ăn trưa", tag: null }))
+    expect(ok).toBe(true)
+    const edited = { ...LUNCH, amount: 60_000 }
+    expect(getStoredBudget().expenses).toEqual([edited, OLDER])
+
+    expect(run(() => result.current.removeExpense(edited))).toBe(true)
+    expect(getStoredBudget().expenses).toEqual([OLDER])
+    expect(toast.error).not.toHaveBeenCalled()
   })
 })

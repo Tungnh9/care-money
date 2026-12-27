@@ -21,6 +21,13 @@ import { toast } from "sonner"
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
+// Hộp xác nhận xoá luôn mở trên bản khoản chi đang lưu — test lấy đúng bản đó như UI.
+function openedExpense(id: number): Expense {
+  const expense = getStoredBudget().expenses.find((e) => e.id === id)
+  if (!expense) throw new Error(`Không có khoản chi id ${id}`)
+  return expense
+}
+
 describe("useFinance", () => {
   beforeEach(() => {
     window.localStorage.clear()
@@ -1913,7 +1920,7 @@ describe("useFinance — thẻ gắn với khoản chi", () => {
     const swipeId = getStoredBudget().expenses[0].id
 
     act(() => finance.current.updateCard("Visa", { ...VISA, name: "Visa Gold", balance: 1_500_000 }, false))
-    expect(run(() => budget.current.removeExpense(swipeId))).toBe(true)
+    expect(run(() => budget.current.removeExpense(openedExpense(swipeId)))).toBe(true)
 
     expect(debt("Visa Gold")).toBe(1_000_000)
   })
@@ -1928,7 +1935,7 @@ describe("useFinance — thẻ gắn với khoản chi", () => {
     act(() => finance.current.removeCard("Visa"))
     act(() => finance.current.addCard({ name: "Visa", balance: 0, min: 0, limit: 50_000_000, due: "15" }))
 
-    expect(run(() => budget.current.removeExpense(swipeId))).toBe(true)
+    expect(run(() => budget.current.removeExpense(openedExpense(swipeId)))).toBe(true)
     expect(debt("Visa")).toBe(0)
   })
 })

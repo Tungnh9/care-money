@@ -12,6 +12,7 @@ import { formatDayKey } from "@/lib/date"
 import { cn } from "@/lib/utils"
 import {
   groupExpensesByDay,
+  sameExpense,
   UNTAGGED_EMOJI,
   UNTAGGED_LABEL,
   type MetalMonthItem,
@@ -46,17 +47,18 @@ interface ExpenseListCardProps {
   // Các lần tặng và bán vàng/bạc trong tháng — khối "Vàng/bạc tháng này" ngay dưới khối "Chốt sổ", cũng
   // KHÔNG phải khoản chi.
   metalMoves?: MetalMonthItem[]
-  onRemove: (id: number) => void
+  // Nhận đúng khoản chi đang hiện trong hộp xác nhận — hook so với bản đang lưu trước khi xoá.
+  onRemove: (expense: Expense) => void
   onEdit: (expense: Expense) => void
 }
 
 function ExpenseListCard({ expenses, settlements = [], metalMoves = [], onRemove, onEdit }: ExpenseListCardProps) {
   const { hidden } = useMoneyVisibility()
   const days = groupExpensesByDay(expenses)
-  // Như mọi nút xoá ở trang Tài chính: thùng rác chỉ mở hộp xác nhận. Tra lại theo id trên danh
-  // sách hiện tại — khoản chi đã biến mất (vd. tab khác vừa xoá) thì hộp tự đóng.
-  const [deletingId, setDeletingId] = useState<number | null>(null)
-  const deleting = expenses.find((e) => e.id === deletingId) ?? null
+  // Như mọi nút xoá ở trang Tài chính: thùng rác chỉ mở hộp xác nhận. Giữ bản chụp khoản chi lúc bấm; khoản đó
+  // không còn y nguyên trên danh sách hiện tại (tab khác vừa xoá, sửa, hay 1 khoản mới lấy lại id) thì hộp tự đóng.
+  const [deletingSnapshot, setDeletingSnapshot] = useState<Expense | null>(null)
+  const deleting = deletingSnapshot && expenses.some((e) => sameExpense(e, deletingSnapshot)) ? deletingSnapshot : null
   // Keyed by dayKey (not index) so a day keeps its open/closed state when a newer day is added above it.
   const [openDays, setOpenDays] = useState<Record<string, boolean>>({})
 
@@ -178,7 +180,7 @@ function ExpenseListCard({ expenses, settlements = [], metalMoves = [], onRemove
                             <button
                               type="button"
                               aria-label={`Xoá khoản chi ${e.tag?.label ?? UNTAGGED_LABEL}`}
-                              onClick={() => setDeletingId(e.id)}
+                              onClick={() => setDeletingSnapshot(e)}
                               className="flex size-9 flex-none items-center justify-center rounded-[var(--ob-radius-sm)] text-[var(--ob-color-text-subtle)] transition-colors duration-[var(--ob-dur-fast)] ease-[var(--ob-ease-out)] hover:text-[var(--ob-color-expense)]"
                             >
                               <Trash2 size={17} />
@@ -206,7 +208,7 @@ function ExpenseListCard({ expenses, settlements = [], metalMoves = [], onRemove
       </div>
       <AlertDialog
         open={deleting !== null}
-        onOpenChange={(open) => !open && setDeletingId(null)}
+        onOpenChange={(open) => !open && setDeletingSnapshot(null)}
         title="Xoá khoản chi?"
         description={
           deleting ? (
@@ -222,7 +224,7 @@ function ExpenseListCard({ expenses, settlements = [], metalMoves = [], onRemove
         confirmLabel="Xoá"
         destructive
         onConfirm={() => {
-          if (deleting) onRemove(deleting.id)
+          if (deleting) onRemove(deleting)
         }}
       />
     </Card>

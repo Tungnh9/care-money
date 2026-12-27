@@ -58,7 +58,7 @@ describe("EditExpenseModal", () => {
     fireEvent.change(screen.getByLabelText("Ghi chú", { exact: false }), { target: { value: "Đổi ghi chú" } })
     fireEvent.click(screen.getByRole("button", { name: "Lưu" }))
 
-    expect(onSave).toHaveBeenCalledWith(1, {
+    expect(onSave).toHaveBeenCalledWith(EXPENSE, {
       amount: 5_000_000,
       tag: { label: "Mua sắm", emoji: "🛍️", tint: "#E7F6EF" },
       note: "Đổi ghi chú",
@@ -106,7 +106,7 @@ describe("EditExpenseModal", () => {
     fireEvent.change(screen.getByLabelText("Số tiền", { exact: false }), { target: { value: "250000" } })
     fireEvent.click(screen.getByRole("button", { name: "Lưu" }))
 
-    expect(onSave).toHaveBeenCalledWith(3, {
+    expect(onSave).toHaveBeenCalledWith(COFFEE_EXPENSE, {
       amount: 250_000,
       tag: { label: "Cà phê", emoji: "☕", tint: "#EAF1FE" },
       note: undefined,
@@ -124,7 +124,7 @@ describe("EditExpenseModal", () => {
     fireEvent.click(chip)
     fireEvent.click(screen.getByRole("button", { name: "Lưu" }))
 
-    expect(onSave).toHaveBeenCalledWith(3, { amount: 200_000, tag: null, note: undefined })
+    expect(onSave).toHaveBeenCalledWith(COFFEE_EXPENSE, { amount: 200_000, tag: null, note: undefined })
   })
 
   it("keeps the tag exactly as it was recorded, even if its emoji or colour changed in Settings since", () => {
@@ -134,7 +134,7 @@ describe("EditExpenseModal", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Lưu" }))
 
-    expect(onSave).toHaveBeenCalledWith(1, {
+    expect(onSave).toHaveBeenCalledWith(EXPENSE, {
       amount: 3_000_000,
       tag: { label: "Tiền trọ", emoji: "🏠", tint: "#FFF0B8" },
       note: "Tiền nhà tháng này",
@@ -188,7 +188,7 @@ describe("EditExpenseModal with cards", () => {
 
     fireEvent.change(screen.getByLabelText("Số tiền", { exact: false }), { target: { value: "600000" } })
     fireEvent.click(screen.getByRole("button", { name: "Lưu" }))
-    expect(onSave).toHaveBeenCalledWith(10, { amount: 600_000, tag: SWIPE_TAG, note: undefined })
+    expect(onSave).toHaveBeenCalledWith(SWIPE, { amount: 600_000, tag: SWIPE_TAG, note: undefined })
   })
 
   it("shows Thẻ đã xoá for a linked expense whose card was deleted", () => {

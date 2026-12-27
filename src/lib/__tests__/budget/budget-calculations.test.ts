@@ -21,6 +21,7 @@ import {
   UNTAGGED_CHART_COLOR,
   exceedsBudgetAmountLimit,
   MAX_BUDGET_AMOUNT,
+  sameExpense,
 } from "@/lib/budget/budget-calculations"
 import type { Expense, MonthlySalary, Settlement } from "@/lib/budget/types"
 import { GOLD_NAMING, SILVER_NAMING } from "@/lib/finance/metal-naming"
@@ -628,5 +629,34 @@ describe("metalMovesMadeInMonth", () => {
         "2026-09"
       )
     ).toEqual([])
+  })
+})
+
+describe("sameExpense", () => {
+  const opened = expense({
+    id: 2,
+    dayKey: "2026-09-10",
+    amount: 50_000,
+    note: "Ăn trưa",
+    tag: TAG_SHOPPING,
+    card: { kind: "swipe", cardName: "Visa" },
+  })
+
+  it("matches a copy of the same expense", () => {
+    const copy: Expense = { ...opened, tag: { ...TAG_SHOPPING }, card: { kind: "swipe", cardName: "Visa" } }
+
+    expect(sameExpense(opened, copy)).toBe(true)
+  })
+
+  it("tells apart an expense that reused the id or was edited elsewhere", () => {
+    expect(sameExpense(opened, { ...opened, id: 3 })).toBe(false)
+    expect(sameExpense(opened, { ...opened, dayKey: "2026-09-11" })).toBe(false)
+    expect(sameExpense(opened, { ...opened, amount: 55_000 })).toBe(false)
+    expect(sameExpense(opened, { ...opened, note: undefined })).toBe(false)
+    expect(sameExpense(opened, { ...opened, tag: TAG_RENT })).toBe(false)
+    expect(sameExpense(opened, { ...opened, tag: null })).toBe(false)
+    expect(sameExpense(opened, { ...opened, card: undefined })).toBe(false)
+    expect(sameExpense(opened, { ...opened, card: { kind: "payment", cardName: "Visa" } })).toBe(false)
+    expect(sameExpense(opened, { ...opened, card: { kind: "swipe", cardName: "Master" } })).toBe(false)
   })
 })

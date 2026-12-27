@@ -21,6 +21,7 @@ import {
   type BudgetState,
 } from "@/lib/budget/budget-storage"
 import { cardDebtDelta } from "@/lib/budget/card-link"
+import { sameExpense } from "@/lib/budget/budget-calculations"
 import type { ActiveCardLink, CardLink, Expense, Settlement, SettlementDirection } from "@/lib/budget/types"
 
 interface AddExpenseInput {
@@ -36,6 +37,22 @@ interface UpdateExpenseInput {
   amount: number
   note?: string
   tag: Expense["tag"]
+}
+
+// Hộp sửa / hộp xác nhận xoá mở trên 1 bản chụp khoản chi; trong lúc mở, tab khác có thể đã xoá khoản đó (rồi 1
+// khoản mới lấy lại đúng id — nextId = id lớn nhất + 1) hoặc sửa nó. Tra theo id rồi so cả nội dung: lệch là từ
+// chối, không ghi đè/xoá nhầm (và không đổi nợ thẻ qua liên kết của) 1 khoản người dùng chưa từng thấy.
+function findOpenedExpense(expenses: Expense[], opened: Expense): Expense | null {
+  const original = expenses.find((e) => e.id === opened.id)
+  if (!original) {
+    toast.error("Không tìm thấy khoản chi này nữa.")
+    return null
+  }
+  if (!sameExpense(original, opened)) {
+    toast.error("Khoản chi này vừa thay đổi ở nơi khác. Mở lại để xem bản mới nhất.")
+    return null
+  }
+  return original
 }
 
 // applySavingsFundDelta ghi thẳng finance-data nên có thể ném (localStorage đầy) — gói lại để
@@ -191,10 +208,11 @@ function useBudget() {
   )
 
   const updateExpense = useCallback(
-    (id: number, input: UpdateExpenseInput): boolean => {
+    (opened: Expense, input: UpdateExpenseInput): boolean => {
       const current = getStoredBudget()
-      const original = current.expenses.find((e) => e.id === id)
-      const step = syncCardDebt(original?.card, original ? input.amount - original.amount : 0)
+      const original = findOpenedExpense(current.expenses, opened)
+      if (!original) return false
+      const step = syncCardDebt(original.card, input.amount - original.amount)
       if (step.status === "write-failed") {
         toast.error(cardWriteFailedMessage(step.cardName))
         return false
@@ -213,7 +231,7 @@ function useBudget() {
         tag: e.card ? e.tag : input.tag,
       })
       const saved = persistExpenses(
-        { ...current, expenses: current.expenses.map((e) => (e.id === id ? edited(e) : e)) },
+        { ...current, expenses: current.expenses.map((e) => (e.id === original.id ? edited(e) : e)) },
         step,
         "Không thể cập nhật khoản chi. Vui lòng thử lại."
       )
@@ -230,11 +248,12 @@ function useBudget() {
   )
 
   const removeExpense = useCallback(
-    (id: number): boolean => {
+    (opened: Expense): boolean => {
       const current = getStoredBudget()
-      const original = current.expenses.find((e) => e.id === id)
-      const amount = original?.amount ?? 0
-      const step = syncCardDebt(original?.card, -amount)
+      const original = findOpenedExpense(current.expenses, opened)
+      if (!original) return false
+      const amount = original.amount
+      const step = syncCardDebt(original.card, -amount)
       if (step.status === "write-failed") {
         toast.error(cardWriteFailedMessage(step.cardName))
         return false
@@ -248,7 +267,7 @@ function useBudget() {
       }
 
       const saved = persistExpenses(
-        { ...current, expenses: current.expenses.filter((e) => e.id !== id) },
+        { ...current, expenses: current.expenses.filter((e) => e.id !== original.id) },
         step,
         "Không thể xoá khoản chi. Vui lòng thử lại."
       )

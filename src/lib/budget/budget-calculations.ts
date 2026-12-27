@@ -96,6 +96,22 @@ function unsettledPastMonths(
     .filter((entry) => entry.remaining !== 0)
 }
 
+// Khoản chi người dùng đã mở (hộp sửa, hộp xác nhận xoá) có còn y nguyên như bản đang lưu không. So từng trường:
+// cùng id mà khác nội dung là khoản khác (id được dùng lại sau khi xoá khoản có id lớn nhất) hoặc đã bị sửa ở nơi khác.
+function sameExpense(a: Expense, b: Expense): boolean {
+  return (
+    a.id === b.id &&
+    a.dayKey === b.dayKey &&
+    a.amount === b.amount &&
+    a.note === b.note &&
+    a.tag?.label === b.tag?.label &&
+    a.tag?.emoji === b.tag?.emoji &&
+    a.tag?.tint === b.tag?.tint &&
+    a.card?.kind === b.card?.kind &&
+    a.card?.cardName === b.card?.cardName
+  )
+}
+
 type SettlementListItem = Settlement & { dayKey: string; fundDeleted: boolean }
 
 // Các lần tất toán BẤM trong `month` — theo ngày giờ máy của `at`, không theo `month` của bản ghi (tháng
@@ -275,6 +291,7 @@ function monthlyTagBreakdown(expenses: Expense[], months: string[]): MonthlyTagS
 
 export {
   countedAmount,
+  sameExpense,
   swipedAmount,
   swipedTotal,
   totalExpensesForMonth,

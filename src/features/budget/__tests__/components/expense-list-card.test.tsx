@@ -84,7 +84,7 @@ describe("ExpenseListCard", () => {
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Xoá" }))
 
-    expect(onRemove).toHaveBeenCalledWith(2)
+    expect(onRemove).toHaveBeenCalledWith(EXPENSES[0])
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
   })
 
@@ -114,6 +114,20 @@ describe("ExpenseListCard", () => {
 
     expect(onRemove).not.toHaveBeenCalled()
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument()
+  })
+
+  it("closes the confirmation when the expense changed elsewhere, even if its id came back", async () => {
+    const onRemove = vi.fn()
+    const { rerender } = render(<ExpenseListCard expenses={EXPENSES} onRemove={onRemove} onEdit={vi.fn()} />)
+    fireEvent.click(screen.getByRole("button", { name: "Xoá khoản chi Mua sắm" }))
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument()
+
+    // Tab khác xoá khoản 50.000 ₫ rồi ghi 1 khoản mới lấy lại id 2.
+    const reused: Expense = { id: 2, dayKey: "2026-09-02", amount: 900_000, tag: null, note: "Khoản khác" }
+    rerender(<ExpenseListCard expenses={[reused, EXPENSES[1]]} onRemove={onRemove} onEdit={vi.fn()} />)
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument())
+    expect(onRemove).not.toHaveBeenCalled()
   })
 
   it("calls onEdit with the full expense when its edit button is clicked", () => {

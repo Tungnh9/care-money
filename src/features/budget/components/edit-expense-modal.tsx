@@ -19,7 +19,8 @@ interface EditExpenseModalProps {
   tags: BudgetTag[]
   cards?: CreditCard[]
   onOpenChange: (open: boolean) => void
-  onSave: (id: number, input: { amount: number; tag: TagSnapshot | null; note?: string }) => boolean
+  // Gửi đúng khoản chi lúc mở hộp (không chỉ id): hook so với bản đang lưu, lệch thì từ chối.
+  onSave: (expense: Expense, input: { amount: number; tag: TagSnapshot | null; note?: string }) => boolean
 }
 
 const NO_CARDS: CreditCard[] = []
@@ -76,7 +77,7 @@ function EditExpenseModal({ expense, tags, cards = NO_CARDS, onOpenChange, onSav
   const disabled = !Number(amount) || tooLarge || overDebt
 
   function handleSave() {
-    const saved = onSave(currentExpense.id, {
+    const saved = onSave(currentExpense, {
       amount: amountNumber,
       tag: link ? currentExpense.tag : tag,
       note: note.trim() || undefined,
