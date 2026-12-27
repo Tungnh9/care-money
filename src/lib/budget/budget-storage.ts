@@ -2,17 +2,18 @@ import { z } from "zod"
 
 import { notifyDataChanged } from "@/lib/data-change-bus"
 import { safeArray } from "@/lib/safe-array"
-import type { Expense, MonthlySalary, Settlement } from "@/lib/budget/types"
+import type { Expense, Income, MonthlySalary, Settlement } from "@/lib/budget/types"
 
 interface BudgetState {
   salaries: MonthlySalary[]
   expenses: Expense[]
   settlements: Settlement[]
+  incomes: Income[]
 }
 
 const BUDGET_STORAGE_KEY = "budget-data"
 
-const DEFAULT_BUDGET_STATE: BudgetState = { salaries: [], expenses: [], settlements: [] }
+const DEFAULT_BUDGET_STATE: BudgetState = { salaries: [], expenses: [], settlements: [], incomes: [] }
 
 const tagSnapshotSchema = z.object({
   label: z.string(),
@@ -53,6 +54,16 @@ const settlementSchema: z.ZodType<Settlement> = z.object({
   fundRemoved: z.boolean().optional().catch(undefined),
 })
 
+// Khoản thu là tiền thật đã nhận: nguồn lạ (bản sao từ 1 bản app mới hơn có thêm nguồn) đọc thành "Khác", ghi chú
+// hỏng thì chỉ mất ghi chú — không bỏ cả khoản thu.
+const incomeSchema: z.ZodType<Income> = z.object({
+  id: z.number(),
+  dayKey: z.string(),
+  amount: z.number().int().nonnegative(),
+  source: z.enum(["bonus", "side-job", "interest", "gift", "other"]).catch("other"),
+  note: z.string().optional().catch(undefined),
+})
+
 // expenses/settlements là lịch sử tích luỹ dài hạn — 1 bản ghi hỏng chỉ bị bỏ riêng nó (safeArray),
 // không kéo mất cả mảng.
 function parseBudgetState(value: unknown): BudgetState {
@@ -61,6 +72,7 @@ function parseBudgetState(value: unknown): BudgetState {
     salaries: safeArray(monthlySalarySchema, parsed.salaries),
     expenses: safeArray(expenseSchema, parsed.expenses),
     settlements: safeArray(settlementSchema, parsed.settlements),
+    incomes: safeArray(incomeSchema, parsed.incomes),
   }
 }
 

@@ -258,6 +258,24 @@ describe("parseImportPayload", () => {
     }
   })
 
+  it("reads a backup made before other income existed as having none, and restores incomes from a newer one", () => {
+    const income = { id: 1, dayKey: "2026-09-05", amount: 2_000_000, source: "bonus", note: "Thưởng quý" }
+    const older = parseImportPayload(
+      JSON.stringify({
+        version: EXPORT_VERSION,
+        budget: { salaries: [{ month: "2026-09", amount: 20_000_000 }], expenses: [], settlements: [] },
+      })
+    )
+    const newer = parseImportPayload(
+      JSON.stringify({ version: EXPORT_VERSION, budget: { ...DEFAULT_BUDGET_STATE, incomes: [income] } })
+    )
+
+    expect(older.ok).toBe(true)
+    if (older.ok) expect(older.data.budget.incomes).toEqual([])
+    expect(newer.ok).toBe(true)
+    if (newer.ok) expect(newer.data.budget.incomes).toEqual([income])
+  })
+
   it("restores real data and merges missing fields within a section from defaults", () => {
     const raw = JSON.stringify({
       version: EXPORT_VERSION,
@@ -887,6 +905,12 @@ describe("isSnapshotEmpty", () => {
     }
     expect(isSnapshotEmpty({ ...EMPTY, budget: { ...DEFAULT_BUDGET_STATE, settlements: one } })).toBe(false)
     expect(isSnapshotEmpty({ ...EMPTY, work: { ...DEFAULT_WORK_STATE, standups: one } })).toBe(false)
+  })
+
+  it("counts an income outside the salary as data", () => {
+    const income = { id: 1, dayKey: "2026-11-05", amount: 2_000_000, source: "bonus" as const }
+
+    expect(isSnapshotEmpty({ ...EMPTY, budget: { ...DEFAULT_BUDGET_STATE, incomes: [income] } })).toBe(false)
   })
 
   it("reads a fresh device as empty", () => {

@@ -175,6 +175,24 @@ describe("SettingsView", () => {
     expect(screen.getByText(/bản standup/)).toHaveTextContent("2 việc, 1 bản standup")
   })
 
+  it("counts other income too, since wiping deletes it", async () => {
+    setStoredBudget({
+      ...DEFAULT_BUDGET_STATE,
+      incomes: [
+        { id: 1, dayKey: "2026-09-05", amount: 2_000_000, source: "bonus" },
+        { id: 2, dayKey: "2026-09-12", amount: 500_000, source: "side-job" },
+      ],
+    })
+
+    render(<SettingsView />)
+    await waitFor(() => expect(screen.getByText("Module hiển thị")).toBeInTheDocument())
+
+    fireEvent.click(screen.getByRole("button", { name: "Xoá toàn bộ dữ liệu" }))
+
+    expect(screen.queryByText("Không còn gì để xoá.")).not.toBeInTheDocument()
+    expect(screen.getByText(/khoản thu khác/)).toHaveTextContent("2 khoản thu khác")
+  })
+
   it("counts Plan notes and plans before wiping, then empties them on this device", async () => {
     setStoredLifePlan({
       notes: [

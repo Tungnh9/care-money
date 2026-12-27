@@ -10,7 +10,7 @@ import {
   detachCardFromExpenses,
   markFundRemovedInSettlements,
 } from "@/lib/budget/budget-storage"
-import type { Expense, Settlement } from "@/lib/budget/types"
+import type { Expense, Income, Settlement } from "@/lib/budget/types"
 
 describe("getStoredBudget", () => {
   beforeEach(() => {
@@ -411,5 +411,66 @@ describe("settlements of a fund whose name comes back", () => {
     )
 
     expect(getStoredBudget().settlements).toEqual([settled({ id: 1, fundRemoved: true }), settled({ id: 2 })])
+  })
+})
+
+describe("incomes", () => {
+  const BONUS: Income = { id: 1, dayKey: "2026-09-05", amount: 2_000_000, source: "bonus", note: "Thưởng quý" }
+
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
+  it("reads data saved before other income existed as having none", () => {
+    window.localStorage.setItem(
+      BUDGET_STORAGE_KEY,
+      JSON.stringify({ salaries: [{ month: "2026-09", amount: 20_000_000 }], expenses: [], settlements: [] })
+    )
+
+    expect(DEFAULT_BUDGET_STATE.incomes).toEqual([])
+    expect(getStoredBudget().incomes).toEqual([])
+    expect(getStoredBudget().salaries).toEqual([{ month: "2026-09", amount: 20_000_000 }])
+  })
+
+  it("keeps every field of an income through a stored round trip", () => {
+    const sideJob: Income = { id: 2, dayKey: "2026-09-12", amount: 500_000, source: "side-job" }
+    setStoredBudget({ ...DEFAULT_BUDGET_STATE, incomes: [sideJob, BONUS] })
+
+    expect(getStoredBudget().incomes).toEqual([sideJob, BONUS])
+  })
+
+  it("drops only the malformed income, keeping valid siblings", () => {
+    window.localStorage.setItem(
+      BUDGET_STORAGE_KEY,
+      JSON.stringify({
+        ...DEFAULT_BUDGET_STATE,
+        incomes: [
+          BONUS,
+          { id: 2, dayKey: "2026-09-06" },
+          { ...BONUS, id: 3, amount: -1 },
+          { ...BONUS, id: 4, amount: 1.5 },
+        ],
+      })
+    )
+
+    expect(getStoredBudget().incomes).toEqual([BONUS])
+  })
+
+  it("reads an unknown source as Khác and drops only a broken note, keeping the money", () => {
+    window.localStorage.setItem(
+      BUDGET_STORAGE_KEY,
+      JSON.stringify({
+        ...DEFAULT_BUDGET_STATE,
+        incomes: [
+          { id: 1, dayKey: "2026-09-05", amount: 300_000, source: "lottery" },
+          { id: 2, dayKey: "2026-09-06", amount: 400_000, source: "gift", note: 42 },
+        ],
+      })
+    )
+
+    expect(getStoredBudget().incomes).toEqual([
+      { id: 1, dayKey: "2026-09-05", amount: 300_000, source: "other" },
+      { id: 2, dayKey: "2026-09-06", amount: 400_000, source: "gift" },
+    ])
   })
 })

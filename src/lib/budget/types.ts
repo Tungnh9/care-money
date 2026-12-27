@@ -32,6 +32,18 @@ interface MonthlySalary {
   amount: number
 }
 
+// Nguồn của 1 khoản thu ngoài lương. Lưu key; nhãn/emoji hiển thị ở INCOME_SOURCES (budget-calculations.ts).
+type IncomeSource = "bonus" | "side-job" | "interest" | "gift" | "other"
+
+// 1 khoản thu ngoài lương (thưởng, làm thêm…) — luôn ghi vào hôm nay như khoản chi.
+interface Income {
+  id: number
+  dayKey: string
+  amount: number
+  source: IncomeSource
+  note?: string
+}
+
 type SettlementDirection = "deposit" | "withdraw"
 
 interface Settlement {
@@ -55,6 +67,8 @@ export type {
   TagSnapshot,
   Expense,
   MonthlySalary,
+  IncomeSource,
+  Income,
   Settlement,
   SettlementDirection,
 }

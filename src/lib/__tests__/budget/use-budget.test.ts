@@ -7,7 +7,7 @@ import { MoneyVisibilityProvider, useMoneyVisibility } from "@/components/money-
 import { useBudget } from "@/lib/budget/use-budget"
 import { BUDGET_STORAGE_KEY, DEFAULT_BUDGET_STATE, getStoredBudget, setStoredBudget } from "@/lib/budget/budget-storage"
 import { totalExpensesForMonth } from "@/lib/budget/budget-calculations"
-import type { ActiveCardLink, CardLink, Expense } from "@/lib/budget/types"
+import type { ActiveCardLink, CardLink, Expense, Income } from "@/lib/budget/types"
 import { dayKeyFromIso } from "@/lib/date"
 import { formatMoney } from "@/lib/format"
 import {
@@ -1154,5 +1154,31 @@ describe("useBudget — số tiền tất toán không hợp lệ", () => {
     expect(toast.error).toHaveBeenCalledWith("Số tiền tất toán không hợp lệ.")
     expect(getStoredFinance().savings).toEqual([{ name: "Quỹ A", amount: 100_000, target: 0 }])
     expect(getStoredBudget().settlements).toEqual([])
+  })
+})
+
+describe("useBudget — khoản thu ngoài lương", () => {
+  const BONUS: Income = { id: 1, dayKey: "2026-09-05", amount: 2_000_000, source: "bonus", note: "Thưởng quý" }
+  const SIDE_JOB: Income = { id: 2, dayKey: "2026-09-12", amount: 500_000, source: "side-job" }
+
+  async function renderBudget() {
+    const { result } = renderHook(() => useBudget())
+    await waitFor(() => expect(result.current.hydrated).toBe(true))
+    return result
+  }
+
+  beforeEach(() => {
+    window.localStorage.clear()
+    vi.clearAllMocks()
+  })
+
+  it("reads the stored incomes and shows those another tab saves later", async () => {
+    setStoredBudget({ ...DEFAULT_BUDGET_STATE, incomes: [BONUS] })
+    const result = await renderBudget()
+    expect(result.current.incomes).toEqual([BONUS])
+
+    act(() => setStoredBudget({ ...getStoredBudget(), incomes: [SIDE_JOB, BONUS] }))
+
+    expect(result.current.incomes).toEqual([SIDE_JOB, BONUS])
   })
 })

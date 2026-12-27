@@ -203,8 +203,7 @@ describe("OverviewView", () => {
     // luôn trả null) — dùng đúng 3 số đã kiểm chứng ở Task 7 (mean=1,000,000, std=100,000),
     // tháng 8 vọt lên 5,000,000 → z=40, pct=400% → chắc chắn kích hoạt.
     setStoredBudget({
-      salaries: [],
-      settlements: [],
+      ...DEFAULT_BUDGET_STATE,
       expenses: [
         { id: 1, dayKey: "2026-05-10", amount: 1_000_000, tag: null },
         { id: 2, dayKey: "2026-06-10", amount: 1_100_000, tag: null },

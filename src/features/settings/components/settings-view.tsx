@@ -23,7 +23,7 @@ function SettingsView() {
   const { entries, replaceJournal } = useJournal()
   const { savings, cards, gold, silver, invests, replaceFinance } = useFinance()
   const { tasks, learned, gameHighScores, gameStreak, wordReviews, replaceStudy } = useStudy()
-  const { salaries, expenses, settlements, replaceBudget } = useBudget()
+  const { salaries, expenses, settlements, incomes, replaceBudget } = useBudget()
   const { history: netWorthHistory, replaceHistory: replaceNetWorthHistory } = useNetWorthHistory()
   // `tasks` đã là nhiệm vụ học hằng ngày của useStudy — việc của trang Làm việc đặt tên riêng.
   const { tasks: workTasks, standups, replaceWork } = useWork()
@@ -78,6 +78,7 @@ function SettingsView() {
     gameStreak.count > 0 ? "chuỗi ngày chơi mini-game" : null,
     expenses.length ? `${expenses.length} khoản chi` : null,
     salaryMonths ? `${salaryMonths} tháng lương` : null,
+    incomes.length ? `${incomes.length} khoản thu khác` : null,
     settlements.length ? `${settlements.length} lần tất toán` : null,
     netWorthHistory.length ? `${netWorthHistory.length} ngày lịch sử tài sản` : null,
     workTasks.length ? `${workTasks.length} việc` : null,

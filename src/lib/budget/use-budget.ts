@@ -338,6 +338,7 @@ function useBudget() {
     salaries: state.salaries,
     expenses: state.expenses,
     settlements: state.settlements,
+    incomes: state.incomes,
     hydrated,
     setSalary,
     addExpense,
