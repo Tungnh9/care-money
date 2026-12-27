@@ -106,7 +106,7 @@ function renderDataManagement() {
   const onReplaceNetWorthHistory = vi.fn()
   const onReplaceWork = vi.fn()
   const onReplaceLifePlan = vi.fn()
-  const { result } = renderHook(() =>
+  const { result, unmount } = renderHook(() =>
     useDataManagement({
       onReplaceJournal,
       onReplaceFinance,
@@ -120,6 +120,7 @@ function renderDataManagement() {
   )
   return {
     result,
+    unmount,
     onReplaceJournal,
     onReplaceFinance,
     onReplaceStudy,
@@ -1497,6 +1498,160 @@ describe("useDataManagement", () => {
       await importAndConfirm(result, backupFile({ journal: INCOMING_JOURNAL }))
 
       expect(getStoredJournal()).toEqual(INCOMING_JOURNAL)
+    })
+  })
+
+  describe("kết quả về sau khi đã xoá toàn bộ hay đóng bảng", () => {
+    const OLD_VERSION = { id: "1762437900000", uploadedAt: "2026-11-06T14:05:00.000Z", size: 200 }
+
+    it("forgets an upload that finishes after the wipe, so the next upload from the emptied device still asks first", async () => {
+      setBackupStatus({ fileAt: null, cloudAt: null, fingerprint: null, cloudEtag: "etag-base" })
+      let resolvePush!: (value: Awaited<ReturnType<typeof pushSnapshot>>) => void
+      vi.mocked(pushSnapshot).mockReturnValueOnce(new Promise((resolve) => (resolvePush = resolve)))
+      const { result } = renderDataManagement()
+
+      let pending!: Promise<void>
+      act(() => {
+        pending = result.current.pushToCloud("my-secret")
+      })
+      act(() => {
+        result.current.wipeData()
+      })
+      await act(async () => {
+        resolvePush({ ok: true, summary: "Đã tải lên", etag: "etag-new" })
+        await pending
+      })
+
+      // Máy vừa trống không "dựa trên" bản nào — lần tải lên kế tiếp phải được hỏi trước khi ghi đè.
+      expect(window.localStorage.getItem(BACKUP_STATUS_KEY)).toBeNull()
+      expect(result.current.syncResult).toBeNull()
+      expect(result.current.syncing).toBe(false)
+    })
+
+    it("does not offer to overwrite the cloud from the emptied device when a late upload was refused", async () => {
+      let resolvePush!: (value: Awaited<ReturnType<typeof pushSnapshot>>) => void
+      vi.mocked(pushSnapshot).mockReturnValueOnce(new Promise((resolve) => (resolvePush = resolve)))
+      const { result } = renderDataManagement()
+
+      let pending!: Promise<void>
+      act(() => {
+        pending = result.current.pushToCloud("my-secret")
+      })
+      act(() => {
+        result.current.wipeData()
+      })
+      await act(async () => {
+        resolvePush({ ok: false, error: "Đã đổi.", conflict: true, cloudUploadedAt: "2026-11-06T14:05:00.000Z" })
+        await pending
+      })
+
+      expect(result.current.pushConflict).toBeNull()
+      expect(result.current.syncing).toBe(false)
+    })
+
+    it("does not open the restore dialog for a download that finishes after the wipe", async () => {
+      let resolvePull!: (value: Awaited<ReturnType<typeof pullSnapshot>>) => void
+      vi.mocked(pullSnapshot).mockReturnValueOnce(new Promise((resolve) => (resolvePull = resolve)))
+      const { result } = renderDataManagement()
+
+      let pending!: Promise<void>
+      act(() => {
+        pending = result.current.pullFromCloud("my-secret")
+      })
+      act(() => {
+        result.current.wipeData()
+      })
+      await act(async () => {
+        resolvePull(cloudCopy())
+        await pending
+      })
+
+      expect(result.current.pendingRestore).toBeNull()
+      expect(result.current.syncResult).toBeNull()
+      expect(result.current.syncing).toBe(false)
+    })
+
+    it("does not bring back the list of older versions closed while it was loading", async () => {
+      let resolveList!: (value: Awaited<ReturnType<typeof listCloudVersions>>) => void
+      vi.mocked(listCloudVersions).mockReturnValueOnce(new Promise((resolve) => (resolveList = resolve)))
+      const { result } = renderDataManagement()
+
+      let pending!: Promise<void>
+      act(() => {
+        pending = result.current.loadCloudVersions("my-secret")
+      })
+      act(() => {
+        result.current.closeCloudVersions()
+      })
+      await act(async () => {
+        resolveList({ ok: true, versions: [OLD_VERSION] })
+        await pending
+      })
+
+      expect(result.current.cloudVersions).toBeNull()
+    })
+
+    it("does not bring back the list of older versions after the wipe", async () => {
+      let resolveList!: (value: Awaited<ReturnType<typeof listCloudVersions>>) => void
+      vi.mocked(listCloudVersions).mockReturnValueOnce(new Promise((resolve) => (resolveList = resolve)))
+      const { result } = renderDataManagement()
+
+      let pending!: Promise<void>
+      act(() => {
+        pending = result.current.loadCloudVersions("my-secret")
+      })
+      act(() => {
+        result.current.wipeData()
+      })
+      await act(async () => {
+        resolveList({ ok: true, versions: [OLD_VERSION] })
+        await pending
+      })
+
+      expect(result.current.cloudVersions).toBeNull()
+    })
+
+    it("shows the list from the latest opening when an earlier one answers late", async () => {
+      let resolveFirst!: (value: Awaited<ReturnType<typeof listCloudVersions>>) => void
+      vi.mocked(listCloudVersions)
+        .mockReturnValueOnce(new Promise((resolve) => (resolveFirst = resolve)))
+        .mockResolvedValueOnce({ ok: true, versions: [OLD_VERSION] })
+      const { result } = renderDataManagement()
+
+      let first!: Promise<void>
+      act(() => {
+        first = result.current.loadCloudVersions("my-secret")
+      })
+      act(() => {
+        result.current.closeCloudVersions()
+      })
+      await act(async () => {
+        await result.current.loadCloudVersions("my-secret")
+      })
+      await act(async () => {
+        resolveFirst({ ok: false, error: "Sai secret đồng bộ." })
+        await first
+      })
+
+      expect(result.current.cloudVersions).toEqual({ status: "ready", versions: [OLD_VERSION] })
+    })
+
+    it("still remembers the new cloud ETag when the settings page is left before the upload finishes", async () => {
+      let resolvePush!: (value: Awaited<ReturnType<typeof pushSnapshot>>) => void
+      vi.mocked(pushSnapshot).mockReturnValueOnce(new Promise((resolve) => (resolvePush = resolve)))
+      const { result, unmount } = renderDataManagement()
+
+      let pending!: Promise<void>
+      act(() => {
+        pending = result.current.pushToCloud("my-secret")
+      })
+      unmount()
+      await act(async () => {
+        resolvePush({ ok: true, summary: "ok", etag: "etag-new" })
+        await pending
+      })
+
+      expect(getBackupStatus().cloudEtag).toBe("etag-new")
     })
   })
 })

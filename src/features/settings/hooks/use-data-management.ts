@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 import { DEFAULT_FINANCE_STATE, getStoredFinance, type FinanceState } from "@/lib/finance/finance-storage"
 import { DEFAULT_JOURNAL_STATE, type JournalState } from "@/lib/journal/journal-storage"
@@ -164,6 +164,13 @@ function useDataManagement({
   const [undo, setUndo] = useState<UndoState | null>(null)
   const [pushConflict, setPushConflict] = useState<PushConflict | null>(null)
   const [cloudVersions, setCloudVersions] = useState<CloudVersionsState | null>(null)
+  // Số lần "Xoá toàn bộ" trên trang này. Tải lên / tải xuống chụp nó lúc bắt đầu; về sau mà nó đã đổi thì bỏ kết quả:
+  // không ghi lại ETag đám mây vừa bị quên (lần tải lên kế tiếp từ máy vừa trống sẽ ghi đè đám mây mà không hỏi),
+  // không mở hộp nạp hay hộp "Vẫn tải lên" trên máy vừa trống. Rời Cài đặt thì KHÔNG tính: tải lên đã xong vẫn phải nhớ
+  // ETag mới, kẻo lần tải lên sau bị hỏi thừa.
+  const wipesRef = useRef(0)
+  // Tăng ở mỗi lần mở, đóng "Bản cũ" và ở "Xoá toàn bộ" — chỉ lần mở mới nhất còn đợi thì danh sách mới được hiện.
+  const versionsRequestRef = useRef(0)
 
   // Hoàn tác chỉ trả được đúng dữ liệu trước lần nạp nếu từ đó tới giờ không có gì khác ghi xuống — sửa 1 tâm
   // trạng ở Cài đặt hay viết 1 bài ở tab khác rồi bấm Hoàn tác sẽ âm thầm xoá luôn thay đổi đó. Nên hễ chuỗi thô
@@ -214,6 +221,7 @@ function useDataManagement({
 
   // force: người dùng đã thấy cảnh báo bản đám mây đã đổi và chọn ghi đè.
   const pushToCloud = useCallback(async (secret: string, force = false) => {
+    const wipes = wipesRef.current
     setSyncing(true)
     // Như pullFromCloud: banner của lần đồng bộ trước không được còn dưới "Đang đồng bộ…".
     setSyncResult(null)
@@ -223,6 +231,12 @@ function useDataManagement({
     const fingerprint = dataFingerprint()
     const baseEtag = getBackupStatus().cloudEtag
     const result = await pushSnapshot(secret, payload, { baseEtag, force })
+    // Đã "Xoá toàn bộ" trong lúc chờ: lần tải lên có thể đã tới đám mây, nhưng máy này không còn dữ liệu đó — không nhớ
+    // ETag (lần tải lên kế tiếp phải được hỏi), không báo kết quả, không mở hộp "Vẫn tải lên".
+    if (wipesRef.current !== wipes) {
+      setSyncing(false)
+      return
+    }
     if (result.ok) {
       markBackedUp("cloud", payload.exportedAt, fingerprint, result.etag ?? undefined)
       setSyncResult({ ok: true, summary: result.summary })
@@ -238,6 +252,7 @@ function useDataManagement({
 
   // version: 1 bản cũ trong lịch sử đám mây; bỏ trống là bản hiện tại.
   const pull = useCallback(async (secret: string, version?: CloudVersion) => {
+    const wipes = wipesRef.current
     setSyncing(true)
     // Banner của lần đồng bộ trước phải biến mất ngay khi lần kéo mới bắt đầu — không còn trong lúc
     // "Đang đồng bộ…", dưới hộp thoại xác nhận, hay sau khi bấm "Huỷ" (chưa ghi gì). Lỗi mới tự ghi đè
@@ -247,6 +262,8 @@ function useDataManagement({
     setUndo(null)
     try {
       const result = await pullSnapshot(secret, version?.id)
+      // Đã "Xoá toàn bộ" trong lúc chờ: không mở hộp nạp trên máy vừa trống (finally vẫn tắt "Đang đồng bộ…").
+      if (wipesRef.current !== wipes) return
       if (result.ok) {
         // Chỉ xếp hàng chờ xác nhận — ghi thật ở confirmRestore. Kết quả về sau khi đã rời Cài đặt
         // vì thế không ghi gì (component đã unmount, không còn ai xác nhận).
@@ -260,7 +277,7 @@ function useDataManagement({
         setSyncResult({ ok: false, error: result.error })
       }
     } catch {
-      setSyncResult({ ok: false, error: NETWORK_ERROR })
+      if (wipesRef.current === wipes) setSyncResult({ ok: false, error: NETWORK_ERROR })
     } finally {
       setSyncing(false)
     }
@@ -270,14 +287,20 @@ function useDataManagement({
   const pullCloudVersion = useCallback((secret: string, version: CloudVersion) => pull(secret, version), [pull])
 
   const loadCloudVersions = useCallback(async (secret: string) => {
+    const request = ++versionsRequestRef.current
     setCloudVersions({ status: "loading" })
     const result = await listCloudVersions(secret)
+    // Bảng đã đóng, đã mở lại (lần mở mới hơn đang chờ) hay vừa "Xoá toàn bộ" — danh sách này không còn ai đợi.
+    if (versionsRequestRef.current !== request) return
     setCloudVersions(
       result.ok ? { status: "ready", versions: result.versions } : { status: "error", error: result.error }
     )
   }, [])
 
-  const closeCloudVersions = useCallback(() => setCloudVersions(null), [])
+  const closeCloudVersions = useCallback(() => {
+    versionsRequestRef.current += 1
+    setCloudVersions(null)
+  }, [])
 
   const exportData = useCallback(() => {
     const now = new Date()
@@ -370,6 +393,9 @@ function useDataManagement({
   }, [undo])
 
   const wipeData = useCallback(() => {
+    // Tải lên / tải xuống / danh sách bản cũ còn đang chờ thuộc về dữ liệu sắp xoá — kết quả về sau bị bỏ.
+    wipesRef.current += 1
+    versionsRequestRef.current += 1
     // Danh sách cửa hàng vàng/bạc (kèm giá hôm nay) là cấu hình, không phải dữ liệu đã nhập — giữ lại.
     const { goldStores, silverStores } = getStoredFinance()
     onReplaceJournal(DEFAULT_JOURNAL_STATE)
