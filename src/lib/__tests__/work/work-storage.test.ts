@@ -141,4 +141,30 @@ describe("parseWorkState", () => {
     ])
     expect(state.tasks).toEqual([{ ...TASK, columnId: 4, done: true, doneAt: "2026-10-12" }])
   })
+
+  it("reads a due date or finish date that is not a real day as missing, keeping the task", () => {
+    const state = parseWorkState({
+      columns: DEFAULT_COLUMNS,
+      tasks: [
+        { ...TASK, id: 1, dueDate: "2026-13-45" },
+        { ...TASK, id: 2, dueDate: "13/10/2026" },
+        { ...TASK, id: 3, columnId: 3, done: true, doneAt: "hôm qua" },
+        { ...TASK, id: 4, dueDate: 20261013 },
+      ],
+      standups: [],
+    })
+
+    expect(state.tasks).toEqual([
+      { ...TASK, id: 1, dueDate: null },
+      { ...TASK, id: 2, dueDate: null },
+      { ...TASK, id: 3, columnId: 3, done: true, doneAt: null },
+      { ...TASK, id: 4, dueDate: null },
+    ])
+  })
+
+  it("drops a standup whose day is not a real day, keeping the others", () => {
+    const state = parseWorkState({ tasks: [], standups: [{ ...STANDUP, day: "2026-02-30" }, STANDUP] })
+
+    expect(state.standups).toEqual([STANDUP])
+  })
 })

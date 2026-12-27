@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import { notifyDataChanged } from "@/lib/data-change-bus"
+import { isDayKey } from "@/lib/date"
 import { nextId } from "@/lib/next-id"
 import { safeArray } from "@/lib/safe-array"
 import { DEFAULT_COLUMNS, MIN_COLUMNS } from "@/lib/work/board"
@@ -15,20 +16,23 @@ const workColumnSchema: z.ZodType<WorkColumn> = z.object({
   title: z.string(),
 })
 
-// columnId tuỳ chọn khi đọc: bản lưu thời chưa có bảng Kanban không có field này (xem parseWorkState).
+// columnId tuỳ chọn khi đọc: bản lưu thời chưa có bảng Kanban không có field này (xem parseWorkState). Hạn hay ngày
+// xong không phải 1 ngày có thật (file sửa tay, bản sao hỏng) đọc ra như không có — không bao giờ kéo mất cả việc, cũng
+// không lọt ra màn hình thành "NaN/NaN" hay xếp lệch (so chuỗi dayKey là so ngày).
 const workTaskSchema = z.object({
   id: z.number(),
   title: z.string(),
-  dueDate: z.string().nullable(),
+  dueDate: z.string().refine(isDayKey).nullable().catch(null),
   priority: z.enum(["high", "normal", "low"]),
   columnId: z.number().optional(),
   done: z.boolean(),
-  doneAt: z.string().nullable(),
+  doneAt: z.string().refine(isDayKey).nullable().catch(null),
   createdAt: z.string(),
 })
 
+// Ngày là định danh của 1 standup (mỗi ngày 1 bản): ngày hỏng thì không biết bản đó của hôm nào — bỏ riêng bản đó.
 const standupEntrySchema: z.ZodType<StandupEntry> = z.object({
-  day: z.string(),
+  day: z.string().refine(isDayKey),
   yesterday: z.string(),
   today: z.string(),
   blockers: z.string(),
