@@ -33,7 +33,10 @@ interface TaskFormProps {
 
 function TaskForm({ today, initial, columns, onSubmit, onCancel, onDelete }: TaskFormProps) {
   const [title, setTitle] = useState(initial.title)
-  const [columnId, setColumnId] = useState(initial.columnId ?? columns?.[0]?.id)
+  // Cột người dùng bấm chọn ở dòng "Trạng thái"; null = chưa chọn, nút sáng theo cột HIỆN TẠI của việc (`initial` đổi
+  // theo khi tab khác chuyển việc trong lúc hộp đang mở) — nút đang sáng luôn đúng là cột sẽ được lưu.
+  const [pickedColumnId, setPickedColumnId] = useState<number | null>(null)
+  const columnId = pickedColumnId ?? initial.columnId ?? columns?.[0]?.id
   const [dueText, setDueText] = useState(initial.dueDate ? formatDayInput(initial.dueDate) : "")
   const [priority, setPriority] = useState<WorkPriority>(initial.priority)
 
@@ -49,11 +52,11 @@ function TaskForm({ today, initial, columns, onSubmit, onCancel, onDelete }: Tas
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
     if (disabled) return
-    // Chỉ gửi cột khi người dùng đổi trạng thái — không thì lưu hộp sửa sẽ kéo việc về cột cũ nếu tab khác
-    // vừa chuyển nó đi (vd. vừa tick xong).
+    // Chỉ gửi cột khi người dùng tự chọn 1 trạng thái khác cột hiện tại — không thì lưu hộp sửa sẽ kéo việc về cột cũ
+    // nếu tab khác vừa chuyển nó đi (vd. vừa tick xong).
     onSubmit(
-      columnId !== undefined && columnId !== initial.columnId
-        ? { title, dueDate, priority, columnId }
+      pickedColumnId !== null && pickedColumnId !== initial.columnId
+        ? { title, dueDate, priority, columnId: pickedColumnId }
         : { title, dueDate, priority }
     )
   }
@@ -78,7 +81,7 @@ function TaskForm({ today, initial, columns, onSubmit, onCancel, onDelete }: Tas
                 key={c.id}
                 type="button"
                 aria-pressed={columnId === c.id}
-                onClick={() => setColumnId(c.id)}
+                onClick={() => setPickedColumnId(c.id)}
                 className={cn(CHOICE_CLASS, columnId === c.id ? CHOICE_ON : CHOICE_OFF)}
               >
                 {c.title}

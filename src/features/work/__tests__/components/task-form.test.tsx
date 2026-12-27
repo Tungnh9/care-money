@@ -129,4 +129,31 @@ describe("TaskForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Lưu" }))
     expect(onSubmit).toHaveBeenCalledWith({ title: "Gửi báo cáo", dueDate: null, priority: "normal" })
   })
+
+  it("follows a move made elsewhere while open, and saves without pulling the task back", () => {
+    const onSubmit = vi.fn()
+    const props = { today: TODAY, columns: DEFAULT_COLUMNS, onSubmit, onCancel: vi.fn(), onDelete: vi.fn() }
+    const { rerender } = render(<TaskForm {...props} initial={{ ...PLAIN, columnId: 1 }} />)
+
+    // Tab khác vừa tick xong việc này — trang đọc lại, hộp sửa nhận việc đã ở cột "Hoàn thành".
+    rerender(<TaskForm {...props} initial={{ ...PLAIN, columnId: 3 }} />)
+
+    expect(screen.getByRole("button", { name: "Hoàn thành" })).toHaveAttribute("aria-pressed", "true")
+    expect(screen.getByRole("button", { name: "Bắt đầu" })).toHaveAttribute("aria-pressed", "false")
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }))
+    expect(onSubmit).toHaveBeenCalledWith({ title: "Gửi báo cáo", dueDate: null, priority: "normal" })
+  })
+
+  it("still moves the task to the status picked here, even after a move made elsewhere", () => {
+    const onSubmit = vi.fn()
+    const props = { today: TODAY, columns: DEFAULT_COLUMNS, onSubmit, onCancel: vi.fn(), onDelete: vi.fn() }
+    const { rerender } = render(<TaskForm {...props} initial={{ ...PLAIN, columnId: 1 }} />)
+
+    fireEvent.click(screen.getByRole("button", { name: "Đang làm" }))
+    rerender(<TaskForm {...props} initial={{ ...PLAIN, columnId: 3 }} />)
+
+    expect(screen.getByRole("button", { name: "Đang làm" })).toHaveAttribute("aria-pressed", "true")
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }))
+    expect(onSubmit).toHaveBeenCalledWith({ title: "Gửi báo cáo", dueDate: null, priority: "normal", columnId: 2 })
+  })
 })

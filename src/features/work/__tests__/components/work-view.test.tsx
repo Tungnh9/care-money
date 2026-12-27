@@ -1,9 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import { toast } from "sonner"
 
 import { WorkView } from "../../components/work-view"
-import { DEFAULT_WORK_STATE, getStoredWork, setStoredWork } from "@/lib/work/work-storage"
+import { DEFAULT_WORK_STATE, WORK_STORAGE_KEY, getStoredWork, setStoredWork } from "@/lib/work/work-storage"
 import type { WorkState, WorkTask } from "@/lib/work/types"
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
@@ -98,6 +98,30 @@ describe("WorkView", () => {
 
     await waitFor(() => expect(getStoredWork().tasks[0]).toMatchObject({ columnId: 3, done: true }))
     expect(screen.queryByRole("dialog", { name: "Sửa việc" })).not.toBeInTheDocument()
+  })
+
+  it("keeps a task ticked in another tab done when its editor here is saved", async () => {
+    seed({ tasks: [stored({ id: 1, title: "Viết test" })] })
+    render(<WorkView />)
+    fireEvent.click(await within(tile("Bắt đầu")).findByRole("button", { name: "Viết test" }))
+    const dialog = screen.getByRole("dialog", { name: "Sửa việc" })
+
+    // Tab khác vừa tick xong việc này (hôm qua) — trình duyệt báo sang tab này, hộp sửa vẫn mở.
+    act(() => {
+      const ticked = stored({ id: 1, title: "Viết test", columnId: 3, done: true, doneAt: "2026-10-12" })
+      window.localStorage.setItem(WORK_STORAGE_KEY, JSON.stringify({ ...DEFAULT_WORK_STATE, tasks: [ticked] }))
+      window.dispatchEvent(new StorageEvent("storage", { key: WORK_STORAGE_KEY }))
+    })
+    fireEvent.change(within(dialog).getByLabelText("Tên việc"), { target: { value: "Viết test cho form" } })
+    fireEvent.click(within(dialog).getByRole("button", { name: "Lưu" }))
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Sửa việc" })).not.toBeInTheDocument())
+    expect(getStoredWork().tasks[0]).toMatchObject({
+      title: "Viết test cho form",
+      columnId: 3,
+      done: true,
+      doneAt: "2026-10-12",
+    })
   })
 
   it("deletes a task after confirming", async () => {
