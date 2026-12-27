@@ -28,6 +28,11 @@ function typeWord(input: HTMLInputElement, word: string) {
   for (const ch of word) typeChar(input, ch)
 }
 
+// Giả lập chuyển tab / khoá màn hình — cùng cách journal-view.test.tsx đè document.visibilityState.
+function setVisibility(state: DocumentVisibilityState) {
+  Object.defineProperty(document, "visibilityState", { value: state, configurable: true })
+}
+
 describe("SpellingGame", () => {
   beforeEach(() => {
     vi.useFakeTimers()
@@ -35,6 +40,7 @@ describe("SpellingGame", () => {
   })
 
   afterEach(() => {
+    setVisibility("visible")
     vi.useRealTimers()
   })
 
@@ -318,5 +324,49 @@ describe("SpellingGame", () => {
     expect(word).not.toHaveClass("-translate-x-1/2")
     // Hộp ôm đúng 1 dòng chữ nhưng không bao giờ rộng hơn khu chơi.
     expect(word).toHaveClass("w-max", "max-w-full")
+  })
+
+  it("freezes the falling words while the tab is hidden, so switching tabs costs no lives and grades nothing (regression: words kept falling in a background tab)", () => {
+    const onWordReviewed = vi.fn()
+    const onFinish = vi.fn()
+    render(<SpellingGame vocab={VOCAB} onFinish={onFinish} onWordReviewed={onWordReviewed} />)
+    act(() => {
+      vi.advanceTimersByTime(100)
+    })
+    typeChar(typingInput(), "z") // đã gõ — từ rơi hết giờ lúc này mới bị chấm "Quên"
+    const word = screen.getAllByTestId("falling-word")[0].textContent!
+
+    setVisibility("hidden")
+    act(() => {
+      vi.advanceTimersByTime(120_000)
+    })
+
+    expect(screen.queryAllByTestId("heart-full")).toHaveLength(5)
+    expect(screen.getByText("Từ 0/10", { exact: false })).toBeInTheDocument()
+    expect(onWordReviewed).not.toHaveBeenCalled()
+    expect(onFinish).not.toHaveBeenCalled()
+
+    setVisibility("visible")
+    typeWord(typingInput(), word)
+
+    expect(screen.getByText("Từ 1/10", { exact: false })).toBeInTheDocument()
+  })
+
+  it("does not drop every falling word at once on the one late tick after the phone was locked", () => {
+    const onWordReviewed = vi.fn()
+    render(<SpellingGame vocab={VOCAB} onFinish={vi.fn()} onWordReviewed={onWordReviewed} />)
+    act(() => {
+      vi.advanceTimersByTime(100)
+    })
+    typeChar(typingInput(), "z")
+
+    // Khoá máy: trình duyệt hoãn hẳn timer; mở lại thì chỉ 1 nhịp bắn bù, Date.now() đã nhảy 1 phút.
+    vi.setSystemTime(Date.now() + 60_000)
+    act(() => {
+      vi.advanceTimersByTime(50)
+    })
+
+    expect(screen.queryAllByTestId("heart-full")).toHaveLength(5)
+    expect(onWordReviewed).not.toHaveBeenCalled()
   })
 })

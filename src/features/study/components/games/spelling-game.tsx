@@ -17,6 +17,7 @@ const FALL_DURATION_MS = 15000 // thời gian 1 từ rơi từ đỉnh xuống �
 const SPAWN_GAP_MS = 2200 // khoảng cách tối thiểu giữa 2 lần xuất hiện từ mới
 const MAX_CONCURRENT_WORDS = 3 // tối đa bao nhiêu từ cùng rơi 1 lúc
 const TICK_MS = 50
+const MAX_TICK_STEP_MS = 250 // 1 nhịp cộng tối đa chừng này vào đồng hồ ván, dù Date.now() đã trôi xa hơn
 const DANGER_PROGRESS = 0.8 // rơi quá 80% quãng đường thì cảnh báo sắp mất mạng
 
 interface SpellingGameProps {
@@ -78,21 +79,28 @@ function SpellingGame({ vocab, onFinish, onWordReviewed }: SpellingGameProps) {
   // Ván này đã nhận được ít nhất 1 lần gõ chưa — xem chốt an toàn ở effect báo từ rơi hết giờ.
   const hasTypedRef = useRef(false)
   const finishedRef = useRef(false)
+  // Đồng hồ ván (ms) — chỉ chạy khi khu chơi đang hiện, xem vòng lặp chính bên dưới.
+  const gameClockRef = useRef(0)
 
   useEffect(() => {
     // Máy tính: gõ được ngay khi vào ván. Điện thoại thường phải chạm vào khu chơi/ô nhập mới bật bàn phím.
     inputRef.current?.focus()
   }, [])
 
-  // 1 vòng lặp duy nhất (setInterval, không phải requestAnimationFrame — tab chuyển nền vẫn chạy
-  // tới đích, giống quy ước đã dùng ở useCountUp/count-money.tsx) cập nhật đồng thời: thời gian
-  // trôi qua, từ nào rơi chạm đáy (trừ mạng), và có nên bắn thêm từ mới hay không — gộp vào 1
-  // updater để tránh 2 effect riêng đọc/ghi cùng 1 state theo thứ tự khó đoán.
+  // 1 vòng lặp duy nhất (setInterval) cập nhật đồng thời: đồng hồ ván, từ nào rơi chạm đáy (trừ mạng), và có nên
+  // bắn thêm từ mới hay không — gộp vào 1 updater để tránh 2 effect riêng đọc/ghi cùng 1 state theo thứ tự khó đoán.
+  // Đồng hồ ván (gameClockRef) không lấy thẳng Date.now(): tab ẩn (chuyển tab, khoá màn hình) thì đứng hẳn, và mỗi
+  // nhịp chỉ cộng tối đa MAX_TICK_STEP_MS — trình duyệt hoãn timer lúc khoá máy rồi bắn bù 1 nhịp khi mở lại, lúc
+  // đó Date.now() đã nhảy cả phút. Trước đây cả 2 trường hợp làm mọi từ đang rơi chạm đáy (mất mạng, chấm "Quên").
   useEffect(() => {
-    const start = Date.now()
+    let lastTickAt = Date.now()
     const id = setInterval(() => {
-      if (finishedRef.current) return
-      const elapsed = Date.now() - start
+      const now = Date.now()
+      const step = Math.min(Math.max(0, now - lastTickAt), MAX_TICK_STEP_MS)
+      lastTickAt = now
+      if (finishedRef.current || document.visibilityState === "hidden") return
+      gameClockRef.current += step
+      const elapsed = gameClockRef.current
       setNowMs(elapsed)
       setRound((prev) => {
         const missedNow = prev.fallingWords.filter((w) => elapsed - w.startedAt >= FALL_DURATION_MS)
