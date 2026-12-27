@@ -44,7 +44,9 @@ async function readSnapshotText(etag: string) {
 // tải xuống nhớ mình đang dựa trên bản nào; bản cũ thì không — nạp bản cũ không làm máy "bắt kịp" bản hiện tại.
 // ETag đọc bằng head TRƯỚC khi đọc nội dung: máy khác tải lên chen giữa thì ETag cũ hơn nội dung, lần tải lên sau
 // của máy này chỉ bị hỏi lại thừa 1 lần — đọc ngược thứ tự thì ETag mới hơn nội dung, và lần tải lên đó sẽ âm thầm
-// ghi đè phần máy kia vừa thêm.
+// ghi đè phần máy kia vừa thêm. Điều đó chỉ đúng khi get đọc thẳng từ gốc (useCache: false — SDK hứa "guaranteeing
+// the latest content"): đọc qua CDN có thể ra bản cũ hơn ETag, nguy hiểm y như đọc ngược thứ tự. Không gửi ETag get
+// trả kèm nội dung: nó lấy từ header HTTP của link blob, SDK không nói nó cùng dạng ETag head/put mà POST so.
 async function GET(request: NextRequest) {
   const authError = checkSyncSecret(request)
   if (authError) return authError

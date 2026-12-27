@@ -129,6 +129,18 @@ describe("/api/sync", () => {
     expect(order).toEqual(["head", "get"])
   })
 
+  it("reads the current snapshot straight from storage, so the content is never older than the ETag sent with it", async () => {
+    cloudHas("etag-current")
+
+    const response = await GET(requestWith("GET", { auth: `Bearer ${SECRET}` }))
+
+    expect(response.status).toBe(200)
+    expect(await response.text()).toBe(PREVIOUS_TEXT)
+    expect(response.headers.get("X-Sync-Etag")).toBe("etag-current")
+    // Đọc qua CDN có thể ra bản cũ hơn ETag vừa head — máy tải xuống sẽ nạp bản cũ mà nhớ ETag mới.
+    expect(get).toHaveBeenCalledWith("sync/snapshot.json", { access: "private", useCache: false })
+  })
+
   it("returns an older version from the history without an ETag", async () => {
     const text = JSON.stringify(VALID_PAYLOAD)
     storedText(text)
