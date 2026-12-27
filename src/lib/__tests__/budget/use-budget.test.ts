@@ -1444,3 +1444,118 @@ describe("useBudget — khoản chi định kỳ", () => {
     expect(toast.error).toHaveBeenCalledWith("Không thể xoá khoản định kỳ. Vui lòng thử lại.")
   })
 })
+
+describe("useBudget — ghi khoản chi định kỳ", () => {
+  const TAG_RENT = { label: "Tiền trọ", emoji: "🏠", tint: "#FFF0B8" }
+  const RENT = { id: 1, name: "Tiền nhà", amount: 3_000_000, tag: TAG_RENT, dueDay: 5 }
+  const OLDER: Expense = { id: 1, dayKey: "2026-09-01", amount: 30_000, tag: null }
+
+  function run<T>(fn: () => T): T {
+    let out: T | undefined
+    act(() => {
+      out = fn()
+    })
+    return out as T
+  }
+
+  async function renderBudget() {
+    const { result } = renderHook(() => useBudget())
+    await waitFor(() => expect(result.current.hydrated).toBe(true))
+    return result
+  }
+
+  beforeEach(() => {
+    window.localStorage.clear()
+    vi.clearAllMocks()
+    setStoredBudget({ ...DEFAULT_BUDGET_STATE, recurring: [RENT], expenses: [OLDER] })
+  })
+
+  it("records the template as an expense on the given day, with the amount and tag given, first in the list", async () => {
+    const result = await renderBudget()
+
+    const ok = run(() =>
+      result.current.recordRecurring(RENT, { dayKey: "2026-09-05", amount: 3_100_000, tag: TAG_RENT })
+    )
+
+    expect(ok).toBe(true)
+    const recorded = { id: 2, dayKey: "2026-09-05", amount: 3_100_000, note: "Tiền nhà", tag: TAG_RENT, recurringId: 1 }
+    expect(getStoredBudget().expenses).toEqual([recorded, OLDER])
+    expect(result.current.expenses).toEqual([recorded, OLDER])
+    // Ghi số đã sửa chỉ cho lần này — mẫu giữ nguyên số tiền điền sẵn.
+    expect(getStoredBudget().recurring).toEqual([RENT])
+    expect(toast.success).toHaveBeenCalledWith('Đã ghi "Tiền nhà"')
+  })
+
+  it("refuses to record a template twice in a month, even when another tab recorded it a moment ago", async () => {
+    const result = await renderBudget()
+    // Tab khác vừa ghi Tiền nhà tháng này — tab này chưa kịp đọc lại nên vẫn hiện nút "Ghi".
+    const fromOtherTab = {
+      id: 2,
+      dayKey: "2026-09-03",
+      amount: 3_000_000,
+      note: "Tiền nhà",
+      tag: TAG_RENT,
+      recurringId: 1,
+    }
+    window.localStorage.setItem(
+      BUDGET_STORAGE_KEY,
+      JSON.stringify({ ...getStoredBudget(), expenses: [fromOtherTab, OLDER] })
+    )
+
+    const ok = run(() =>
+      result.current.recordRecurring(RENT, { dayKey: "2026-09-05", amount: 3_000_000, tag: TAG_RENT })
+    )
+
+    expect(ok).toBe(false)
+    expect(getStoredBudget().expenses).toEqual([fromOtherTab, OLDER])
+    expect(toast.error).toHaveBeenCalledWith('"Tiền nhà" đã ghi tháng này.')
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it("records the template again in a new month", async () => {
+    const august = { id: 2, dayKey: "2026-08-05", amount: 3_000_000, note: "Tiền nhà", tag: TAG_RENT, recurringId: 1 }
+    setStoredBudget({ ...getStoredBudget(), expenses: [august, OLDER] })
+    const result = await renderBudget()
+
+    const ok = run(() =>
+      result.current.recordRecurring(RENT, { dayKey: "2026-09-05", amount: 3_000_000, tag: TAG_RENT })
+    )
+
+    expect(ok).toBe(true)
+    expect(getStoredBudget().expenses.map((e) => e.id)).toEqual([3, 2, 1])
+  })
+
+  it("refuses to record a template that changed or was deleted elsewhere", async () => {
+    const result = await renderBudget()
+    const input = { dayKey: "2026-09-05", amount: 3_000_000, tag: TAG_RENT }
+
+    act(() => setStoredBudget({ ...getStoredBudget(), recurring: [{ ...RENT, name: "Tiền phòng" }] }))
+    expect(run(() => result.current.recordRecurring(RENT, input))).toBe(false)
+    expect(toast.error).toHaveBeenCalledWith("Khoản định kỳ này vừa thay đổi ở nơi khác. Mở lại để xem bản mới nhất.")
+
+    act(() => setStoredBudget({ ...getStoredBudget(), recurring: [] }))
+    expect(run(() => result.current.recordRecurring(RENT, input))).toBe(false)
+    expect(toast.error).toHaveBeenCalledWith("Không tìm thấy khoản định kỳ này nữa.")
+
+    expect(getStoredBudget().expenses).toEqual([OLDER])
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it("keeps the expenses as they were when the record cannot be saved", async () => {
+    const result = await renderBudget()
+    const spy = vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+      throw new Error("QuotaExceededError")
+    })
+
+    const ok = run(() =>
+      result.current.recordRecurring(RENT, { dayKey: "2026-09-05", amount: 3_000_000, tag: TAG_RENT })
+    )
+    spy.mockRestore()
+
+    expect(ok).toBe(false)
+    expect(getStoredBudget().expenses).toEqual([OLDER])
+    expect(result.current.expenses).toEqual([OLDER])
+    expect(toast.error).toHaveBeenCalledWith("Không thể ghi khoản chi. Vui lòng thử lại.")
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+})

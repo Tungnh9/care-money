@@ -9,7 +9,7 @@ import {
   applySavingsFundDelta,
   type ApplyCardBalanceDeltaResult,
 } from "@/lib/finance/finance-storage"
-import { formatMonthKey } from "@/lib/date"
+import { formatMonthKey, monthKeyFromDayKey } from "@/lib/date"
 import { formatMoney } from "@/lib/format"
 import { nextId } from "@/lib/next-id"
 import { useStorageSync } from "@/lib/use-storage-sync"
@@ -21,7 +21,7 @@ import {
   type BudgetState,
 } from "@/lib/budget/budget-storage"
 import { cardDebtDelta } from "@/lib/budget/card-link"
-import { sameExpense, sameIncome, sameRecurring } from "@/lib/budget/budget-calculations"
+import { recordedFromRecurring, sameExpense, sameIncome, sameRecurring } from "@/lib/budget/budget-calculations"
 import type {
   ActiveCardLink,
   CardLink,
@@ -66,6 +66,14 @@ function findOpenedExpense(expenses: Expense[], opened: Expense): Expense | null
 
 // Nội dung 1 khoản định kỳ ở hộp thêm/sửa — id do hook cấp.
 type RecurringExpenseInput = Omit<RecurringExpense, "id">
+
+// 1 lần ghi khoản định kỳ thành khoản chi: ngày (hôm nay), số tiền (sửa được — hoá đơn điện/nước đổi mỗi tháng) và
+// nhãn đã giải theo Cài đặt lúc bấm.
+interface RecordRecurringInput {
+  dayKey: string
+  amount: number
+  tag: Expense["tag"]
+}
 
 // Như findOpenedExpense, cho hộp sửa / xác nhận xoá / ghi của 1 khoản định kỳ: tra theo id rồi so cả nội dung, lệch là
 // từ chối — không sửa/xoá/ghi theo 1 mẫu người dùng chưa từng thấy (tab khác vừa sửa, hay xoá rồi 1 mẫu mới lấy lại id).
@@ -472,6 +480,38 @@ function useBudget() {
     [persist]
   )
 
+  // Ghi 1 khoản định kỳ thành khoản chi vào `input.dayKey` (hôm nay). Đọc tươi nên thấy cả lần ghi tab khác vừa làm
+  // trong lúc hộp ghi ở tab này còn mở: tháng đó đã có khoản chi của mẫu thì từ chối, không ghi tiền nhà 2 lần. Không
+  // đụng nợ thẻ: mẫu không gắn thẻ nên khoản chi ghi ra không có `card`.
+  const recordRecurring = useCallback(
+    (opened: RecurringExpense, input: RecordRecurringInput): boolean => {
+      const current = getStoredBudget()
+      const template = findOpenedRecurring(current.recurring, opened)
+      if (!template) return false
+      if (recordedFromRecurring(current.expenses, template.id, monthKeyFromDayKey(input.dayKey))) {
+        toast.error(`"${template.name}" đã ghi tháng này.`)
+        return false
+      }
+      const expense: Expense = {
+        id: nextId(current.expenses),
+        dayKey: input.dayKey,
+        amount: input.amount,
+        note: template.name,
+        tag: input.tag,
+        recurringId: template.id,
+      }
+      try {
+        persist({ ...current, expenses: [expense, ...current.expenses] })
+      } catch {
+        toast.error("Không thể ghi khoản chi. Vui lòng thử lại.")
+        return false
+      }
+      toast.success(`Đã ghi "${template.name}"`)
+      return true
+    },
+    [persist]
+  )
+
   return {
     salaries: state.salaries,
     expenses: state.expenses,
@@ -489,6 +529,7 @@ function useBudget() {
     addRecurring,
     updateRecurring,
     removeRecurring,
+    recordRecurring,
     replaceBudget: persist,
   }
 }
