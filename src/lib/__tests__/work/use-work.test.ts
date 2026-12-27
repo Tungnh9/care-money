@@ -342,6 +342,32 @@ describe("useWork", () => {
     expect(toast.error).toHaveBeenCalledWith("Không thể thêm việc. Vui lòng thử lại.")
     expect(getStoredWork().tasks).toEqual([])
   })
+
+  it("gives a board saved with a single column a first column, so new tasks are not done and unticking works", async () => {
+    setStoredWork({
+      columns: [{ id: 1, title: "Việc" }],
+      tasks: [stored({ id: 1, done: true, doneAt: "2026-10-10" })],
+      standups: [],
+    })
+    const { result } = renderHook(() => useWork())
+    await waitFor(() => expect(result.current.columns).toHaveLength(2))
+
+    act(() => {
+      result.current.addTask("Gửi báo cáo")
+    })
+    act(() => {
+      result.current.toggleTask(1)
+    })
+
+    expect(result.current.columns).toEqual([
+      { id: 2, title: "Bắt đầu" },
+      { id: 1, title: "Việc" },
+    ])
+    expect(getStoredWork().tasks).toEqual([
+      expect.objectContaining({ id: 2, title: "Gửi báo cáo", columnId: 2, done: false, doneAt: null }),
+      expect.objectContaining({ id: 1, columnId: 2, done: false, doneAt: null }),
+    ])
+  })
 })
 
 describe("useWork — dữ liệu do nơi khác ghi", () => {

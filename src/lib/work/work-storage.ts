@@ -1,8 +1,9 @@
 import { z } from "zod"
 
 import { notifyDataChanged } from "@/lib/data-change-bus"
+import { nextId } from "@/lib/next-id"
 import { safeArray } from "@/lib/safe-array"
-import { DEFAULT_COLUMNS } from "@/lib/work/board"
+import { DEFAULT_COLUMNS, MIN_COLUMNS } from "@/lib/work/board"
 import type { StandupEntry, WorkColumn, WorkState, WorkTask } from "@/lib/work/types"
 
 const WORK_STORAGE_KEY = "work-data"
@@ -33,6 +34,15 @@ const standupEntrySchema: z.ZodType<StandupEntry> = z.object({
   blockers: z.string(),
 })
 
+// Bảng luôn có ít nhất MIN_COLUMNS cột (xem board.ts). Không có cột nào (bản lưu thời chưa có bảng) thì dùng bảng mặc
+// định. Bản lưu thời còn cho xoá tới 1 cột: cột đó vừa là đầu vừa là cột "đã xong" — thêm cột "Bắt đầu" trước nó để việc
+// mới không thành "đã xong" ngay và bỏ tick có chỗ về; việc trong cột cũ giữ nguyên trạng thái và ngày xong.
+function boardColumns(stored: WorkColumn[]): WorkColumn[] {
+  if (!stored.length) return DEFAULT_COLUMNS
+  if (stored.length >= MIN_COLUMNS) return stored
+  return [{ id: nextId(stored), title: DEFAULT_COLUMNS[0].title }, ...stored]
+}
+
 // Việc và standup là lịch sử tích luỹ — 1 bản ghi hỏng chỉ bị bỏ riêng nó (safeArray). Standup định
 // danh theo ngày: 2 bản cùng ngày (vd. file sửa tay) thì giữ bản sau, đúng như lần lưu cuối thắng.
 // Thẻ không có cột (bản lưu cũ) hoặc trỏ tới cột đã mất: vào cột cuối nếu đã xong, không thì cột đầu.
@@ -40,8 +50,7 @@ const standupEntrySchema: z.ZodType<StandupEntry> = z.object({
 // Dùng chung cho đọc localStorage và data-transfer.ts (nhập file / tải xuống từ cloud).
 function parseWorkState(value: unknown): WorkState {
   const parsed = (typeof value === "object" && value !== null ? value : {}) as Record<string, unknown>
-  const stored = safeArray(workColumnSchema, parsed.columns)
-  const columns = stored.length ? stored : DEFAULT_COLUMNS
+  const columns = boardColumns(safeArray(workColumnSchema, parsed.columns))
   const firstId = columns[0].id
   const lastId = columns[columns.length - 1].id
   const columnIds = new Set(columns.map((c) => c.id))

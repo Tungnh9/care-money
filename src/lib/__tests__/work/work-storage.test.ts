@@ -127,4 +127,18 @@ describe("parseWorkState", () => {
     expect(parseWorkState(null)).toEqual(DEFAULT_WORK_STATE)
     expect(parseWorkState("x")).toEqual(DEFAULT_WORK_STATE)
   })
+
+  it("gives a board saved with a single column a new first column, keeping its tasks done with their dates", () => {
+    const state = parseWorkState({
+      columns: [{ id: 4, title: "Xong" }],
+      tasks: [{ ...TASK, columnId: 4, done: true, doneAt: "2026-10-12" }],
+      standups: [],
+    })
+
+    expect(state.columns).toEqual([
+      { id: 5, title: "Bắt đầu" },
+      { id: 4, title: "Xong" },
+    ])
+    expect(state.tasks).toEqual([{ ...TASK, columnId: 4, done: true, doneAt: "2026-10-12" }])
+  })
 })

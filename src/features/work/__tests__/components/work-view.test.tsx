@@ -156,7 +156,7 @@ describe("WorkView", () => {
     expect(await screen.findByRole("region", { name: "Đang code" })).toBeInTheDocument()
   })
 
-  it("still works with a single column: its tasks show in the done tile only", async () => {
+  it("gives a board saved with a single column a Bắt đầu tile in front, keeping its tasks in the done tile", async () => {
     seed({
       columns: [{ id: 1, title: "Việc" }],
       tasks: [stored({ id: 1, title: "Một việc", done: true, doneAt: "2026-10-13" })],
@@ -165,5 +165,6 @@ describe("WorkView", () => {
 
     expect(await within(tile("Việc")).findByText("Một việc")).toBeInTheDocument()
     expect(screen.getAllByRole("region", { name: "Việc" })).toHaveLength(1)
+    expect(within(tile("Bắt đầu")).queryByText("Một việc")).not.toBeInTheDocument()
   })
 })
