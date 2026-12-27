@@ -684,7 +684,7 @@ describe("thu nhập ngoài lương", () => {
     expect(INCOME_SOURCES).toEqual({
       bonus: { label: "Thưởng", emoji: "🎉" },
       "side-job": { label: "Làm thêm", emoji: "💼" },
-      gift: { label: "Được cho", emoji: "🤲" },
+      gift: { label: "Được cho", emoji: "🧧" },
       other: { label: "Khác", emoji: "💰" },
     })
   })

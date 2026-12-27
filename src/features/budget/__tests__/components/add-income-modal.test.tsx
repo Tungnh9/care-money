@@ -17,7 +17,7 @@ describe("AddIncomeModal", () => {
 
     expect(screen.getByRole("dialog")).toHaveTextContent("Ghi khoản thu khác")
     const chips = within(sourceGroup()).getAllByRole("button")
-    expect(chips.map((chip) => chip.textContent)).toEqual(["🎉Thưởng", "💼Làm thêm", "🤲Được cho", "💰Khác"])
+    expect(chips.map((chip) => chip.textContent)).toEqual(["🎉Thưởng", "💼Làm thêm", "🧧Được cho", "💰Khác"])
     for (const chip of chips) expect(chip).toHaveAttribute("aria-pressed", "false")
     // Emoji chỉ để nhìn: tên nút là đúng nhãn nguồn.
     expect(sourceChip("Thưởng")).toBe(chips[0])

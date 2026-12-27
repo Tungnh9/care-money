@@ -56,7 +56,7 @@ function hasSalaryRecord(salaries: MonthlySalary[], month: string): boolean {
 const INCOME_SOURCES: Record<Income["source"], { label: string; emoji: string }> = {
   bonus: { label: "Thưởng", emoji: "🎉" },
   "side-job": { label: "Làm thêm", emoji: "💼" },
-  gift: { label: "Được cho", emoji: "🤲" },
+  gift: { label: "Được cho", emoji: "🧧" },
   other: { label: "Khác", emoji: "💰" },
 }
 
