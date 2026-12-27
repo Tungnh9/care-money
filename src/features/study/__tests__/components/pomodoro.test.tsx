@@ -13,6 +13,7 @@ describe("Pomodoro", () => {
   })
 
   afterEach(() => {
+    vi.restoreAllMocks()
     vi.useRealTimers()
   })
 
@@ -263,6 +264,18 @@ describe("Pomodoro", () => {
 
     expect(screen.getByText("05:00")).toBeInTheDocument()
     expect(screen.getByText("Chưa có phiên nào hôm nay")).toBeInTheDocument()
+  })
+
+  it("keeps counting down when the browser cannot save the timer (storage full)", () => {
+    render(<Pomodoro />)
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("Quota exceeded", "QuotaExceededError")
+    })
+
+    fireClickAndAdvance("Bắt đầu", 3000)
+
+    expect(screen.getByText("24:57")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Tạm dừng" })).toBeInTheDocument()
   })
 
   it("keeps the time of a timer saved before sessions were tied to a day, but not its stale session count", () => {

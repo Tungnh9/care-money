@@ -48,8 +48,15 @@ function getStoredPomodoro(): PomodoroState {
   }
 }
 
+// Ghi từ effect của Pomodoro, mỗi giây lúc đồng hồ chạy — không do bấm. Bộ nhớ đầy hay trình duyệt chặn thì bỏ qua:
+// chỉ mất việc nhớ đồng hồ qua lần tải lại trang, đồng hồ trên màn hình vẫn chạy đúng. Văng lỗi ra effect là sập cả
+// trang Học tập.
 function setStoredPomodoro(state: PomodoroState) {
-  window.localStorage.setItem(POMODORO_STORAGE_KEY, JSON.stringify(state))
+  try {
+    window.localStorage.setItem(POMODORO_STORAGE_KEY, JSON.stringify(state))
+  } catch {
+    // Bỏ qua — xem chú thích trên.
+  }
 }
 
 export {
