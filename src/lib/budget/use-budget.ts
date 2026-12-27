@@ -133,7 +133,7 @@ function useBudget() {
   // nextId, để khoản chi mới không trùng id với khoản tab khác vừa thêm.
 
   const setSalary = useCallback(
-    (month: string, amount: number) => {
+    (month: string, amount: number): boolean => {
       const current = getStoredBudget()
       try {
         const exists = current.salaries.some((s) => s.month === month)
@@ -144,8 +144,10 @@ function useBudget() {
             : [...current.salaries, { month, amount }],
         })
         toast.success(`Đã lưu lương ${formatMonthKey(month).toLowerCase()}`)
+        return true
       } catch {
         toast.error("Không thể lưu lương. Vui lòng thử lại.")
+        return false
       }
     },
     [persist]

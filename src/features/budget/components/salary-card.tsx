@@ -14,7 +14,8 @@ interface SalaryCardProps {
   salary: number
   // salary=0 alone can't tell "not entered" from "saved 0 ₫"
   recorded?: boolean
-  onSave: (month: string, amount: number) => void
+  // true khi đã lưu thật — chỉ khi đó mới hiện "Đã lưu".
+  onSave: (month: string, amount: number) => boolean
 }
 
 function SalaryCard({ month, salary, recorded = salary > 0, onSave }: SalaryCardProps) {
@@ -37,8 +38,7 @@ function SalaryCard({ month, salary, recorded = salary > 0, onSave }: SalaryCard
   const disabled = !amount.trim() || unchanged || tooLarge
 
   function handleSave() {
-    onSave(month, Number(amount) || 0)
-    setSaved(true)
+    if (onSave(month, Number(amount) || 0)) setSaved(true)
   }
 
   return (

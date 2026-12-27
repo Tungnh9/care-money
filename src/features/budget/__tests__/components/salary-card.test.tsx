@@ -42,6 +42,22 @@ describe("SalaryCard", () => {
     expect(onSave).toHaveBeenCalledWith("2026-09", 0)
   })
 
+  it("shows Đã lưu only once the salary was really saved", () => {
+    const onSave = vi.fn(() => false)
+    render(<SalaryCard month="2026-09" salary={0} recorded={false} onSave={onSave} />)
+
+    fireEvent.change(screen.getByLabelText("Số tiền", { exact: false }), { target: { value: "20000000" } })
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }))
+
+    expect(onSave).toHaveBeenCalledWith("2026-09", 20_000_000)
+    expect(screen.queryByText("Đã lưu")).not.toBeInTheDocument()
+
+    onSave.mockReturnValue(true)
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }))
+
+    expect(screen.getByText("Đã lưu")).toBeInTheDocument()
+  })
+
   it("disables save until the amount changes", () => {
     render(<SalaryCard month="2026-09" salary={20_000_000} onSave={vi.fn()} />)
 

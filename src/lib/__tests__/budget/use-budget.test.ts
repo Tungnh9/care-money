@@ -88,6 +88,29 @@ describe("useBudget", () => {
     expect(toast.success).toHaveBeenCalledWith("Đã lưu lương tháng 9, 2026")
   })
 
+  it("setSalary returns true once saved, and false while keeping the old salary when storage is full", async () => {
+    const { result } = renderHook(() => useBudget())
+    await waitFor(() => expect(result.current.hydrated).toBe(true))
+
+    let saved: boolean | undefined
+    act(() => {
+      saved = result.current.setSalary("2026-09", 20_000_000)
+    })
+    expect(saved).toBe(true)
+
+    const spy = vi.spyOn(Storage.prototype, "setItem").mockImplementationOnce(() => {
+      throw new Error("QuotaExceededError")
+    })
+    act(() => {
+      saved = result.current.setSalary("2026-09", 25_000_000)
+    })
+    spy.mockRestore()
+
+    expect(saved).toBe(false)
+    expect(getStoredBudget().salaries).toEqual([{ month: "2026-09", amount: 20_000_000 }])
+    expect(toast.error).toHaveBeenCalledWith("Không thể lưu lương. Vui lòng thử lại.")
+  })
+
   it("addExpense appends an expense with a freshly generated unique id", async () => {
     const { result } = renderHook(() => useBudget())
     await waitFor(() => expect(result.current.expenses).toEqual([]))
