@@ -49,6 +49,7 @@ Tính năng đồng bộ dữ liệu qua nhiều máy (`/api/sync`, backend Verc
 src/
 ├── app/
 │   ├── layout.tsx             # root layout: nạp 3 font (display/text/num), metadata, bọc <AuthGuard>
+│   ├── global-error.tsx        # lỗi ở chính root layout — thay cả trang, tự có <html>/<body>, render AppError
 │   ├── page.tsx                # "/" → redirect sang /overview
 │   ├── login/page.tsx          # "/login" — ngoài route group (app), không có sidebar
 │   ├── sandbox/page.tsx        # "/sandbox" — xem trực quan component ui/ob, không phải feature
@@ -57,6 +58,7 @@ src/
 │   ├── api/life-plan/images/   # "/api/life-plan/images" — POST/GET/DELETE ảnh trang Plan qua Cloudinary (bearer SYNC_SECRET); status/ báo server đã cấu hình Cloudinary chưa
 │   └── (app)/                  # route group — shell cho user đã đăng nhập
 │       ├── layout.tsx          # bọc <MoneyVisibilityProvider>, render Sidebar + <Toaster>
+│       ├── error.tsx           # 1 trang văng lỗi → AppError thay phần nội dung, sidebar vẫn dùng được
 │       ├── _components/sidebar.tsx   # topbar mobile + sidebar desktop, nav lọc theo module bật/tắt trong Cài đặt
 │       ├── overview/page.tsx   # "/overview" — Tổng quan
 │       ├── finance/page.tsx    # "/finance"  — Tài chính
@@ -73,6 +75,7 @@ src/
 ├── components/
 │   ├── ui/                # 14 component nền shadcn/ui + @base-ui/react, custom theo token --ob-*
 │   ├── ob/                 # 15 component riêng Orange Banana (mascot Snake, Streak, FundPicker, GrammarHighlightCard...)
+│   ├── app-error.tsx       # màn báo lỗi dùng chung cho (app)/error.tsx và global-error.tsx
 │   ├── auth-guard.tsx      # bọc root layout, check localStorage, đẩy về /login nếu chưa đăng nhập
 │   └── money-visibility-provider.tsx  # context "ẩn số tiền", bọc trong layout (app)
 ├── lib/                   # helper + data layer dùng chung ≥ 2 feature (finance/, budget/, goals/, journal/, study/, net-worth/, settings/) — xem bảng ở mục Component hiện có
@@ -157,6 +160,7 @@ Tab "Trò chơi" gồm 3 mini-game ôn từ vựng, dùng chung 1 khung điều 
 
 | Component | Vị trí | Vai trò |
 | --- | --- | --- |
+| `AppError` | `src/components/app-error.tsx` | `retry` — màn "Trang này vừa gặp lỗi" (nút "Thử lại" gọi `retry` của Next, link "Mở thẻ Dữ liệu" tới `/settings#data`), render bởi `src/app/(app)/error.tsx` và `src/app/global-error.tsx` |
 | `AuthGuard` | `src/components/auth-guard.tsx` | Bọc `children` trong root layout, check user trong `localStorage` (qua `src/lib/auth.ts`), đẩy về `/login` nếu chưa đăng nhập; hiện spinner trong lúc chờ check |
 | `MoneyVisibilityProvider` | `src/components/money-visibility-provider.tsx` | Context "ẩn số tiền" toàn app (`useMoneyVisibility()`), bọc trong `src/app/(app)/layout.tsx`, lưu trạng thái qua `src/lib/money-visibility-storage.ts` |
 
