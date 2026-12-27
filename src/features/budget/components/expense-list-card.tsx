@@ -1,7 +1,8 @@
 "use client"
 
 import { useState } from "react"
-import { CalendarRange, ChevronDown, Pencil, Search, Tags, Trash2 } from "lucide-react"
+import { CalendarRange, ChevronDown, Download, Pencil, Search, Tags, Trash2 } from "lucide-react"
+import { toast } from "sonner"
 
 import { AlertDialog } from "@/components/ui/alert-dialog"
 import { Button, buttonVariants } from "@/components/ui/button"
@@ -18,8 +19,9 @@ import { Field } from "@/components/ui/field"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { useMoneyVisibility } from "@/components/money-visibility-provider"
 import { ActionTooltip } from "@/components/ob/action-tooltip"
+import { downloadBlob } from "@/lib/download-file"
 import { formatMoney } from "@/lib/format"
-import { formatDayKey, formatDayKeyWithYear, monthKeyFromDayKey } from "@/lib/date"
+import { dayKey, formatDayKey, formatDayKeyWithYear, monthKeyFromDayKey } from "@/lib/date"
 import { cn } from "@/lib/utils"
 import {
   countedAmount,
@@ -31,6 +33,7 @@ import {
   type SettlementListItem,
 } from "@/lib/budget/budget-calculations"
 import type { Expense } from "@/lib/budget/types"
+import { buildExpenseCsv, expenseCsvFileName } from "../expense-csv"
 import {
   DEFAULT_EXPENSE_FILTER,
   EXPENSE_RANGES,
@@ -137,6 +140,18 @@ function ExpenseListCard({
     changeFilter({ ...filter, tags })
   }
 
+  // Xuất đúng các khoản đang khớp bộ lọc — cả các ngày chưa vẽ vì "Xem thêm". Số tiền thật kể cả khi đang bật "Ẩn số
+  // tiền", như file JSON sao lưu ở Cài đặt: file là để mở ở nơi khác, che số thì file vô dụng.
+  function exportCsv() {
+    try {
+      const blob = new Blob([buildExpenseCsv(matched)], { type: "text/csv;charset=utf-8" })
+      downloadBlob(expenseCsvFileName(filter, currentMonth, dayKey()), blob)
+      toast.success(`Đã xuất ${matched.length} khoản chi`)
+    } catch {
+      toast.error("Không xuất được file CSV. Vui lòng thử lại.")
+    }
+  }
+
   return (
     <Card label={rangeTitle(filter.range)} className="min-w-0 w-full">
       {showFilterBar ? (
@@ -215,6 +230,17 @@ function ExpenseListCard({
                 )}
               </PopoverContent>
             </Popover>
+            <Button
+              variant="ghost"
+              size="sm"
+              type="button"
+              disabled={matched.length === 0}
+              onClick={exportCsv}
+              className="ml-auto"
+            >
+              <Download size={15} aria-hidden />
+              Xuất CSV
+            </Button>
           </div>
         </div>
       ) : null}

@@ -6,7 +6,7 @@ import { MoneyVisibilityProvider } from "@/components/money-visibility-provider"
 import { ExpenseListCard } from "../../components/expense-list-card"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { formatMoney } from "@/lib/format"
-import { shiftDay } from "@/lib/date"
+import { dayKey, shiftDay } from "@/lib/date"
 import {
   UNTAGGED_EMOJI,
   UNTAGGED_LABEL,
@@ -16,6 +16,13 @@ import {
 import { GOLD_NAMING, SILVER_NAMING, type MetalNaming } from "@/lib/finance/metal-naming"
 import type { MetalGift, MetalSale } from "@/lib/finance/types"
 import type { Expense } from "@/lib/budget/types"
+import { toast } from "sonner"
+import { downloadBlob } from "@/lib/download-file"
+import { buildExpenseCsv } from "../../expense-csv"
+
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+// jsdom không tải file thật — test đọc lại tên file và Blob mà thẻ đưa cho downloadBlob.
+vi.mock("@/lib/download-file", () => ({ downloadBlob: vi.fn() }))
 
 const EXPENSES: Expense[] = [
   { id: 2, dayKey: "2026-09-02", amount: 50_000, tag: { label: "Mua sắm", emoji: "🛍️", tint: "#E7F6EF" } },
@@ -1180,6 +1187,119 @@ describe("ExpenseListCard", () => {
 
       await pickRange("3 tháng gần nhất")
       expect(screen.getAllByTestId("expense-day-header")).toHaveLength(31)
+    })
+  })
+
+  describe("xuất CSV", () => {
+    const AUGUST: Expense = { id: 3, dayKey: "2026-08-20", amount: 120_000, tag: null, note: "Sửa xe" }
+
+    beforeEach(() => {
+      vi.mocked(downloadBlob).mockReset()
+      vi.mocked(toast.success).mockClear()
+      vi.mocked(toast.error).mockClear()
+    })
+
+    // Đọc nguyên byte của file rồi giải mã giữ cả BOM (FileReader.readAsText tự bỏ BOM khi đọc).
+    function readCsv(blob: Blob): Promise<string> {
+      return new Promise((resolve) => {
+        const reader = new FileReader()
+        reader.onload = () =>
+          resolve(new TextDecoder("utf-8", { ignoreBOM: true }).decode(reader.result as ArrayBuffer))
+        reader.readAsArrayBuffer(blob)
+      })
+    }
+
+    function exported(): { name: string; blob: Blob } {
+      expect(downloadBlob).toHaveBeenCalledTimes(1)
+      const [name, blob] = vi.mocked(downloadBlob).mock.calls[0]
+      return { name, blob }
+    }
+
+    it("downloads this month's expenses by default as a UTF-8 CSV named after the month", async () => {
+      render(
+        <ExpenseListCard currentMonth="2026-09" expenses={[...EXPENSES, AUGUST]} onRemove={vi.fn()} onEdit={vi.fn()} />
+      )
+
+      fireEvent.click(screen.getByRole("button", { name: "Xuất CSV" }))
+
+      const { name, blob } = exported()
+      expect(name).toBe("chi-tieu-2026-09.csv")
+      expect(blob.type).toBe("text/csv;charset=utf-8")
+      expect(await readCsv(blob)).toBe(buildExpenseCsv(EXPENSES))
+      expect(toast.success).toHaveBeenCalledWith("Đã xuất 2 khoản chi")
+    })
+
+    it("exports every expense matching the filter, not only the days drawn on screen", async () => {
+      const many: Expense[] = Array.from({ length: 40 }, (_, i) => ({
+        id: i + 1,
+        dayKey: shiftDay("2026-09-30", -i),
+        amount: 1_000,
+        tag: null,
+      }))
+      render(<ExpenseListCard currentMonth="2026-09" expenses={many} onRemove={vi.fn()} onEdit={vi.fn()} />)
+      await pickRange("Tất cả")
+
+      fireEvent.click(screen.getByRole("button", { name: "Xuất CSV" }))
+
+      const { name, blob } = exported()
+      expect(name).toBe(`chi-tieu-tat-ca-${dayKey()}.csv`)
+      expect(await readCsv(blob)).toBe(buildExpenseCsv(many))
+      expect(toast.success).toHaveBeenCalledWith("Đã xuất 40 khoản chi")
+    })
+
+    it("exports only what the search kept, under a -loc file name", async () => {
+      render(
+        <ExpenseListCard currentMonth="2026-09" expenses={[...EXPENSES, AUGUST]} onRemove={vi.fn()} onEdit={vi.fn()} />
+      )
+      search("tien nha")
+
+      fireEvent.click(screen.getByRole("button", { name: "Xuất CSV" }))
+
+      const { name, blob } = exported()
+      expect(name).toBe("chi-tieu-2026-09-loc.csv")
+      expect(await readCsv(blob)).toBe(buildExpenseCsv([EXPENSES[1]]))
+    })
+
+    it("writes the real amounts even while money is hidden, like the JSON backup", async () => {
+      window.localStorage.setItem("hide-money", "1")
+      render(
+        <MoneyVisibilityProvider>
+          <ExpenseListCard currentMonth="2026-09" expenses={EXPENSES} onRemove={vi.fn()} onEdit={vi.fn()} />
+        </MoneyVisibilityProvider>
+      )
+      await waitFor(() => expect(screen.queryByText("50.000 ₫")).not.toBeInTheDocument())
+
+      fireEvent.click(screen.getByRole("button", { name: "Xuất CSV" }))
+
+      const csv = await readCsv(exported().blob)
+      expect(csv).toBe(buildExpenseCsv(EXPENSES))
+      expect(csv).toContain("3000000")
+    })
+
+    it("locks Xuất CSV while nothing matches", async () => {
+      render(<ExpenseListCard currentMonth="2026-09" expenses={EXPENSES} onRemove={vi.fn()} onEdit={vi.fn()} />)
+
+      await pickRange("Tháng trước")
+
+      expect(screen.getByRole("button", { name: "Xuất CSV" })).toBeDisabled()
+    })
+
+    it("has no Xuất CSV before any expense is recorded", () => {
+      render(<ExpenseListCard currentMonth="2026-09" expenses={[]} onRemove={vi.fn()} onEdit={vi.fn()} />)
+
+      expect(screen.queryByRole("button", { name: "Xuất CSV" })).not.toBeInTheDocument()
+    })
+
+    it("reports a download that failed instead of claiming success", () => {
+      vi.mocked(downloadBlob).mockImplementationOnce(() => {
+        throw new Error("blocked")
+      })
+      render(<ExpenseListCard currentMonth="2026-09" expenses={EXPENSES} onRemove={vi.fn()} onEdit={vi.fn()} />)
+
+      fireEvent.click(screen.getByRole("button", { name: "Xuất CSV" }))
+
+      expect(toast.error).toHaveBeenCalledWith("Không xuất được file CSV. Vui lòng thử lại.")
+      expect(toast.success).not.toHaveBeenCalled()
     })
   })
 })
