@@ -193,6 +193,11 @@ function useMetalActions<P extends MetalPurchaseBase>(lens: MetalLens<P>, persis
     (originalName: string, store: MetalStore) => {
       const current = getStoredFinance()
       const stores = lens.stores(current)
+      if (!stores.some((s) => s.name === originalName)) {
+        // Cửa hàng vừa bị xoá/đổi tên ở tab khác trong lúc hộp "Sửa" mở: không có gì để sửa.
+        toast.error(`Không tìm thấy cửa hàng "${originalName}".`)
+        return
+      }
       if (store.name !== originalName && stores.some((s) => s.name === store.name)) {
         toast.error(`Đã có cửa hàng tên "${store.name}". Vui lòng chọn tên khác.`)
         return
@@ -203,7 +208,9 @@ function useMetalActions<P extends MetalPurchaseBase>(lens: MetalLens<P>, persis
           lens.withPurchases(
             lens.withStores(
               current,
-              stores.map((s) => (s.name === originalName ? store : s))
+              // Hộp "Sửa" chỉ đổi tên; giá lấy bản đang lưu, không lấy bản chép lúc mở hộp — giá vừa gõ ở tab
+              // khác không bị ghi đè bằng giá cũ. Giá chỉ đổi qua setStorePrice.
+              stores.map((s) => (s.name === originalName ? { ...s, name: store.name } : s))
             ),
             // Lần mua tham chiếu cửa hàng theo tên (sống, không snapshot) — đổi tên phải
             // cascade luôn, nếu không sẽ mồ côi giống bug car-goal-fund đã fix trước đó.

@@ -307,7 +307,7 @@ describe("useFinance", () => {
     expect(getStoredFinance().goldStores).toEqual([{ name: "SJC", price: "950.000" }])
   })
 
-  it("updateGoldStore renames a store, keyed by its original name", async () => {
+  it("updateGoldStore renames a store, keyed by its original name, keeping its stored price", async () => {
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.goldStores).toEqual([]))
 
@@ -318,7 +318,7 @@ describe("useFinance", () => {
       result.current.updateGoldStore("SJC", { name: "SJC 9999", price: "940.000" })
     })
 
-    expect(result.current.goldStores).toEqual([{ name: "SJC 9999", price: "940.000" }])
+    expect(result.current.goldStores).toEqual([{ name: "SJC 9999", price: "935.000" }])
   })
 
   it("updateGoldStore cascades the new name to every purchase referencing the old store", async () => {
@@ -1124,7 +1124,7 @@ describe("useFinance toast notifications", () => {
     ])
   })
 
-  it("updateGoldStore allows keeping the same name while only changing the price", async () => {
+  it("updateGoldStore leaves the price to setGoldStorePrice, even when the name stays the same", async () => {
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.goldStores).toEqual([]))
 
@@ -1135,7 +1135,38 @@ describe("useFinance toast notifications", () => {
       result.current.updateGoldStore("SJC", { name: "SJC", price: "950.000" })
     })
 
-    expect(result.current.goldStores).toEqual([{ name: "SJC", price: "950.000" }])
+    expect(result.current.goldStores).toEqual([{ name: "SJC", price: "935.000" }])
+  })
+
+  it("updateGoldStore keeps a price typed in another tab while the rename box was open", async () => {
+    setStoredFinance({ ...DEFAULT_FINANCE_STATE, goldStores: [{ name: "SJC", price: "935.000" }] })
+    const { result } = renderHook(() => useFinance())
+    await waitFor(() => expect(result.current.goldStores).toHaveLength(1))
+    // Tab khác vừa gõ giá mới: ghi thẳng, chưa bắn sự kiện.
+    window.localStorage.setItem(
+      FINANCE_STORAGE_KEY,
+      JSON.stringify({ ...getStoredFinance(), goldStores: [{ name: "SJC", price: "960.000" }] })
+    )
+
+    act(() => {
+      result.current.updateGoldStore("SJC", { name: "SJC 9999", price: "935.000" })
+    })
+
+    expect(getStoredFinance().goldStores).toEqual([{ name: "SJC 9999", price: "960.000" }])
+  })
+
+  it("updateGoldStore says the store is gone when another tab deleted it", async () => {
+    setStoredFinance({ ...DEFAULT_FINANCE_STATE, goldStores: [{ name: "SJC", price: "935.000" }] })
+    const { result } = renderHook(() => useFinance())
+    await waitFor(() => expect(result.current.goldStores).toHaveLength(1))
+    window.localStorage.setItem(FINANCE_STORAGE_KEY, JSON.stringify({ ...getStoredFinance(), goldStores: [] }))
+
+    act(() => {
+      result.current.updateGoldStore("SJC", { name: "SJC 9999", price: "935.000" })
+    })
+
+    expect(getStoredFinance().goldStores).toEqual([])
+    expect(toast.error).toHaveBeenCalledWith('Không tìm thấy cửa hàng "SJC".')
   })
 
   it("updateGoldStore shows a success toast when the write succeeds", async () => {
