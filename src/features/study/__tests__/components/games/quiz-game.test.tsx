@@ -11,12 +11,18 @@ function vocab(id: string): VocabEntry {
 
 const VOCAB: VocabEntry[] = Array.from({ length: 20 }, (_, i) => vocab(`${i}`))
 
+// Giả lập chuyển tab / khoá màn hình — cùng cách journal-view.test.tsx đè document.visibilityState.
+function setVisibility(state: DocumentVisibilityState) {
+  Object.defineProperty(document, "visibilityState", { value: state, configurable: true })
+}
+
 describe("QuizGame", () => {
   beforeEach(() => {
     vi.useFakeTimers()
   })
 
   afterEach(() => {
+    setVisibility("visible")
     vi.useRealTimers()
   })
 
@@ -201,5 +207,29 @@ describe("QuizGame", () => {
     expect(onFinish).toHaveBeenCalledWith(9, 10, [
       { wordId: correctFirst.id, word: correctFirst.word, correctMeaning: correctFirst.meaning, chosenMeaning: null },
     ])
+  })
+
+  it("stops the countdown while the tab is hidden and picks it up again on return (regression: 2 minutes on another tab timed out every question)", () => {
+    const onFinish = vi.fn()
+    const onWordReviewed = vi.fn()
+    render(<QuizGame vocab={VOCAB} onFinish={onFinish} onWordReviewed={onWordReviewed} />)
+    fireEvent.click(screen.getAllByRole("button")[0]) // đã trả lời câu 1 — câu hết giờ sau đó mới bị chấm
+
+    setVisibility("hidden")
+    act(() => {
+      vi.advanceTimersByTime(120_000)
+    })
+
+    expect(screen.getByText("Câu 2/10", { exact: false })).toBeInTheDocument()
+    expect(screen.getByText("còn 10s")).toBeInTheDocument()
+    expect(onWordReviewed).toHaveBeenCalledTimes(1)
+    expect(onFinish).not.toHaveBeenCalled()
+
+    setVisibility("visible")
+    act(() => {
+      vi.advanceTimersByTime(3_000)
+    })
+
+    expect(screen.getByText("còn 7s")).toBeInTheDocument()
   })
 })

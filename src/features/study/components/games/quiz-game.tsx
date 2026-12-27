@@ -72,6 +72,9 @@ function QuizGame({ vocab, onFinish, onWordReviewed }: QuizGameProps) {
   useEffect(() => {
     if (!questions.length) return
     const id = setInterval(() => {
+      // Tab đang ẩn (chuyển tab, khoá màn hình) thì đứng đồng hồ: trình duyệt vẫn chạy setInterval ở tab nền
+      // (thường ~1 lần/giây — đúng nhịp đếm này), nên trước đây rời tab 2 phút là hết giờ liền cả 10 câu.
+      if (document.visibilityState === "hidden") return
       setSecondsLeft((s) => Math.max(0, s - 1))
     }, 1000)
     return () => clearInterval(id)
