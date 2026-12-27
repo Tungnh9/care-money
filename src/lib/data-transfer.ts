@@ -89,6 +89,10 @@ function readLocalSnapshot(): ExportSnapshot {
 
 // Máy chưa có gì người dùng tự nhập — máy mới, trình duyệt vừa bị xoá dữ liệu, hay vừa "Xoá toàn bộ". Chỉ đếm thứ
 // người dùng nhập: cửa hàng vàng/bạc mặc định, cài đặt hay lịch sử tài sản (tự ghi mỗi ngày mở Tổng quan) không tính.
+// Tiến độ học có tính (như ô đếm của "Xoá toàn bộ"): từ đã chấm ôn thật (lastReviewedAt), điểm cao và chuỗi ngày chơi
+// mini-game — máy chỉ có những thứ này mà bị coi là trống thì Tổng quan mời "Khôi phục dữ liệu", nạp vào là mất hết.
+// Lịch ôn trang Học tự tạo cho từ chưa chấm (lastReviewedAt null) và tick nhiệm vụ hằng ngày (tự về chưa làm mỗi ngày)
+// thì không.
 function isSnapshotEmpty(snapshot: ImportedSnapshot): boolean {
   const { journal, finance, study, budget, work, lifePlan } = snapshot
   return (
@@ -103,6 +107,9 @@ function isSnapshotEmpty(snapshot: ImportedSnapshot): boolean {
     finance.silverSales.length === 0 &&
     finance.invests.length === 0 &&
     study.learned.length === 0 &&
+    !Object.values(study.wordReviews).some((review) => review.lastReviewedAt !== null) &&
+    !Object.values(study.gameHighScores).some((score) => score > 0) &&
+    study.gameStreak.count === 0 &&
     budget.expenses.length === 0 &&
     budget.settlements.length === 0 &&
     !budget.salaries.some((salary) => salary.amount > 0) &&

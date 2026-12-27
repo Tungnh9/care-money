@@ -10,6 +10,7 @@ import { DEFAULT_COLUMNS } from "@/lib/work/board"
 import { DEFAULT_WORK_STATE } from "@/lib/work/work-storage"
 import { DEFAULT_LIFE_PLAN_STATE, type LifePlanState } from "@/lib/life-plan/life-plan-storage"
 import type { LifeNote, LifePlan } from "@/lib/life-plan/types"
+import type { WordReviewState } from "@/lib/study/types"
 import {
   EXPORT_VERSION,
   RESTORE_KEYS,
@@ -893,5 +894,46 @@ describe("isSnapshotEmpty", () => {
     setStoredBudget(DEFAULT_BUDGET_STATE)
 
     expect(isSnapshotEmpty(readLocalSnapshot())).toBe(true)
+  })
+
+  it("counts study progress as data: a word actually reviewed, a game high score or a game streak", () => {
+    // Chỉ bấm "Quên" — không vào "đã học", nhưng là 1 lượt ôn thật.
+    const reviewed: WordReviewState = {
+      wordId: "w1",
+      easeFactor: 2.3,
+      intervalDays: 1,
+      repetitions: 0,
+      dueAt: "2026-12-27",
+      lastReviewedAt: "2026-12-26T08:00:00.000Z",
+    }
+    expect(isSnapshotEmpty({ ...EMPTY, study: { ...DEFAULT_STUDY_STATE, wordReviews: { w1: reviewed } } })).toBe(false)
+    expect(
+      isSnapshotEmpty({
+        ...EMPTY,
+        study: { ...DEFAULT_STUDY_STATE, gameHighScores: { quiz: 0, match: 3, spelling: 0 } },
+      })
+    ).toBe(false)
+    expect(
+      isSnapshotEmpty({
+        ...EMPTY,
+        study: { ...DEFAULT_STUDY_STATE, gameStreak: { count: 1, lastPlayedDayKey: "2026-12-26" } },
+      })
+    ).toBe(false)
+  })
+
+  it("still reads the review schedule the study page seeds on its own, and ticks on the daily tasks, as empty", () => {
+    const seeded: WordReviewState = {
+      wordId: "w1",
+      easeFactor: 2.5,
+      intervalDays: 0,
+      repetitions: 0,
+      dueAt: "2026-12-26",
+      lastReviewedAt: null,
+    }
+    const ticked = DEFAULT_STUDY_STATE.tasks.map((task) => ({ ...task, done: true }))
+    expect(isSnapshotEmpty({ ...EMPTY, study: { ...DEFAULT_STUDY_STATE, wordReviews: { w1: seeded } } })).toBe(true)
+    expect(
+      isSnapshotEmpty({ ...EMPTY, study: { ...DEFAULT_STUDY_STATE, tasks: ticked, tasksDay: "2026-12-26" } })
+    ).toBe(true)
   })
 })
