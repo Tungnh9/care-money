@@ -7,6 +7,7 @@ import { AlertDialog } from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Modal } from "@/components/ui/modal"
+import { MIN_COLUMNS } from "@/lib/work/board"
 import type { WorkColumn } from "@/lib/work/types"
 
 interface ColumnManagerProps {
@@ -26,7 +27,9 @@ const INPUT_CLASS =
 const ICON_BUTTON =
   "grid size-11 flex-none place-items-center rounded-[var(--ob-radius-sm)] text-[var(--ob-color-text-subtle)] hover:bg-[var(--ob-color-surface-sunken)] hover:text-[var(--ob-color-text)] disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:bg-transparent"
 
-// Hộp "Quản lý cột": đổi tên (lưu khi rời ô hoặc Enter), đổi thứ tự, xoá (hỏi lại), thêm cột trước cột cuối.
+// Hộp "Quản lý cột": đổi tên (lưu khi rời ô hoặc Enter), đổi thứ tự, xoá (hỏi lại), thêm cột trước cột cuối. Cột cuối
+// ("đã xong") luôn đứng cuối và không xoá được, bảng giữ ít nhất MIN_COLUMNS cột — nút nào làm khác đi thì bị khoá
+// (board.ts cũng tự từ chối).
 function ColumnManager({
   open,
   onOpenChange,
@@ -66,7 +69,8 @@ function ColumnManager({
           Quản lý cột
         </div>
         <p className="mb-4 text-[13px] leading-[1.5] text-[var(--ob-color-text-subtle)]">
-          Mỗi cột là một ô trên trang. Cột cuối luôn là cột hoàn thành.
+          Mỗi cột là một ô trên trang. Cột cuối là cột hoàn thành: luôn nằm cuối và không xoá được, để việc đã xong giữ
+          đúng ngày xong. Bảng có ít nhất 2 cột.
         </p>
         <ul className="flex flex-col gap-2">
           {columns.map((column, index) => (
@@ -97,7 +101,7 @@ function ColumnManager({
               <button
                 type="button"
                 aria-label={`Đưa cột "${column.title}" lên`}
-                disabled={index === 0}
+                disabled={index === 0 || index === columns.length - 1}
                 onClick={() => onMove(column.id, -1)}
                 className={`${ICON_BUTTON} self-start`}
               >
@@ -106,7 +110,7 @@ function ColumnManager({
               <button
                 type="button"
                 aria-label={`Đưa cột "${column.title}" xuống`}
-                disabled={index === columns.length - 1}
+                disabled={index >= columns.length - 2}
                 onClick={() => onMove(column.id, 1)}
                 className={`${ICON_BUTTON} self-start`}
               >
@@ -115,7 +119,7 @@ function ColumnManager({
               <button
                 type="button"
                 aria-label={`Xoá cột "${column.title}"`}
-                disabled={columns.length <= 1}
+                disabled={index === columns.length - 1 || columns.length <= MIN_COLUMNS}
                 onClick={() => {
                   setRemovingId(column.id)
                   onOpenChange(false)
@@ -168,9 +172,6 @@ function ColumnManager({
             <>
               Xoá cột &quot;<strong>{removing.title}</strong>&quot;.
               {removingCount ? ` ${removingCount} việc trong cột sẽ chuyển sang cột "${remaining[0]?.title}".` : ""}
-              {removing.id === last?.id && remaining.length
-                ? ` Cột "${remaining[remaining.length - 1].title}" sẽ thành cột hoàn thành — việc trong đó được tính là đã xong.`
-                : ""}
             </>
           ) : null
         }

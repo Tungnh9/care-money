@@ -4,7 +4,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react"
 import { DEFAULT_COLUMNS } from "@/lib/work/board"
 import { ColumnManager } from "../../components/column-manager"
 
-function renderManager() {
+function renderManager(columns = DEFAULT_COLUMNS) {
   const props = {
     onOpenChange: vi.fn(),
     onAdd: vi.fn(),
@@ -12,7 +12,7 @@ function renderManager() {
     onMove: vi.fn(),
     onRemove: vi.fn(),
   }
-  render(<ColumnManager open columns={DEFAULT_COLUMNS} taskCounts={new Map([[2, 4]])} {...props} />)
+  render(<ColumnManager open columns={columns} taskCounts={new Map([[2, 4]])} {...props} />)
   return props
 }
 
@@ -30,13 +30,34 @@ describe("ColumnManager", () => {
     expect(onRename).toHaveBeenCalledWith(2, "Đang code")
   })
 
-  it("moves a column up or down, but not past either end", () => {
+  it("moves the columns before the done column, but never the done column nor a column into its place", () => {
     const { onMove } = renderManager()
 
     expect(screen.getByRole("button", { name: 'Đưa cột "Bắt đầu" lên' })).toBeDisabled()
+    expect(screen.getByRole("button", { name: 'Đưa cột "Đang làm" xuống' })).toBeDisabled()
+    expect(screen.getByRole("button", { name: 'Đưa cột "Hoàn thành" lên' })).toBeDisabled()
     expect(screen.getByRole("button", { name: 'Đưa cột "Hoàn thành" xuống' })).toBeDisabled()
-    fireEvent.click(screen.getByRole("button", { name: 'Đưa cột "Đang làm" xuống' }))
-    expect(onMove).toHaveBeenCalledWith(2, 1)
+    fireEvent.click(screen.getByRole("button", { name: 'Đưa cột "Bắt đầu" xuống' }))
+    fireEvent.click(screen.getByRole("button", { name: 'Đưa cột "Đang làm" lên' }))
+    expect(onMove.mock.calls).toEqual([
+      [1, 1],
+      [2, -1],
+    ])
+  })
+
+  it("never deletes the done column, and says why", () => {
+    renderManager()
+
+    expect(screen.getByRole("button", { name: 'Xoá cột "Hoàn thành"' })).toBeDisabled()
+    expect(screen.getByRole("button", { name: 'Xoá cột "Bắt đầu"' })).toBeEnabled()
+    expect(screen.getByText(/Cột cuối là cột hoàn thành: luôn nằm cuối và không xoá được/)).toBeInTheDocument()
+  })
+
+  it("deletes no column of a board that has only 2", () => {
+    renderManager([DEFAULT_COLUMNS[0], DEFAULT_COLUMNS[2]])
+
+    expect(screen.getByRole("button", { name: 'Xoá cột "Bắt đầu"' })).toBeDisabled()
+    expect(screen.getByRole("button", { name: 'Xoá cột "Hoàn thành"' })).toBeDisabled()
   })
 
   it("asks before deleting a column and says where its tasks go", () => {
