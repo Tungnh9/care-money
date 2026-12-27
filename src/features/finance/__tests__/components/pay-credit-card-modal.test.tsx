@@ -28,7 +28,7 @@ describe("PayCreditCardModal", () => {
   })
 
   it("records the payment and closes on Lưu", () => {
-    const onPay = vi.fn()
+    const onPay = vi.fn(() => true)
     const onOpenChange = vi.fn()
     render(<PayCreditCardModal card={CARD} onOpenChange={onOpenChange} onPay={onPay} />)
 
@@ -39,6 +39,17 @@ describe("PayCreditCardModal", () => {
 
     expect(onPay).toHaveBeenCalledWith(CARD.name, 1_000_000)
     expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it("stays open with the amount kept when the payment is refused", () => {
+    const onOpenChange = vi.fn()
+    render(<PayCreditCardModal card={CARD} onOpenChange={onOpenChange} onPay={vi.fn(() => false)} />)
+
+    fireEvent.change(screen.getByLabelText("Số tiền trả", { exact: false }), { target: { value: "9000000" } })
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }))
+
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(screen.getByLabelText("Số tiền trả", { exact: false })).toHaveValue("9.000.000")
   })
 
   it("closes without recording a payment on Huỷ", () => {

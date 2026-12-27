@@ -118,6 +118,24 @@ describe("CreditCardsTab", () => {
     expect(onPayCard).toHaveBeenCalledWith(CARD.name, 1_000_000)
   })
 
+  it("keeps the payment form open when the payment is refused", () => {
+    render(
+      <CreditCardsTab
+        cards={[CARD]}
+        onAddCard={vi.fn()}
+        onPayCard={vi.fn(() => false)}
+        onUpdateCard={vi.fn()}
+        onRemoveCard={vi.fn()}
+      />
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "Ghi một lần trả" }))
+    fireEvent.change(screen.getByLabelText("Số tiền trả", { exact: false }), { target: { value: "9000000" } })
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }))
+
+    expect(screen.getByLabelText("Số tiền trả", { exact: false })).toBeInTheDocument()
+  })
+
   it("closes the payment form without calling onPayCard when Huỷ is clicked", () => {
     const onPayCard = vi.fn()
     render(

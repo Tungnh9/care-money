@@ -19,7 +19,7 @@ import type { CreditCard } from "@/lib/finance/types"
 interface CreditCardsTabProps {
   cards: CreditCard[]
   onAddCard: (card: CreditCard) => void
-  onPayCard: (name: string, amount: number) => void
+  onPayCard: (name: string, amount: number) => boolean
   onUpdateCard: (originalName: string, card: CreditCard, balanceEdited: boolean) => void
   onRemoveCard: (name: string) => void
 }
@@ -122,8 +122,9 @@ function CreditCardsTab({ cards, onAddCard, onPayCard, onUpdateCard, onRemoveCar
         card={cards.find((c) => c.name === payCard) ?? null}
         onOpenChange={(open) => !open && setPayCard("")}
         onPay={(name, amount) => {
-          onPayCard(name, amount)
-          setPayCard("")
+          const paid = onPayCard(name, amount)
+          if (paid) setPayCard("")
+          return paid
         }}
       />
       <EditCreditCardModal

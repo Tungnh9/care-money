@@ -3,10 +3,12 @@
 import { useCallback, useEffect, useState } from "react"
 
 import {
+  applyCardBalanceDelta,
   DEFAULT_FINANCE_STATE,
   FINANCE_STORAGE_KEY,
   getStoredFinance,
   setStoredFinance,
+  type ApplyCardBalanceDeltaResult,
   type FinanceState,
 } from "@/lib/finance/finance-storage"
 import {
@@ -30,6 +32,8 @@ import type {
   SilverPurchase,
 } from "@/lib/finance/types"
 import { toast } from "sonner"
+import { useMoneyVisibility } from "@/components/money-visibility-provider"
+import { formatMoney } from "@/lib/format"
 import { getCarGoalFundName, setCarGoalFundName } from "@/lib/goals/car-goal-storage"
 import { detachCardFromExpenses, renameCardInExpenses, renameFundInSettlements } from "@/lib/budget/budget-storage"
 import { MAX_BUDGET_AMOUNT } from "@/lib/budget/budget-calculations"
@@ -495,6 +499,7 @@ function useMetalActions<P extends MetalPurchaseBase>(lens: MetalLens<P>, persis
 function useFinance() {
   const [state, setState] = useState<FinanceState>(DEFAULT_FINANCE_STATE)
   const [hydrated, setHydrated] = useState(false)
+  const { hidden } = useMoneyVisibility()
 
   useEffect(() => {
     // localStorage không có lúc SSR, chỉ đọc được thật sau khi mount trên client.
@@ -633,22 +638,35 @@ function useFinance() {
     [persist]
   )
 
+  // Trừ nợ qua applyCardBalanceDelta (đọc tươi): trả quá dư nợ thì từ chối, không âm thầm kẹp về 0 (số đã trả thật
+  // không khớp số ghi); dư nợ âm từ file nhập giữ nguyên; thẻ vừa bị xoá ở tab khác thì báo, không báo thành công giả.
   const payCard = useCallback(
-    (name: string, amount: number) => {
-      const current = getStoredFinance()
+    (name: string, amount: number): boolean => {
+      if (!Number.isFinite(amount) || amount <= 0) {
+        toast.error("Số tiền trả phải lớn hơn 0.")
+        return false
+      }
+      let result: ApplyCardBalanceDeltaResult
       try {
-        persist({
-          ...current,
-          cards: current.cards.map((card) =>
-            card.name === name ? { ...card, balance: Math.max(card.balance - amount, 0) } : card
-          ),
-        })
-        toast.success(`Đã ghi nhận thanh toán cho thẻ "${name}"`)
+        result = applyCardBalanceDelta(name, -amount)
       } catch {
         toast.error("Không thể ghi nhận thanh toán. Vui lòng thử lại.")
+        return false
       }
+      if (!result.ok) {
+        toast.error(
+          result.reason === "insufficient-debt"
+            ? `Thẻ "${name}" chỉ còn nợ ${formatMoney(result.balance, hidden)}.`
+            : result.reason === "card-not-found"
+              ? `Không tìm thấy thẻ "${name}".`
+              : "Số tiền trả phải lớn hơn 0."
+        )
+        return false
+      }
+      toast.success(`Đã ghi nhận thanh toán cho thẻ "${name}"`)
+      return true
     },
-    [persist]
+    [hidden]
   )
 
   // Khoản chi gắn thẻ lưu TÊN thẻ trong budget-data, nên đổi tên/xoá thẻ ghi 2 key: finance-data trước,

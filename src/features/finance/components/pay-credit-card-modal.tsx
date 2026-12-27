@@ -12,7 +12,8 @@ import type { CreditCard } from "@/lib/finance/types"
 interface PayCreditCardModalProps {
   card: CreditCard | null
   onOpenChange: (open: boolean) => void
-  onPay: (name: string, amount: number) => void
+  // true khi đã ghi — hộp chỉ đóng khi đó; bị từ chối (vd. trả quá dư nợ) thì giữ số vừa gõ để sửa.
+  onPay: (name: string, amount: number) => boolean
 }
 
 function PayCreditCardModal({ card, onOpenChange, onPay }: PayCreditCardModalProps) {
@@ -33,8 +34,7 @@ function PayCreditCardModal({ card, onOpenChange, onPay }: PayCreditCardModalPro
   const currentName = card.name
 
   function handlePay() {
-    onPay(currentName, Number(amount) || 0)
-    onOpenChange(false)
+    if (onPay(currentName, Number(amount) || 0)) onOpenChange(false)
   }
 
   return (

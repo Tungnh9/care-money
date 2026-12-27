@@ -198,22 +198,26 @@ describe("useFinance", () => {
     expect(result.current.cards[0].balance).toBe(2_000_000)
   })
 
-  it("payCard reduces the matching card's balance and never goes below zero", async () => {
+  it("payCard lowers the debt and refuses a payment larger than the debt instead of dropping the rest", async () => {
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.cards).toEqual([]))
 
     act(() => {
       result.current.addCard({ name: "Thẻ A", balance: 2_000_000, min: 200_000, limit: 10_000_000, due: "15" })
     })
+    let paid: boolean | undefined
     act(() => {
-      result.current.payCard("Thẻ A", 500_000)
+      paid = result.current.payCard("Thẻ A", 500_000)
     })
+    expect(paid).toBe(true)
     expect(result.current.cards[0].balance).toBe(1_500_000)
 
     act(() => {
-      result.current.payCard("Thẻ A", 10_000_000)
+      paid = result.current.payCard("Thẻ A", 10_000_000)
     })
-    expect(result.current.cards[0].balance).toBe(0)
+    expect(paid).toBe(false)
+    expect(result.current.cards[0].balance).toBe(1_500_000)
+    expect(toast.error).toHaveBeenCalledWith('Thẻ "Thẻ A" chỉ còn nợ 1.500.000 ₫.')
   })
 
   it("updateCard replaces the matching card's fields, keyed by its original name", async () => {
@@ -2658,5 +2662,62 @@ describe("useFinance — Sửa quỹ giữ số dư vừa đổi ở nơi khác"
     })
 
     expect(getStoredFinance().savings[0].amount).toBe(4_000_000)
+  })
+})
+
+describe("useFinance — trả nợ thẻ", () => {
+  const VISA = { name: "Visa", balance: 2_000_000, min: 0, limit: 50_000_000, due: "15" }
+
+  function run<T>(fn: () => T): T {
+    let out: T | undefined
+    act(() => {
+      out = fn()
+    })
+    return out as T
+  }
+
+  async function renderFinance() {
+    const { result } = renderHook(() => useFinance())
+    await waitFor(() => expect(result.current.hydrated).toBe(true))
+    return result
+  }
+
+  beforeEach(() => {
+    window.localStorage.clear()
+    vi.clearAllMocks()
+    setStoredFinance({ ...DEFAULT_FINANCE_STATE, cards: [VISA] })
+  })
+
+  it("refuses to pay a card deleted in another tab instead of reporting success", async () => {
+    const result = await renderFinance()
+    // Tab khác vừa xoá thẻ: ghi thẳng, chưa bắn sự kiện — hộp "Ghi một lần trả" ở tab này vẫn mở.
+    window.localStorage.setItem(FINANCE_STORAGE_KEY, JSON.stringify({ ...getStoredFinance(), cards: [] }))
+
+    expect(run(() => result.current.payCard("Visa", 500_000))).toBe(false)
+
+    expect(getStoredFinance().cards).toEqual([])
+    expect(toast.error).toHaveBeenCalledWith('Không tìm thấy thẻ "Visa".')
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it("keeps a negative imported debt instead of raising it to 0", async () => {
+    setStoredFinance({ ...DEFAULT_FINANCE_STATE, cards: [{ ...VISA, balance: -300_000 }] })
+    const result = await renderFinance()
+
+    expect(run(() => result.current.payCard("Visa", 100_000))).toBe(false)
+
+    expect(getStoredFinance().cards[0].balance).toBe(-300_000)
+    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Thẻ "Visa" chỉ còn nợ'))
+  })
+
+  it("refuses a payment that is not a positive number", async () => {
+    const result = await renderFinance()
+
+    expect(run(() => result.current.payCard("Visa", 0))).toBe(false)
+    expect(run(() => result.current.payCard("Visa", NaN))).toBe(false)
+
+    expect(getStoredFinance().cards[0].balance).toBe(2_000_000)
+    expect(toast.error).toHaveBeenCalledWith("Số tiền trả phải lớn hơn 0.")
+    expect(toast.success).not.toHaveBeenCalled()
   })
 })
