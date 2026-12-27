@@ -19,7 +19,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useMoneyVisibility } from "@/components/money-visibility-provider"
 import { ActionTooltip } from "@/components/ob/action-tooltip"
 import { formatMoney } from "@/lib/format"
-import { formatDayKey } from "@/lib/date"
+import { formatDayKey, formatDayKeyWithYear, monthKeyFromDayKey } from "@/lib/date"
 import { cn } from "@/lib/utils"
 import {
   countedAmount,
@@ -63,6 +63,10 @@ const DAY_TONES = [
   },
 ]
 
+// Số nhóm ngày vẽ mỗi lần: mốc "Tất cả" có thể là hàng nghìn khoản — vẽ dần qua nút "Xem thêm" thay vì vẽ hết 1 lần.
+// 31 = 1 tháng đủ ngày, nên mốc mặc định "Tháng này" không bao giờ có nút này.
+const DAY_PAGE = 31
+
 // Nút mở menu chọn mốc thời gian và nút "Nhãn" trên thanh lọc: viền như nút outline, cỡ nhỏ.
 const FILTER_BUTTON = buttonVariants({ variant: "outline", size: "sm" })
 
@@ -73,7 +77,8 @@ const TAG_CHIP =
 interface ExpenseListCardProps {
   // MỌI khoản chi, không chỉ tháng này — thẻ tự lọc theo mốc thời gian (mặc định "Tháng này").
   expenses: Expense[]
-  // Tháng đang chạy (YYYY-MM): các mốc thời gian tính theo tháng này.
+  // Tháng đang chạy (YYYY-MM): các mốc thời gian tính theo tháng này; chỉ khoản của tháng này có nút Sửa/Xoá; ngày khác
+  // năm của tháng này thì ghi kèm năm.
   currentMonth: string
   // Các lần tất toán bấm trong tháng — chỉ để vẽ khối "Chốt sổ" ở đầu danh sách, KHÔNG phải khoản chi:
   // không đi qua groupExpensesByDay nên không vào tổng ngày, "· N khoản" hay các biểu đồ.
@@ -100,6 +105,10 @@ function ExpenseListCard({
   const filtered = !isDefaultFilter(filter)
   const matched = filterExpenses(expenses, filter, currentMonth)
   const days = groupExpensesByDay(matched)
+  const [visibleDays, setVisibleDays] = useState(DAY_PAGE)
+  const shownDays = days.slice(0, visibleDays)
+  const currentYear = currentMonth.slice(0, 4)
+  const listsPastMonths = matched.some((e) => monthKeyFromDayKey(e.dayKey) !== currentMonth)
   // Cùng cách tính với tổng ngày: khoản quẹt thẻ là 1 khoản nhưng tính 0 vào "đã chi".
   const matchedSpent = matched.reduce((sum, e) => sum + countedAmount(e), 0)
   // Chưa từng ghi khoản chi nào thì thanh lọc không có gì để lọc — thẻ y như trước. Vẫn hiện khi đang lọc để còn
@@ -116,9 +125,10 @@ function ExpenseListCard({
   // Keyed by dayKey (not index) so a day keeps its open/closed state when a newer day is added above it.
   const [openDays, setOpenDays] = useState<Record<string, boolean>>({})
 
-  // Đổi bộ lọc là ra 1 danh sách khác: bỏ các ngày đã tự đóng/mở của danh sách cũ, về lại mặc định.
+  // Đổi bộ lọc là ra 1 danh sách khác: về lại trang đầu, bỏ các ngày đã tự đóng/mở của danh sách cũ.
   function changeFilter(next: ExpenseFilter) {
     setFilter(next)
+    setVisibleDays(DAY_PAGE)
     setOpenDays({})
   }
 
@@ -218,6 +228,13 @@ function ExpenseListCard({
           </Button>
         </div>
       ) : null}
+      {/* Khoản chi luôn ghi vào hôm nay và tháng đã qua chỉ còn đổi được qua tất toán (xem unsettledPastMonths): sửa
+          hay xoá 1 khoản cũ sẽ làm lệch tháng đã tất toán và đổi nợ thẻ của 1 lần quẹt đã cũ. */}
+      {listsPastMonths ? (
+        <p className="mt-1 text-[12.5px] text-[var(--ob-color-text-subtle)]">
+          Khoản chi của các tháng đã qua chỉ để xem, không sửa hay xoá được.
+        </p>
+      ) : null}
       <div>
         {/* "Chốt sổ" và "Vàng/bạc tháng này" thuộc riêng tháng này, không phải khoản chi: đang lọc thì ẩn để danh
             sách chỉ còn đúng các khoản khớp bộ lọc. */}
@@ -227,9 +244,10 @@ function ExpenseListCard({
             <MetalMonthBlock items={metalMoves} />
           </>
         )}
-        {days.map((day, dayIdx) => {
+        {shownDays.map((day, dayIdx) => {
           const tone = DAY_TONES[dayIdx % DAY_TONES.length]
           const expanded = openDays[day.dayKey] ?? (openAllDays || dayIdx === 0)
+          const editable = monthKeyFromDayKey(day.dayKey) === currentMonth
 
           return (
             <div key={day.dayKey}>
@@ -253,7 +271,8 @@ function ExpenseListCard({
                       expanded && "rotate-180"
                     )}
                   />
-                  {formatDayKey(day.dayKey)}
+                  {/* Năm nay ghi gọn như cũ; ngày của năm khác (mốc "Tất cả") kèm năm cho khỏi lẫn. */}
+                  {day.dayKey.slice(0, 4) === currentYear ? formatDayKey(day.dayKey) : formatDayKeyWithYear(day.dayKey)}
                   <span
                     aria-hidden={expanded}
                     className={cn(
@@ -325,28 +344,30 @@ function ExpenseListCard({
                             )}
                           </div>
                         </div>
-                        <div className="flex flex-none items-center">
-                          <ActionTooltip label="Sửa">
-                            <button
-                              type="button"
-                              aria-label={`Sửa khoản chi ${e.tag?.label ?? UNTAGGED_LABEL}`}
-                              onClick={() => onEdit(e)}
-                              className="flex size-9 flex-none items-center justify-center rounded-[var(--ob-radius-sm)] text-[var(--ob-color-text-subtle)] transition-colors duration-[var(--ob-dur-fast)] ease-[var(--ob-ease-out)] hover:text-[var(--ob-color-action)]"
-                            >
-                              <Pencil size={17} />
-                            </button>
-                          </ActionTooltip>
-                          <ActionTooltip label="Xoá">
-                            <button
-                              type="button"
-                              aria-label={`Xoá khoản chi ${e.tag?.label ?? UNTAGGED_LABEL}`}
-                              onClick={() => setDeletingSnapshot(e)}
-                              className="flex size-9 flex-none items-center justify-center rounded-[var(--ob-radius-sm)] text-[var(--ob-color-text-subtle)] transition-colors duration-[var(--ob-dur-fast)] ease-[var(--ob-ease-out)] hover:text-[var(--ob-color-expense)]"
-                            >
-                              <Trash2 size={17} />
-                            </button>
-                          </ActionTooltip>
-                        </div>
+                        {editable ? (
+                          <div className="flex flex-none items-center">
+                            <ActionTooltip label="Sửa">
+                              <button
+                                type="button"
+                                aria-label={`Sửa khoản chi ${e.tag?.label ?? UNTAGGED_LABEL}`}
+                                onClick={() => onEdit(e)}
+                                className="flex size-9 flex-none items-center justify-center rounded-[var(--ob-radius-sm)] text-[var(--ob-color-text-subtle)] transition-colors duration-[var(--ob-dur-fast)] ease-[var(--ob-ease-out)] hover:text-[var(--ob-color-action)]"
+                              >
+                                <Pencil size={17} />
+                              </button>
+                            </ActionTooltip>
+                            <ActionTooltip label="Xoá">
+                              <button
+                                type="button"
+                                aria-label={`Xoá khoản chi ${e.tag?.label ?? UNTAGGED_LABEL}`}
+                                onClick={() => setDeletingSnapshot(e)}
+                                className="flex size-9 flex-none items-center justify-center rounded-[var(--ob-radius-sm)] text-[var(--ob-color-text-subtle)] transition-colors duration-[var(--ob-dur-fast)] ease-[var(--ob-ease-out)] hover:text-[var(--ob-color-expense)]"
+                              >
+                                <Trash2 size={17} />
+                              </button>
+                            </ActionTooltip>
+                          </div>
+                        ) : null}
                       </div>
                     )
                   })}
@@ -355,6 +376,17 @@ function ExpenseListCard({
             </div>
           )
         })}
+        {days.length > visibleDays ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            type="button"
+            className="mt-3"
+            onClick={() => setVisibleDays((count) => count + DAY_PAGE)}
+          >
+            {`Xem thêm ${Math.min(DAY_PAGE, days.length - visibleDays)} ngày`}
+          </Button>
+        ) : null}
         {!matched.length ? (
           <p
             className={cn(

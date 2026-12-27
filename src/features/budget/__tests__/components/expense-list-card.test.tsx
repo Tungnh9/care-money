@@ -6,6 +6,7 @@ import { MoneyVisibilityProvider } from "@/components/money-visibility-provider"
 import { ExpenseListCard } from "../../components/expense-list-card"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { formatMoney } from "@/lib/format"
+import { shiftDay } from "@/lib/date"
 import {
   UNTAGGED_EMOJI,
   UNTAGGED_LABEL,
@@ -1102,6 +1103,83 @@ describe("ExpenseListCard", () => {
       expect(screen.getByRole("searchbox", { name: "Tìm khoản chi" })).toHaveValue("")
       expect(screen.getByRole("button", { name: "Nhãn" })).toBeInTheDocument()
       expect(screen.getAllByTestId("expense-day-header")).toHaveLength(3)
+    })
+  })
+
+  describe("tháng đã qua", () => {
+    const AUGUST: Expense = { id: 3, dayKey: "2026-08-20", amount: 120_000, tag: null, note: "Sửa xe" }
+    const LAST_YEAR: Expense = { id: 4, dayKey: "2025-12-30", amount: 80_000, tag: null, note: "Quà Tết" }
+    const READ_ONLY_NOTE = "Khoản chi của các tháng đã qua chỉ để xem, không sửa hay xoá được."
+
+    it("offers no edit or delete on an expense outside this month, and says why", async () => {
+      render(
+        <ExpenseListCard currentMonth="2026-09" expenses={[...EXPENSES, AUGUST]} onRemove={vi.fn()} onEdit={vi.fn()} />
+      )
+
+      await pickRange("3 tháng gần nhất")
+      expandAllDays()
+
+      const rows = screen.getAllByTestId("expense-row")
+      expect(rows).toHaveLength(3)
+      expect(within(rows[0]).getByRole("button", { name: "Sửa khoản chi Mua sắm" })).toBeInTheDocument()
+      expect(within(rows[1]).getByRole("button", { name: "Xoá khoản chi Không gắn thẻ" })).toBeInTheDocument()
+      expect(rows[2]).toHaveTextContent("Sửa xe")
+      expect(within(rows[2]).queryAllByRole("button")).toHaveLength(0)
+      expect(screen.getByText(READ_ONLY_NOTE)).toBeInTheDocument()
+    })
+
+    it("says nothing about read-only expenses while the list holds only this month", () => {
+      render(
+        <ExpenseListCard currentMonth="2026-09" expenses={[...EXPENSES, AUGUST]} onRemove={vi.fn()} onEdit={vi.fn()} />
+      )
+
+      search("tien nha")
+
+      expect(screen.getByTestId("expense-row")).toHaveTextContent("Tiền nhà")
+      expect(screen.queryByText(READ_ONLY_NOTE)).not.toBeInTheDocument()
+    })
+
+    it("adds the year to a day from another year only", async () => {
+      render(
+        <ExpenseListCard
+          currentMonth="2026-09"
+          expenses={[...EXPENSES, LAST_YEAR]}
+          onRemove={vi.fn()}
+          onEdit={vi.fn()}
+        />
+      )
+
+      await pickRange("Tất cả")
+
+      const headers = screen.getAllByTestId("expense-day-header")
+      expect(headers[0]).toHaveTextContent("02/09")
+      expect(headers[0]).not.toHaveTextContent("02/09/2026")
+      expect(headers[2]).toHaveTextContent("30/12/2025")
+    })
+
+    it("draws 31 days at a time, with Xem thêm for the rest, back to 31 when the filter changes", async () => {
+      // 40 ngày liền nhau, mỗi ngày 1 khoản: 30/09 lùi về 22/08.
+      const many: Expense[] = Array.from({ length: 40 }, (_, i) => ({
+        id: i + 1,
+        dayKey: shiftDay("2026-09-30", -i),
+        amount: 1_000,
+        tag: null,
+      }))
+      render(<ExpenseListCard currentMonth="2026-09" expenses={many} onRemove={vi.fn()} onEdit={vi.fn()} />)
+      expect(screen.getAllByTestId("expense-day-header")).toHaveLength(30)
+      expect(screen.queryByRole("button", { name: /^Xem thêm/ })).not.toBeInTheDocument()
+
+      await pickRange("Tất cả")
+      expect(screen.getAllByTestId("expense-day-header")).toHaveLength(31)
+      // Dòng kết quả vẫn đếm mọi khoản khớp, không chỉ phần đang vẽ.
+      expect(screen.getByTestId("expense-filter-result")).toHaveTextContent(`40 khoản · đã chi ${formatMoney(40_000)}`)
+
+      fireEvent.click(screen.getByRole("button", { name: "Xem thêm 9 ngày" }))
+      expect(screen.getAllByTestId("expense-day-header")).toHaveLength(40)
+      expect(screen.queryByRole("button", { name: /^Xem thêm/ })).not.toBeInTheDocument()
+
+      await pickRange("3 tháng gần nhất")
+      expect(screen.getAllByTestId("expense-day-header")).toHaveLength(31)
     })
   })
 })
