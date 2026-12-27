@@ -289,6 +289,66 @@ describe("useLifePlan — ghi chép", () => {
     expect(getStoredLifePlan().notes).toEqual([])
   })
 
+  it("updateNote keeps a photo another tab added to the note while the form was open", async () => {
+    const [kept, added] = photos(2)
+    seed({ notes: [storedNote({ id: 1, images: [kept] })] })
+    const { result } = await renderLifePlan()
+    // Tab khác vừa thêm 1 ảnh vào chính ghi chép này — ghi thẳng, chưa kịp đọc lại.
+    window.localStorage.setItem(
+      LIFE_PLAN_STORAGE_KEY,
+      JSON.stringify({ notes: [storedNote({ id: 1, images: [kept, added] })], plans: [] })
+    )
+
+    let ok = false
+    act(() => {
+      ok = result.current.updateNote(1, { ...NOTE_INPUT, images: [kept] }, [kept.id])
+    })
+
+    expect(ok).toBe(true)
+    expect(getStoredLifePlan().notes[0]).toMatchObject({ title: "Đi xem nhà", images: [kept, added] })
+  })
+
+  it("updateNote drops the photos removed here, adds the ones uploaded here, and never writes back one removed elsewhere", async () => {
+    const [a, b, c, uploaded] = photos(4)
+    seed({ notes: [storedNote({ id: 1, images: [a, b, c] })] })
+    const { result } = await renderLifePlan()
+    // Tab khác vừa bỏ ảnh b (và đã xoá nó trên Cloudinary).
+    window.localStorage.setItem(
+      LIFE_PLAN_STORAGE_KEY,
+      JSON.stringify({ notes: [storedNote({ id: 1, images: [a, c] })], plans: [] })
+    )
+
+    act(() => {
+      // Form mở lúc ghi chép còn a, b, c: bỏ c, tải lên 1 ảnh mới.
+      result.current.updateNote(1, { ...NOTE_INPUT, images: [a, b, uploaded] }, [a.id, b.id, c.id])
+    })
+
+    expect(getStoredLifePlan().notes[0].images).toEqual([a, uploaded])
+  })
+
+  it("updateNote refuses when the photos added elsewhere and here together pass 10, keeping the note as stored", async () => {
+    const all = photos(11)
+    seed({ notes: [storedNote({ id: 1, images: all.slice(0, 5) })] })
+    const { result } = await renderLifePlan()
+    const elsewhere = storedNote({ id: 1, images: all.slice(0, 6) })
+    window.localStorage.setItem(LIFE_PLAN_STORAGE_KEY, JSON.stringify({ notes: [elsewhere], plans: [] }))
+
+    let ok = true
+    act(() => {
+      ok = result.current.updateNote(
+        1,
+        { ...NOTE_INPUT, images: [...all.slice(0, 5), ...all.slice(6)] },
+        all.slice(0, 5).map((image) => image.id)
+      )
+    })
+
+    expect(ok).toBe(false)
+    expect(errorMessages()).toEqual([
+      "Ghi chép này vừa có thêm ảnh ở nơi khác — gộp lại là quá 10 ảnh. Huỷ, mở lại ghi chép rồi bỏ bớt ảnh.",
+    ])
+    expect(getStoredLifePlan().notes).toEqual([elsewhere])
+  })
+
   it("removeNote deletes the note and hands it back so its photos can be deleted too", async () => {
     const withPhotos = storedNote({ id: 1, images: [PHOTO], planId: 3 })
     seed({ notes: [withPhotos, storedNote({ id: 2 })], plans: [storedPlan({ id: 3 })] })

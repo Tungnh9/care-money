@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { dayKey, formatDayInput } from "@/lib/date"
 import { buildTimeline, imageBytesUsed, unusedImageIds } from "@/lib/life-plan/life-plan-calculations"
-import type { LifeNote, LifePlan, LifePlanImage as LifePlanImageData } from "@/lib/life-plan/types"
+import type { LifeNote, LifeNoteInput, LifePlan, LifePlanImage as LifePlanImageData } from "@/lib/life-plan/types"
 import { useLifePlan } from "@/lib/life-plan/use-life-plan"
 import { getSyncSecret } from "@/lib/sync-secret-storage"
 import { usePhotoLock } from "../hooks/use-photo-lock"
@@ -76,6 +76,14 @@ function LifePlanView() {
     : filteredPlan
       ? `Chưa có ghi chép nào gắn với kế hoạch "${filteredPlan.title}".`
       : EMPTY
+
+  // Sửa ghi chép: gửi kèm mã ảnh của ghi chép lúc mở form, để updateNote gộp với ảnh nơi khác vừa thêm/bỏ.
+  function submitNote(input: LifeNoteInput): boolean {
+    const note = noteForm?.note
+    if (!note) return lifePlan.addNote(input)
+    const baseImageIds = note.images.map((image) => image.id)
+    return lifePlan.updateNote(note.id, input, baseImageIds)
+  }
 
   function openNoteForm(note: LifeNote | null) {
     // Lần trước không hỏi được server ảnh (mất mạng…): hỏi lại, để nút thêm ảnh không khoá mãi tới khi tải lại trang.
@@ -160,7 +168,7 @@ function LifePlanView() {
           plans={plans}
           today={today}
           photoLockReasons={photoLock.reasons}
-          onSubmit={(input) => (noteForm.note ? lifePlan.updateNote(noteForm.note.id, input) : lifePlan.addNote(input))}
+          onSubmit={submitNote}
           onClose={() => setNoteForm(null)}
         />
       ) : null}

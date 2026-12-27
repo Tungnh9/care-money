@@ -17,7 +17,14 @@ import {
   withoutPlan,
   type LifePlanState,
 } from "@/lib/life-plan/life-plan-storage"
-import type { LifeNote, LifeNoteInput, LifePlan, LifePlanInput, LifePlanStatus } from "@/lib/life-plan/types"
+import type {
+  LifeNote,
+  LifeNoteInput,
+  LifePlan,
+  LifePlanImage,
+  LifePlanInput,
+  LifePlanStatus,
+} from "@/lib/life-plan/types"
 
 // Câu báo khi dữ liệu nhập không lưu được, null khi hợp lệ. Form đã tự kiểm — đây là chốt chặn cuối để storage
 // không bao giờ nhận 1 ghi chép hay kế hoạch mà dòng thời gian không đặt được.
@@ -47,6 +54,20 @@ function noteRecord(id: number, input: LifeNoteInput, plans: LifePlan[]): LifeNo
   const images = input.images.map(({ id: imageId, bytes, width, height }) => ({ id: imageId, bytes, width, height }))
   const linked = planId !== undefined && plans.some((plan) => plan.id === planId)
   return { id, day, title, content: input.content.trim(), images, ...(linked ? { planId } : {}) }
+}
+
+// Ảnh của ghi chép sau khi sửa, gộp 3 chiều: `baseIds` = ảnh lúc mở form, `ours` = ảnh form gửi (ảnh giữ lại + ảnh
+// vừa tải lên), `theirs` = ảnh trong bản đọc tươi. Trong lúc form mở, nơi khác (tab khác, nhập file) có thể đã thêm
+// hay bỏ ảnh của chính ghi chép này: ảnh nơi khác thêm được giữ (ghi đè là gỡ mất 1 ảnh đã nằm trên Cloudinary), ảnh
+// nơi khác bỏ (đã bị xoá trên Cloudinary) không được ghi trả lại. Không ai đổi gì thì kết quả đúng bằng `ours`.
+function mergeImages(baseIds: string[], ours: LifePlanImage[], theirs: LifePlanImage[]): LifePlanImage[] {
+  const base = new Set(baseIds)
+  const ourIds = new Set(ours.map((image) => image.id))
+  const theirIds = new Set(theirs.map((image) => image.id))
+  return [
+    ...theirs.filter((image) => !base.has(image.id) || ourIds.has(image.id)),
+    ...ours.filter((image) => !base.has(image.id) && !theirIds.has(image.id)),
+  ]
 }
 
 // Đã đạt thì có ngày đạt: giữ ngày cũ nếu kế hoạch vốn đã đạt (sửa tên 1 kế hoạch đã đạt không dời nó trên dòng
@@ -120,21 +141,31 @@ function useLifePlan() {
     [persist]
   )
 
+  // `baseImageIds`: mã ảnh của ghi chép lúc mở form sửa. Có thì ảnh form gửi được gộp với bản đọc tươi (mergeImages);
+  // không có thì `input.images` là toàn bộ ảnh mới của ghi chép.
   const updateNote = useCallback(
-    (id: number, input: LifeNoteInput): boolean => {
+    (id: number, input: LifeNoteInput, baseImageIds?: string[]): boolean => {
       const error = noteInputError(input)
       if (error) {
         toast.error(error)
         return false
       }
       const current = getStoredLifePlan()
+      const existing = current.notes.find((note) => note.id === id)
       // Tab khác vừa xoá ghi chép này: báo lỗi và giữ form mở, thay vì báo "Đã cập nhật" mà không ghi gì.
-      if (!current.notes.some((note) => note.id === id)) {
+      if (!existing) {
         toast.error("Ghi chép này vừa bị xoá ở nơi khác — không còn gì để cập nhật.")
         return false
       }
+      const images = baseImageIds ? mergeImages(baseImageIds, input.images, existing.images) : input.images
+      if (images.length > MAX_NOTE_IMAGES) {
+        toast.error(
+          `Ghi chép này vừa có thêm ảnh ở nơi khác — gộp lại là quá ${MAX_NOTE_IMAGES} ảnh. Huỷ, mở lại ghi chép rồi bỏ bớt ảnh.`
+        )
+        return false
+      }
       try {
-        const updated = noteRecord(id, input, current.plans)
+        const updated = noteRecord(id, { ...input, images }, current.plans)
         persist({ ...current, notes: current.notes.map((note) => (note.id === id ? updated : note)) })
         toast.success(`Đã cập nhật ghi chép "${updated.title}"`)
         return true

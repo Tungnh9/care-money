@@ -381,6 +381,23 @@ describe("LifePlanView — lưu ghi chép có ảnh", () => {
     expect(deleteLifePlanImage).not.toHaveBeenCalled()
     expect(deleteCachedImage).not.toHaveBeenCalled()
   })
+
+  it("keeps a photo another tab added to the note while it was being edited here", async () => {
+    seed({ notes: [storedNote({ id: 1, title: "Đi xem nhà", images: [cloudPhoto(1)] })] })
+    render(<LifePlanView />)
+    fireEvent.click(await screen.findByRole("button", { name: 'Sửa ghi chép "Đi xem nhà" ngày 01/10/2026' }))
+    const dialog = screen.getByRole("dialog", { name: "Sửa ghi chép" })
+    typeInto(dialog, "Tiêu đề", "Đi xem nhà lần 2")
+    // Tab khác vừa thêm 1 ảnh vào chính ghi chép này — ghi thẳng, trang chưa kịp đọc lại.
+    const elsewhere = storedNote({ id: 1, title: "Đi xem nhà", images: [cloudPhoto(1), cloudPhoto(9)] })
+    window.localStorage.setItem(LIFE_PLAN_STORAGE_KEY, JSON.stringify({ notes: [elsewhere], plans: [] }))
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Lưu" }))
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    expect(getStoredLifePlan().notes).toEqual([{ ...elsewhere, title: "Đi xem nhà lần 2" }])
+    expect(deleteLifePlanImage).not.toHaveBeenCalled()
+  })
 })
 
 describe("LifePlanView — xoá ghi chép", () => {
