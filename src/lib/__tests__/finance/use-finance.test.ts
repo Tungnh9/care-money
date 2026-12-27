@@ -12,7 +12,7 @@ import {
   type FinanceState,
 } from "@/lib/finance/finance-storage"
 import type { CreditCard } from "@/lib/finance/types"
-import { getCarGoalFundName, setCarGoalFundName } from "@/lib/goals/car-goal-storage"
+import { CAR_GOAL_FUND_KEY, getCarGoalFundName, setCarGoalFundName } from "@/lib/goals/car-goal-storage"
 import { BUDGET_STORAGE_KEY, DEFAULT_BUDGET_STATE, getStoredBudget, setStoredBudget } from "@/lib/budget/budget-storage"
 import { totalExpensesForMonth } from "@/lib/budget/budget-calculations"
 import type { Expense } from "@/lib/budget/types"
@@ -2807,5 +2807,101 @@ describe("useFinance — điều chỉnh số dư quỹ", () => {
 
     expect(getStoredFinance().savings).toEqual([])
     expect(toast.error).toHaveBeenCalledWith('Không tìm thấy quỹ "Quỹ A".')
+  })
+})
+
+describe("useFinance — sửa quỹ đã đổi ở nơi khác", () => {
+  const FUND = { name: "Quỹ A", amount: 1_000_000, target: 5_000_000 }
+  const SETTLED = {
+    id: 1,
+    month: "2026-09",
+    at: "2026-09-30T14:00:00.000Z",
+    direction: "deposit" as const,
+    amount: 200_000,
+    fundName: "Quỹ A",
+    fundAmountBefore: 800_000,
+    fundAmountAfter: 1_000_000,
+  }
+  const SALE = {
+    id: 1,
+    purchaseId: 1,
+    date: "10/09/2026",
+    qty: 1,
+    store: "SJC",
+    buy: 900_000,
+    received: 950_000,
+    fundName: "Quỹ A",
+  }
+
+  async function renderFinance() {
+    const { result } = renderHook(() => useFinance())
+    await waitFor(() => expect(result.current.hydrated).toBe(true))
+    return result
+  }
+
+  function breakWritesOf(key: string) {
+    const realSetItem = Storage.prototype.setItem
+    return vi.spyOn(Storage.prototype, "setItem").mockImplementation((k: string, value: string) => {
+      if (k === key) throw new Error("QuotaExceededError")
+      realSetItem.call(window.localStorage, k, value)
+    })
+  }
+
+  beforeEach(() => {
+    window.localStorage.clear()
+    vi.clearAllMocks()
+    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [FUND], goldSales: [SALE] })
+    setStoredBudget({ ...DEFAULT_BUDGET_STATE, settlements: [SETTLED] })
+  })
+
+  it("refuses to edit a fund deleted in another tab and leaves its settlement history alone", async () => {
+    const result = await renderFinance()
+    // Tab khác vừa xoá quỹ: ghi thẳng, chưa bắn sự kiện — hộp "Sửa quỹ" ở tab này vẫn mở.
+    window.localStorage.setItem(FINANCE_STORAGE_KEY, JSON.stringify({ ...getStoredFinance(), savings: [] }))
+
+    act(() => {
+      result.current.updateSavingsFund("Quỹ A", { ...FUND, name: "Quỹ B" })
+    })
+
+    expect(getStoredFinance().savings).toEqual([])
+    expect(getStoredBudget().settlements[0].fundName).toBe("Quỹ A")
+    expect(toast.error).toHaveBeenCalledWith('Không tìm thấy quỹ "Quỹ A".')
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it("puts the fund, its sales and the car goal back when the settlement history cannot follow a rename", async () => {
+    setCarGoalFundName("Quỹ A")
+    const result = await renderFinance()
+
+    const spy = breakWritesOf(BUDGET_STORAGE_KEY)
+    act(() => {
+      result.current.updateSavingsFund("Quỹ A", { ...FUND, name: "Quỹ B" })
+    })
+    spy.mockRestore()
+
+    expect(getStoredFinance().savings).toEqual([FUND])
+    expect(getStoredFinance().goldSales[0].fundName).toBe("Quỹ A")
+    expect(getCarGoalFundName()).toBe("Quỹ A")
+    expect(getStoredBudget().settlements[0].fundName).toBe("Quỹ A")
+    expect(toast.error).toHaveBeenCalledWith('Không thể cập nhật quỹ tiết kiệm "Quỹ B". Vui lòng thử lại.')
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it("keeps the rename but says to pick the fund again when the car goal link cannot follow", async () => {
+    setCarGoalFundName("Quỹ A")
+    const result = await renderFinance()
+
+    const spy = breakWritesOf(CAR_GOAL_FUND_KEY)
+    act(() => {
+      result.current.updateSavingsFund("Quỹ A", { ...FUND, name: "Quỹ B" })
+    })
+    spy.mockRestore()
+
+    expect(getStoredFinance().savings.map((f) => f.name)).toEqual(["Quỹ B"])
+    expect(getStoredBudget().settlements[0].fundName).toBe("Quỹ B")
+    expect(toast.error).toHaveBeenCalledWith(
+      'Đã đổi tên quỹ thành "Quỹ B" nhưng không cập nhật được mục tiêu mua xe. Chọn lại quỹ ở trang Mục tiêu.'
+    )
+    expect(toast.success).not.toHaveBeenCalled()
   })
 })

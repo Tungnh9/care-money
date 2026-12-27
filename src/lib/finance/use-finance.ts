@@ -554,16 +554,45 @@ function useFinance() {
     [persist]
   )
 
+  // Đảo lần đổi tên quỹ khi lịch sử tất toán không đổi tên theo được (như restoreCards của thẻ): đọc tươi, đặt lại
+  // quỹ gốc vào chỗ quỹ mang tên mới và trả các lần bán (chưa gắn cờ) về tên cũ. Lần bán mồ côi đã gắn cờ ở lần
+  // đổi tên giữ nguyên cờ — chúng vốn của 1 quỹ đã xoá.
+  const restoreFund = useCallback(
+    (original: SavingsFund, renamedTo: string) => {
+      try {
+        const fresh = getStoredFinance()
+        persist(
+          updateSalesOfFund(
+            { ...fresh, savings: fresh.savings.map((f) => (f.name === renamedTo ? original : f)) },
+            renamedTo,
+            (sale) => ({ ...sale, fundName: original.name })
+          )
+        )
+      } catch {
+        // không còn gì để đảo thêm
+      }
+    },
+    [persist]
+  )
+
   // `amountEdited` false: người dùng không sửa ô "Số tiền hiện có" của "Sửa quỹ" — giữ số dư đọc tươi, vì trong
   // lúc hộp mở có thể đã có tiền bán vàng/bạc hay tất toán ghi vào quỹ (tab khác), số chép lúc mở đã cũ (như
   // `balanceEdited` của updateCard).
   const updateSavingsFund = useCallback(
     (originalName: string, fund: SavingsFund, amountEdited = true) => {
       const current = getStoredFinance()
+      const original = current.savings.find((f) => f.name === originalName)
+      if (!original) {
+        // Quỹ vừa bị xoá (hay đổi tên) ở tab khác trong lúc hộp "Sửa quỹ" mở: không ghi gì, không báo "Đã cập
+        // nhật", và không đổi tên lịch sử tất toán của 1 quỹ đã xoá.
+        toast.error(`Không tìm thấy quỹ "${originalName}".`)
+        return
+      }
       if (fund.name !== originalName && current.savings.some((f) => f.name === fund.name)) {
         toast.error(`Đã có quỹ tiết kiệm tên "${fund.name}". Vui lòng chọn tên khác.`)
         return
       }
+      const renamed = fund.name !== originalName
       try {
         const next = {
           ...current,
@@ -574,33 +603,43 @@ function useFinance() {
         // Lần bán trỏ sổ nhận tiền theo tên — đổi tên thì đổi theo trong cùng lần ghi, nếu không lúc huỷ sẽ
         // không tìm thấy sổ. Lần bán còn trỏ tên mới (mồ côi, như ở addSavingsFund) được gắn cờ trước.
         persist(
-          fund.name !== originalName
+          renamed
             ? updateSalesOfFund(updateSalesOfFund(next, fund.name, markFundRemoved), originalName, (sale) => ({
                 ...sale,
                 fundName: fund.name,
               }))
             : next
         )
-        // Mục tiêu "mua xe" link theo tên quỹ (không có id) — đổi tên quỹ đang link
-        // thì phải đổi luôn tên lưu ở car-goal-storage, nếu không link sẽ bị mồ côi.
-        if (fund.name !== originalName && getCarGoalFundName() === originalName) {
-          setCarGoalFundName(fund.name)
-        } else if (fund.name !== originalName && getCarGoalFundName() === fund.name) {
-          // Tên mới đang bị 1 liên kết mồ côi (quỹ đã xoá từ trước) trỏ tới — gỡ, không để quỹ vừa
-          // đổi tên âm thầm bị gắn vào mục tiêu.
-          setCarGoalFundName(null)
-        }
-        // Lịch sử tất toán ngân sách cũng tham chiếu quỹ theo tên — cascade tương tự
-        // để lịch sử vẫn hiển thị đúng tên hiện tại của quỹ.
-        if (fund.name !== originalName) {
-          renameFundInSettlements(originalName, fund.name)
-        }
-        toast.success(`Đã cập nhật quỹ tiết kiệm "${fund.name}"`)
       } catch {
         toast.error(`Không thể cập nhật quỹ tiết kiệm "${fund.name}". Vui lòng thử lại.`)
+        return
       }
+      if (renamed) {
+        // Lịch sử tất toán ngân sách tham chiếu quỹ theo tên — đổi theo; không ghi được thì trả quỹ về tên cũ
+        // (như restoreCards), không để lịch sử của 1 quỹ còn sống hiện "(đã xoá)".
+        try {
+          renameFundInSettlements(originalName, fund.name)
+        } catch {
+          restoreFund(original, fund.name)
+          toast.error(`Không thể cập nhật quỹ tiết kiệm "${fund.name}". Vui lòng thử lại.`)
+          return
+        }
+        // Mục tiêu "mua xe" link theo tên quỹ (không có id) — đổi theo; tên mới đang bị 1 liên kết mồ côi (quỹ
+        // đã xoá từ trước) trỏ tới thì gỡ, không để quỹ vừa đổi tên âm thầm bị gắn vào mục tiêu.
+        try {
+          const carGoalFund = getCarGoalFundName()
+          if (carGoalFund === originalName) setCarGoalFundName(fund.name)
+          else if (carGoalFund === fund.name) setCarGoalFundName(null)
+        } catch {
+          toast.error(
+            `Đã đổi tên quỹ thành "${fund.name}" nhưng không cập nhật được mục tiêu mua xe. Chọn lại quỹ ở trang Mục tiêu.`
+          )
+          return
+        }
+      }
+      toast.success(`Đã cập nhật quỹ tiết kiệm "${fund.name}"`)
     },
-    [persist]
+    [persist, restoreFund]
   )
 
   // "Điều chỉnh số dư" chỉ gửi phần chênh (nạp/rút bao nhiêu), không gửi số dư mới tính từ bản chụp lúc mở hộp:
