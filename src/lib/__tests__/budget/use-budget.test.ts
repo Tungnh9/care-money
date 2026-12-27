@@ -1133,3 +1133,26 @@ describe("useBudget — sửa/xoá khoản chi đã đổi ở nơi khác", () =
     expect(toast.error).not.toHaveBeenCalled()
   })
 })
+
+describe("useBudget — số tiền tất toán không hợp lệ", () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    vi.clearAllMocks()
+    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ A", amount: 100_000, target: 0 }] })
+  })
+
+  it("refuses NaN without touching the fund or writing a settlement", async () => {
+    const { result } = renderHook(() => useBudget())
+    await waitFor(() => expect(result.current.hydrated).toBe(true))
+
+    let ok: boolean | undefined
+    act(() => {
+      ok = result.current.confirmSettlement("2026-09", "Quỹ A", "deposit", NaN)
+    })
+
+    expect(ok).toBe(false)
+    expect(toast.error).toHaveBeenCalledWith("Số tiền tất toán không hợp lệ.")
+    expect(getStoredFinance().savings).toEqual([{ name: "Quỹ A", amount: 100_000, target: 0 }])
+    expect(getStoredBudget().settlements).toEqual([])
+  })
+})

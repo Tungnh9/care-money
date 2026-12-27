@@ -204,7 +204,8 @@ function setStoredFinance(state: FinanceState) {
 }
 
 type ApplySavingsFundDeltaResult =
-  { ok: true; before: number; after: number } | { ok: false; reason: "fund-not-found" | "insufficient-balance" }
+  | { ok: true; before: number; after: number }
+  | { ok: false; reason: "fund-not-found" | "insufficient-balance" | "invalid-amount" }
 
 // Đọc tươi ngay tại thời điểm gọi (không nhận state đã đọc từ trước) — dùng cho flow chốt
 // ngân sách, nơi có khoảng chờ người dùng (mở modal, chọn quỹ, gõ số tiền) giữa lúc đọc và ghi.
@@ -213,6 +214,9 @@ function applySavingsFundDelta(
   direction: "deposit" | "withdraw",
   amount: number
 ): ApplySavingsFundDeltaResult {
+  // NaN/Infinity ghi vào JSON thành null — lần đọc sau savingsFundSchema bỏ luôn cả quỹ; số âm thì "nạp" thành rút
+  // mà không qua kiểm tra số dư (như applyCardBalanceDelta).
+  if (!Number.isFinite(amount) || amount <= 0) return { ok: false, reason: "invalid-amount" }
   const current = getStoredFinance()
   const fund = current.savings.find((f) => f.name === name)
   if (!fund) return { ok: false, reason: "fund-not-found" }

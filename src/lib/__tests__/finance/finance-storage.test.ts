@@ -209,6 +209,18 @@ describe("applySavingsFundDelta", () => {
 
     expect(result).toEqual({ ok: true, before: 9_000, after: 10_000 })
   })
+
+  it("refuses an amount that is not a positive number and leaves storage untouched", () => {
+    const before = window.localStorage.getItem(FINANCE_STORAGE_KEY)
+
+    for (const amount of [NaN, Infinity, 0, -5_000]) {
+      expect(applySavingsFundDelta("Quỹ A", "deposit", amount)).toEqual({ ok: false, reason: "invalid-amount" })
+      expect(applySavingsFundDelta("Quỹ A", "withdraw", amount)).toEqual({ ok: false, reason: "invalid-amount" })
+    }
+
+    expect(window.localStorage.getItem(FINANCE_STORAGE_KEY)).toBe(before)
+    expect(getStoredFinance().savings[0].amount).toBe(100_000)
+  })
 })
 
 describe("applyCardBalanceDelta", () => {

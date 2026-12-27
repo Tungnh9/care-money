@@ -297,7 +297,9 @@ function useBudget() {
         toast.error(
           result.reason === "fund-not-found"
             ? `Không tìm thấy quỹ "${fundName}".`
-            : `Quỹ "${fundName}" không đủ số dư để rút ${formatMoney(amount, hidden)}.`
+            : result.reason === "invalid-amount"
+              ? "Số tiền tất toán không hợp lệ."
+              : `Quỹ "${fundName}" không đủ số dư để rút ${formatMoney(amount, hidden)}.`
         )
         return false
       }
