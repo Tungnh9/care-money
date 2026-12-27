@@ -185,8 +185,15 @@ function SpellingGame({ vocab, onFinish, onWordReviewed }: SpellingGameProps) {
     onFinish(round.destroyed, queue.length)
   }, [round, queue.length, onFinish])
 
+  // Từ còn đang rơi theo đồng hồ ván. Nhịp vừa đưa 1 từ chạm đáy đã cập nhật gameClockRef nhưng React có thể chưa
+  // kịp vẽ lại (round ở đây vẫn còn từ đó) — gõ nốt chữ cuối đúng lúc ấy không được tính từ đó vừa "gõ trúng" vừa
+  // "rơi mất" (đếm 2 lần, chấm cả "Nhớ" lẫn "Quên").
+  function liveFallingWords(): FallingWord[] {
+    return round.fallingWords.filter((w) => gameClockRef.current - w.startedAt < FALL_DURATION_MS)
+  }
+
   function isPrefixOfFallingWord(text: string): boolean {
-    return round.fallingWords.some((w) => w.entry.word.toLowerCase().startsWith(text))
+    return liveFallingWords().some((w) => w.entry.word.toLowerCase().startsWith(text))
   }
 
   // Ô nhập controlled theo `typed`: không gọi setTyped thì React tự trả ô về chữ cũ — đó là cách 1 ký
@@ -210,7 +217,7 @@ function SpellingGame({ vocab, onFinish, onWordReviewed }: SpellingGameProps) {
       const next = buffer + ch
       if (!isPrefixOfFallingWord(next)) continue
 
-      const exact = round.fallingWords.find((w) => w.entry.word.toLowerCase() === next)
+      const exact = liveFallingWords().find((w) => w.entry.word.toLowerCase() === next)
       if (exact) {
         setRound((prev) => ({
           ...prev,

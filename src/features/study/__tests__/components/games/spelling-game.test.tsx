@@ -369,4 +369,24 @@ describe("SpellingGame", () => {
     expect(screen.queryAllByTestId("heart-full")).toHaveLength(5)
     expect(onWordReviewed).not.toHaveBeenCalled()
   })
+
+  it("does not count a word as both typed and missed when its last letter lands on the tick it hits the bottom (regression: the round counted it twice)", () => {
+    const onWordReviewed = vi.fn()
+    // Lượt chỉ có 1 từ: "word0" xuất hiện ở nhịp đầu (50ms) và chạm đáy ở nhịp 15050ms.
+    render(<SpellingGame vocab={[vocab("0")]} onFinish={vi.fn()} onWordReviewed={onWordReviewed} />)
+    act(() => {
+      vi.advanceTimersByTime(15_000)
+    })
+    typeWord(typingInput(), "word")
+
+    // Nhịp làm từ chạm đáy chạy NGOÀI act: React chưa kịp vẽ lại thì chữ cuối đã tới — đúng khe hở giữa 1 nhịp
+    // setInterval và lần vẽ lại của nó trên trình duyệt thật. Cảnh báo "not wrapped in act" là có chủ đích.
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {})
+    vi.advanceTimersByTime(50)
+    typeChar(typingInput(), "0")
+    consoleError.mockRestore()
+
+    expect(screen.getByText("Từ 1/1", { exact: false })).toBeInTheDocument()
+    expect(onWordReviewed.mock.calls).toEqual([["0", false]])
+  })
 })
