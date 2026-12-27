@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server"
-import { BlobNotFoundError, BlobPreconditionFailedError, copy, del, get, head, list, put } from "@vercel/blob"
+import { BlobNotFoundError, BlobPreconditionFailedError, del, get, head, list, put } from "@vercel/blob"
 
 import { parseImportPayload, uploadedSummary } from "@/lib/data-transfer"
 import { checkSyncSecret } from "@/lib/sync-auth"
@@ -25,6 +25,19 @@ async function currentSnapshot() {
 function sameEtag(a: string | null, b: string | null): boolean {
   const bare = (etag: string) => etag.replace(/^W\//, "").replaceAll('"', "")
   return a !== null && b !== null && bare(a) === bare(b)
+}
+
+// Nội dung của đúng bản mang ETag `etag` (bản head vừa thấy) — text null nếu trong lúc đọc đã có lần ghi khác.
+// Không dùng copy(): copy chép bản ĐANG có lúc chép chứ không phải bản đã head, nên máy khác tải lên chen giữa thì
+// lịch sử cất nhầm bản mới vào mã của bản cũ, và bản cũ mất hẳn (ifMatch của copy xét blob đích, không ghim được
+// nguồn). Đọc thẳng từ gốc (useCache: false — SDK hứa luôn là bản mới nhất) rồi head lại: ETag vẫn như lúc đầu thì
+// không có lần ghi nào xen giữa (mỗi bản tải lên mang exportedAt riêng nên ETag luôn khác), nội dung vừa đọc đúng là
+// bản đó. Không so với ETag get trả kèm: nó lấy từ header HTTP của link blob, SDK không nói nó cùng dạng ETag head/put.
+async function readSnapshotText(etag: string) {
+  const result = await get(SYNC_PATHNAME, { access: "private", useCache: false })
+  const text = result?.statusCode === 200 && result.stream ? await new Response(result.stream).text() : null
+  const now = await currentSnapshot()
+  return { text: text !== null && now && sameEtag(now.etag, etag) ? text : null, now }
 }
 
 // ?version=<mã> lấy 1 bản cũ trong lịch sử thay vì bản hiện tại. Bản hiện tại trả kèm ETag (X-Sync-Etag) để máy
@@ -93,7 +106,8 @@ async function pruneHistory() {
 // Tải lên là GHI ĐÈ bản trên đám mây, nên:
 // - Máy gửi kèm X-Sync-Base-Etag (ETag của bản nó dựa trên). Bản trên đám mây khác bản đó — máy khác đã tải lên
 //   sau, hay máy này chưa tải xuống lần nào — thì trả 409 để người dùng chọn, trừ khi đã chọn ghi đè (X-Sync-Force).
-// - Trước khi thay, cất bản đang có vào sync/history/ để còn lấy lại được nếu ghi đè nhầm.
+// - Trước khi thay, cất đúng bản sắp bị thay (đọc rồi kiểm lại ETag — readSnapshotText) vào sync/history/ để còn lấy
+//   lại được nếu ghi đè nhầm.
 // - put kèm ifMatch ETag vừa đọc: máy khác tải lên chen giữa lúc đọc và lúc ghi cũng thành 409, không ghi đè.
 async function POST(request: NextRequest) {
   const authError = checkSyncSecret(request)
@@ -117,10 +131,15 @@ async function POST(request: NextRequest) {
   if (current && !force && !sameEtag(current.etag, baseEtag)) return conflict(current.uploadedAt)
 
   if (current) {
-    await copy(SYNC_PATHNAME, syncVersionPathname(String(current.uploadedAt.getTime())), {
+    const previous = await readSnapshotText(current.etag)
+    // Có lần ghi chen giữa: lần ghi kèm ifMatch bên dưới cũng sẽ bị từ chối — dừng luôn, chưa đụng tới lịch sử.
+    if (previous.text === null) return conflict(previous.now?.uploadedAt ?? null)
+    // Mã bản cũ = mốc ms head trả (put không trả uploadedAt, get chỉ có last-modified tới giây). Ai ghi vào mã này cũng
+    // mang đúng nội dung đã kiểm ở trên của cùng 1 bản — ghi lại không đổi gì, nên cho ghi đè.
+    await put(syncVersionPathname(String(current.uploadedAt.getTime())), previous.text, {
       access: "private",
-      allowOverwrite: true,
       contentType: "application/json",
+      allowOverwrite: true,
     })
   }
 

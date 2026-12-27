@@ -33,6 +33,9 @@ const VALID_PAYLOAD = {
 
 const CURRENT_UPLOADED_AT = new Date("2026-11-06T14:05:00.000Z")
 
+// Nội dung bản đang có trên đám mây — bản mà lần tải lên kế tiếp thay và cất vào lịch sử.
+const PREVIOUS_TEXT = JSON.stringify({ ...VALID_PAYLOAD, exportedAt: "2026-11-06T14:04:59.000Z" })
+
 function requestWith(
   method: string,
   options: { auth?: string; body?: unknown; headers?: Record<string, string>; url?: string } = {}
@@ -49,6 +52,10 @@ function requestWith(
 
 function cloudHas(etag: string) {
   vi.mocked(head).mockResolvedValue({ etag, uploadedAt: CURRENT_UPLOADED_AT } as never)
+  // Mỗi lần get 1 stream mới — 1 stream chỉ đọc được 1 lần.
+  vi.mocked(get).mockImplementation(async () => {
+    return { statusCode: 200, stream: new Response(PREVIOUS_TEXT).body, blob: { etag: "from-get" } } as never
+  })
 }
 
 function cloudIsEmpty() {
@@ -193,15 +200,11 @@ describe("/api/sync", () => {
     expect(copy).not.toHaveBeenCalled()
   })
 
-  it("replaces the snapshot this device was based on, keeping the old one in the history first", async () => {
+  it("replaces the snapshot this device was based on, keeping exactly that version in the history first", async () => {
     cloudHas('"etag-current"')
     const order: string[] = []
-    vi.mocked(copy).mockImplementation(async () => {
-      order.push("copy")
-      return {} as never
-    })
-    vi.mocked(put).mockImplementation(async () => {
-      order.push("put")
+    vi.mocked(put).mockImplementation(async (pathname) => {
+      order.push(`put ${pathname}`)
       return { etag: "etag-new" } as never
     })
     vi.mocked(list).mockResolvedValue({ blobs: [], hasMore: false } as never)
@@ -216,18 +219,42 @@ describe("/api/sync", () => {
     )
 
     expect(response.status).toBe(200)
-    expect(order).toEqual(["copy", "put"])
-    expect(copy).toHaveBeenCalledWith(
-      "sync/snapshot.json",
-      `sync/history/${CURRENT_UPLOADED_AT.getTime()}.json`,
-      expect.objectContaining({ access: "private" })
-    )
+    const historyPathname = `sync/history/${CURRENT_UPLOADED_AT.getTime()}.json`
+    expect(order).toEqual([`put ${historyPathname}`, "put sync/snapshot.json"])
+    // Cất đúng nội dung bản sắp bị thay, đọc thẳng từ gốc — không chép mù bản đang có lúc chép.
+    expect(get).toHaveBeenCalledWith("sync/snapshot.json", { access: "private", useCache: false })
+    expect(put).toHaveBeenCalledWith(historyPathname, PREVIOUS_TEXT, expect.objectContaining({ access: "private" }))
+    expect(copy).not.toHaveBeenCalled()
     // Máy khác tải lên chen giữa lúc đọc và lúc ghi cũng không ghi đè được.
     expect(put).toHaveBeenCalledWith(
       "sync/snapshot.json",
       JSON.stringify(VALID_PAYLOAD),
       expect.objectContaining({ ifMatch: '"etag-current"' })
     )
+  })
+
+  it("refuses with 409 and leaves the history alone when another device uploads while the old copy is being read", async () => {
+    const otherUploadedAt = new Date("2026-11-06T14:05:02.000Z")
+    cloudHas("etag-current")
+    // head đầu thấy bản máy này dựa trên; head sau khi đọc nội dung đã thấy bản của máy khác.
+    vi.mocked(head)
+      .mockResolvedValueOnce({ etag: "etag-current", uploadedAt: CURRENT_UPLOADED_AT } as never)
+      .mockResolvedValueOnce({ etag: "etag-from-other-device", uploadedAt: otherUploadedAt } as never)
+    vi.mocked(put).mockResolvedValue({ etag: "etag-new" } as never)
+    vi.mocked(list).mockResolvedValue({ blobs: [], hasMore: false } as never)
+
+    const response = await POST(
+      requestWith("POST", {
+        auth: `Bearer ${SECRET}`,
+        body: VALID_PAYLOAD,
+        headers: { "x-sync-base-etag": "etag-current" },
+      })
+    )
+
+    expect(response.status).toBe(409)
+    expect((await response.json()).cloudUploadedAt).toBe(otherUploadedAt.toISOString())
+    expect(put).not.toHaveBeenCalled()
+    expect(copy).not.toHaveBeenCalled()
   })
 
   it("refuses with 409 and writes nothing when another device uploaded since this one's base", async () => {
@@ -268,7 +295,11 @@ describe("/api/sync", () => {
     )
 
     expect(response.status).toBe(200)
-    expect(copy).toHaveBeenCalled()
+    expect(put).toHaveBeenCalledWith(
+      `sync/history/${CURRENT_UPLOADED_AT.getTime()}.json`,
+      PREVIOUS_TEXT,
+      expect.objectContaining({ access: "private" })
+    )
     expect(put).toHaveBeenCalledWith(
       "sync/snapshot.json",
       JSON.stringify(VALID_PAYLOAD),
@@ -278,7 +309,11 @@ describe("/api/sync", () => {
 
   it("turns a write raced by another device into a 409 instead of an error", async () => {
     cloudHas("etag-current")
-    vi.mocked(put).mockRejectedValue(new BlobPreconditionFailedError())
+    // Bản cũ đã cất xong; chỉ lần ghi bản mới (kèm ifMatch) bị máy chủ từ chối.
+    vi.mocked(put).mockImplementation(async (pathname) => {
+      if (pathname === "sync/snapshot.json") throw new BlobPreconditionFailedError()
+      return {} as never
+    })
 
     const response = await POST(
       requestWith("POST", {
