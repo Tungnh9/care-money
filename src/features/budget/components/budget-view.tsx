@@ -178,18 +178,11 @@ function BudgetView() {
         tháng này
       </p>
       <div className="ob-card-grid flex flex-col gap-5">
-        {/* Chỉ cột đầu (thẻ Lương + thẻ Thu nhập khác, con đầu) không giãn theo hàng: thẻ Tất toán dài ra theo số tháng
-            cũ thì cột đầu vẫn gọn, còn lúc thẻ Tất toán ngắn hơn thì nó giãn ra, 2 cột cao bằng nhau như trước. */}
+        {/* Các thẻ xếp thành cặp gần cao bằng nhau: Lương | Tất toán, Thu nhập khác | Khoản chi định kỳ, Ghi khoản chi |
+            Chi theo nhãn. Chỉ thẻ Lương (con đầu) không giãn theo hàng: thẻ Tất toán dài ra theo số tháng cũ thì thẻ
+            Lương vẫn gọn, còn lúc thẻ Tất toán ngắn hơn thì nó giãn ra, 2 thẻ cao bằng nhau. */}
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 [&>:first-child]:self-start">
-          <div className="flex min-w-0 flex-col gap-5">
-            <SalaryCard month={currentMonth} salary={salary} recorded={salaryRecorded} onSave={setSalary} />
-            {/* Khoản thu luôn ghi vào hôm nay, như khoản chi. */}
-            <IncomeCard
-              incomes={monthIncomes}
-              onAdd={(input) => addIncome({ ...input, dayKey: dayKey() })}
-              onRemove={removeIncome}
-            />
-          </div>
+          <SalaryCard month={currentMonth} salary={salary} recorded={salaryRecorded} onSave={setSalary} />
 
           <Card
             ref={settleCardRef}
@@ -252,6 +245,26 @@ function BudgetView() {
           </Card>
         </div>
 
+        {/* Tiền vào ngoài lương | tiền ra cố định hằng tháng — 2 danh sách cùng kiểu (nút "Thêm" mở hộp nhập), đứng
+            trước ô "Ghi khoản chi" vì mỗi tháng thường ghi các khoản định kỳ trước. */}
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+          {/* Khoản thu luôn ghi vào hôm nay, như khoản chi. */}
+          <IncomeCard
+            incomes={monthIncomes}
+            onAdd={(input) => addIncome({ ...input, dayKey: dayKey() })}
+            onRemove={removeIncome}
+          />
+          <RecurringExpensesCard
+            statuses={recurringStatuses}
+            tags={settings.tags}
+            onAdd={addRecurring}
+            onUpdate={updateRecurring}
+            onRemove={removeRecurring}
+            // Như ô "Ghi khoản chi": khoản chi ghi từ mẫu luôn vào hôm nay — lấy ngày lúc bấm, không lúc vẽ trang.
+            onRecord={(template, input) => recordRecurring(template, { ...input, dayKey: dayKey() })}
+          />
+        </div>
+
         <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
           <ExpenseEntryForm
             tags={settings.tags}
@@ -264,16 +277,6 @@ function BudgetView() {
             <TagBreakdownChart data={tagBreakdown} colors={tagColors} />
           </Card>
         </div>
-
-        <RecurringExpensesCard
-          statuses={recurringStatuses}
-          tags={settings.tags}
-          onAdd={addRecurring}
-          onUpdate={updateRecurring}
-          onRemove={removeRecurring}
-          // Như ô "Ghi khoản chi": khoản chi ghi từ mẫu luôn vào hôm nay — lấy ngày lúc bấm, không lúc vẽ trang.
-          onRecord={(template, input) => recordRecurring(template, { ...input, dayKey: dayKey() })}
-        />
 
         <ExpenseListCard
           expenses={expenses}

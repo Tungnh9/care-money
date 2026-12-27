@@ -10,11 +10,7 @@ const BONUS: Income = { id: 1, dayKey: "2026-09-05", amount: 2_000_000, source: 
 const SIDE_JOB: Income = { id: 2, dayKey: "2026-09-12", amount: 500_000, source: "side-job" }
 const INTEREST: Income = { id: 3, dayKey: "2026-09-05", amount: 120_000, source: "interest" }
 
-const amountField = () => screen.getByLabelText("Số tiền", { exact: false })
-const noteField = () => screen.getByLabelText("Ghi chú", { exact: false })
-const submit = () => screen.getByRole("button", { name: "Ghi khoản thu" })
-const sourceGroup = () => screen.getByRole("group", { name: "Nguồn thu" })
-const sourceChip = (name: string) => within(sourceGroup()).getByRole("button", { name })
+const addButton = () => screen.getByRole("button", { name: "Thêm khoản thu" })
 
 describe("IncomeCard", () => {
   beforeEach(() => window.localStorage.clear())
@@ -27,81 +23,40 @@ describe("IncomeCard", () => {
     expect(screen.queryByText("Tổng thu khác")).not.toBeInTheDocument()
   })
 
-  it("offers the five sources in order, none picked at first", () => {
-    render(<IncomeCard incomes={[]} onAdd={vi.fn()} onRemove={vi.fn()} />)
+  it("keeps the entry fields in a dialog opened from Thêm, not on the card", () => {
+    render(<IncomeCard incomes={[BONUS]} onAdd={vi.fn()} onRemove={vi.fn()} />)
 
-    const chips = within(sourceGroup()).getAllByRole("button")
-    expect(chips.map((chip) => chip.textContent)).toEqual([
-      "🎉Thưởng",
-      "💼Làm thêm",
-      "📈Lãi/cổ tức",
-      "🎁Được cho/tặng",
-      "💰Khác",
-    ])
-    for (const chip of chips) expect(chip).toHaveAttribute("aria-pressed", "false")
-    // Emoji chỉ để nhìn: tên nút là đúng nhãn nguồn.
-    expect(sourceChip("Thưởng")).toBe(chips[0])
+    expect(screen.queryByLabelText("Số tiền", { exact: false })).not.toBeInTheDocument()
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+    expect(addButton()).toHaveTextContent("Thêm")
+
+    fireEvent.click(addButton())
+
+    const dialog = screen.getByRole("dialog")
+    expect(dialog).toHaveTextContent("Ghi khoản thu khác")
+    expect(within(dialog).getByLabelText("Số tiền", { exact: false })).toHaveValue("")
   })
 
-  it("keeps Ghi khoản thu locked until both an amount and a source are chosen", () => {
-    render(<IncomeCard incomes={[]} onAdd={vi.fn()} onRemove={vi.fn()} />)
-
-    expect(submit()).toBeDisabled()
-    fireEvent.change(amountField(), { target: { value: "500000" } })
-    expect(submit()).toBeDisabled()
-    fireEvent.click(sourceChip("Làm thêm"))
-    expect(sourceChip("Làm thêm")).toHaveAttribute("aria-pressed", "true")
-    expect(submit()).not.toBeDisabled()
-
-    // Bấm lại nguồn đang chọn là bỏ chọn — nút ghi khoá lại.
-    fireEvent.click(sourceChip("Làm thêm"))
-    expect(sourceChip("Làm thêm")).toHaveAttribute("aria-pressed", "false")
-    expect(submit()).toBeDisabled()
-  })
-
-  it("sends the amount, source and trimmed note, and clears the form only once saved", () => {
+  it("records through the dialog, keeping it open while saving fails and closing it once saved", async () => {
     const onAdd = vi.fn(() => false)
     render(<IncomeCard incomes={[]} onAdd={onAdd} onRemove={vi.fn()} />)
 
-    fireEvent.change(amountField(), { target: { value: "2000000" } })
-    fireEvent.click(sourceChip("Thưởng"))
-    fireEvent.change(noteField(), { target: { value: "  Thưởng quý  " } })
-    fireEvent.click(submit())
+    fireEvent.click(addButton())
+    const dialog = screen.getByRole("dialog")
+    fireEvent.change(within(dialog).getByLabelText("Số tiền", { exact: false }), { target: { value: "500000" } })
+    fireEvent.click(within(dialog).getByRole("button", { name: "Làm thêm" }))
+    fireEvent.click(within(dialog).getByRole("button", { name: "Ghi khoản thu" }))
 
-    expect(onAdd).toHaveBeenCalledWith({ amount: 2_000_000, source: "bonus", note: "Thưởng quý" })
-    // Chưa ghi được (vd. bộ nhớ đầy): giữ nguyên ô nhập để bấm lại.
-    expect(amountField()).toHaveValue("2.000.000")
-    expect(sourceChip("Thưởng")).toHaveAttribute("aria-pressed", "true")
-    expect(noteField()).toHaveValue("  Thưởng quý  ")
+    expect(onAdd).toHaveBeenCalledWith({ amount: 500_000, source: "side-job", note: undefined })
+    expect(screen.getByRole("dialog")).toBeInTheDocument()
 
     onAdd.mockReturnValue(true)
-    fireEvent.click(submit())
+    fireEvent.click(within(dialog).getByRole("button", { name: "Ghi khoản thu" }))
 
-    expect(amountField()).toHaveValue("")
-    expect(sourceChip("Thưởng")).toHaveAttribute("aria-pressed", "false")
-    expect(noteField()).toHaveValue("")
-  })
-
-  it("sends no note when the note is left blank", () => {
-    const onAdd = vi.fn(() => true)
-    render(<IncomeCard incomes={[]} onAdd={onAdd} onRemove={vi.fn()} />)
-
-    fireEvent.change(amountField(), { target: { value: "120000" } })
-    fireEvent.click(sourceChip("Lãi/cổ tức"))
-    fireEvent.change(noteField(), { target: { value: "   " } })
-    fireEvent.click(submit())
-
-    expect(onAdd).toHaveBeenCalledWith({ amount: 120_000, source: "interest", note: undefined })
-  })
-
-  it("blocks an amount above 999.999.999.999 đ", () => {
-    render(<IncomeCard incomes={[]} onAdd={vi.fn()} onRemove={vi.fn()} />)
-
-    fireEvent.change(amountField(), { target: { value: "1000000000000" } })
-    fireEvent.click(sourceChip("Khác"))
-
-    expect(screen.getByText("Tối đa 999.999.999.999 đ")).toBeInTheDocument()
-    expect(submit()).toBeDisabled()
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    // Mở lại là 1 hộp mới, các ô trống.
+    fireEvent.click(addButton())
+    expect(within(screen.getByRole("dialog")).getByLabelText("Số tiền", { exact: false })).toHaveValue("")
   })
 
   it("lists the incomes newest first with source, day, note and a green plus amount, then their total", () => {

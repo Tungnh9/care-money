@@ -1163,12 +1163,16 @@ describe("BudgetView — thu nhập ngoài lương", () => {
     expect(screen.queryByText(/Bạn đang dư/)).not.toBeInTheDocument()
   })
 
-  it("puts the other-income card right under the salary card, in the same column", async () => {
+  it("pairs the salary card with settlement, then other income with recurring expenses, above the entry form", async () => {
     render(<BudgetView />)
 
     const salaryCard = (await screen.findByText("Lương tháng này")).closest("section") as HTMLElement
+    expect(salaryCard.nextElementSibling).toHaveAttribute("aria-label", "Tất toán tháng")
     const incomeCard = screen.getByText("Thu nhập khác tháng này").closest("section") as HTMLElement
-    expect(salaryCard.nextElementSibling).toBe(incomeCard)
+    const recurringCard = screen.getByText("Khoản chi định kỳ").closest("section") as HTMLElement
+    expect(incomeCard.nextElementSibling).toBe(recurringCard)
+    const entry = screen.getByRole("button", { name: "Ghi khoản chi" })
+    expect(recurringCard.compareDocumentPosition(entry) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(screen.getByText("Chưa có khoản thu nào ngoài lương trong tháng này.")).toBeInTheDocument()
   })
 
@@ -1181,9 +1185,11 @@ describe("BudgetView — thu nhập ngoài lương", () => {
 
     render(<BudgetView />)
     const card = (await screen.findByText("Thu nhập khác tháng này")).closest("section") as HTMLElement
-    fireEvent.change(within(card).getByLabelText("Số tiền", { exact: false }), { target: { value: "500000" } })
-    fireEvent.click(within(card).getByRole("button", { name: "Thưởng" }))
-    fireEvent.click(within(card).getByRole("button", { name: "Ghi khoản thu" }))
+    fireEvent.click(within(card).getByRole("button", { name: "Thêm khoản thu" }))
+    const dialog = screen.getByRole("dialog")
+    fireEvent.change(within(dialog).getByLabelText("Số tiền", { exact: false }), { target: { value: "500000" } })
+    fireEvent.click(within(dialog).getByRole("button", { name: "Thưởng" }))
+    fireEvent.click(within(dialog).getByRole("button", { name: "Ghi khoản thu" }))
 
     await waitFor(() =>
       expect(getStoredBudget().incomes).toEqual([{ id: 1, dayKey: "2026-09-15", amount: 500_000, source: "bonus" }])
@@ -1193,7 +1199,7 @@ describe("BudgetView — thu nhập ngoài lương", () => {
     ).toBeInTheDocument()
     expect(screen.getByText(summaryLine(`Bạn đang dư ${formatMoney(1_300_000)} tháng này.`))).toBeInTheDocument()
     expect(within(card).getAllByTestId("income-row")).toHaveLength(1)
-    expect(within(card).getByLabelText("Số tiền", { exact: false })).toHaveValue("")
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 
   it("keeps the Lương wording and lists nothing while this month has no other income", async () => {
@@ -1269,14 +1275,14 @@ describe("BudgetView — khoản chi định kỳ", () => {
     return screen.getByText("Khoản chi định kỳ").closest("section") as HTMLElement
   }
 
-  it("puts the recurring expenses card between the entry form and this month's expenses", async () => {
+  it("puts the recurring expenses card before the entry form and this month's expenses", async () => {
     render(<BudgetView />)
 
     const recurring = await screen.findByText("Khoản chi định kỳ")
     const entry = screen.getByRole("button", { name: "Ghi khoản chi" })
     const list = screen.getByText("Khoản chi tháng này")
-    expect(entry.compareDocumentPosition(recurring) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(recurring.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(recurring.compareDocumentPosition(entry) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(entry.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it("records a due template into this month's expenses today, and shows it as recorded", async () => {
