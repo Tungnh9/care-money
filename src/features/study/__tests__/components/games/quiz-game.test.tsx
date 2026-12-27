@@ -149,9 +149,10 @@ describe("QuizGame", () => {
     expect(onWordReviewed).toHaveBeenCalledTimes(10)
   })
 
-  it("reports onWordReviewed(id, false) when a question times out without an answer", () => {
+  it("reports onWordReviewed(id, false) when a question times out after the player has answered one", () => {
     const onWordReviewed = vi.fn()
     render(<QuizGame vocab={VOCAB} onFinish={vi.fn()} onWordReviewed={onWordReviewed} />)
+    fireEvent.click(screen.getAllByRole("button")[0])
 
     const heading = screen.getByRole("heading", { level: 3 })
     const correctEntry = VOCAB.find((entry) => entry.word === heading.textContent)!
@@ -160,7 +161,23 @@ describe("QuizGame", () => {
       vi.advanceTimersByTime(10_000)
     })
 
-    expect(onWordReviewed).toHaveBeenCalledWith(correctEntry.id, false)
+    expect(onWordReviewed).toHaveBeenLastCalledWith(correctEntry.id, false)
+  })
+
+  it("does not grade a timed-out question 'Quên' while the player has not answered anything yet (regression: opening the quiz and walking away graded 10 words 'Quên')", () => {
+    const onWordReviewed = vi.fn()
+    const onFinish = vi.fn()
+    render(<QuizGame vocab={VOCAB} onFinish={onFinish} onWordReviewed={onWordReviewed} />)
+
+    for (let round = 0; round < 10; round++) {
+      act(() => {
+        vi.advanceTimersByTime(10_000)
+      })
+    }
+
+    // Ván vẫn kết thúc như thường, cả 10 câu tính là sai — chỉ lịch ôn là không bị đụng.
+    expect(onFinish).toHaveBeenCalledWith(0, 10, expect.any(Array))
+    expect(onWordReviewed).not.toHaveBeenCalled()
   })
 
   it("does not crash when onWordReviewed is omitted", () => {

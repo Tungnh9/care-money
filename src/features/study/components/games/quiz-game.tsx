@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
@@ -36,12 +36,17 @@ function QuizGame({ vocab, onFinish, onWordReviewed }: QuizGameProps) {
   const [score, setScore] = useState(0)
   const [mistakes, setMistakes] = useState<GameMistake[]>([])
   const [secondsLeft, setSecondsLeft] = useState(QUESTION_SECONDS)
+  // Ván này đã nhận ít nhất 1 câu trả lời chưa. Câu hết giờ khi người chơi chưa bấm câu nào (mở game rồi bỏ đi)
+  // không có nghĩa là quên từ: vẫn tính là câu sai trong kết quả ván nhưng KHÔNG chấm "Quên" vào lịch ôn — cùng
+  // chốt an toàn với hasTypedRef của Gõ từ.
+  const hasAnsweredRef = useRef(false)
 
   const question = questions[index]
 
   function advance(chosen: VocabEntry | null) {
     const gainedPoint = chosen?.id === question.correct.id
-    onWordReviewed?.(question.correct.id, gainedPoint)
+    if (chosen) hasAnsweredRef.current = true
+    if (hasAnsweredRef.current) onWordReviewed?.(question.correct.id, gainedPoint)
     const nextScore = gainedPoint ? score + 1 : score
     const nextMistakes = gainedPoint
       ? mistakes
