@@ -10,6 +10,7 @@ import {
   ensureReviewStates,
   getDueWords,
   getTodayQueue,
+  isDueReview,
   isNewWord,
 } from "@/lib/study/srs-calculations"
 import type { VocabEntry, WordReviewState } from "@/lib/study/types"
@@ -224,6 +225,34 @@ describe("isNewWord", () => {
     expect(isNewWord(fresh)).toBe(true)
     expect(isNewWord(applyGrade(fresh, "again", "2026-01-01", "t"))).toBe(false)
     expect(isNewWord(seedLearnedReviewState("v-2", "2026-01-01"))).toBe(false)
+  })
+})
+
+describe("isDueReview", () => {
+  const TODAY = "2026-01-10"
+
+  it("is true for a word already studied whose review day has come", () => {
+    const studied = { ...initialReviewState("v-1", "2026-01-01"), repetitions: 1, lastReviewedAt: "t", dueAt: TODAY }
+    const forgotten = applyGrade(initialReviewState("v-2", "2026-01-08"), "again", "2026-01-09", "t")
+
+    expect(isDueReview(studied, TODAY)).toBe(true)
+    expect(isDueReview({ ...studied, dueAt: "2026-01-05" }, TODAY)).toBe(true)
+    // Quên hôm qua (repetitions về 0 nhưng đã có lần chấm) và seed "đã học" tới hạn cũng là lượt ôn thật.
+    expect(isDueReview(forgotten, TODAY)).toBe(true)
+    expect(isDueReview(seedLearnedReviewState("v-3", "2026-01-04"), TODAY)).toBe(true)
+  })
+
+  it("is false for a new word, a word not due yet, and a word with no review state", () => {
+    const later = {
+      ...initialReviewState("v-1", "2026-01-01"),
+      repetitions: 2,
+      lastReviewedAt: "t",
+      dueAt: "2026-01-11",
+    }
+
+    expect(isDueReview(initialReviewState("v-2", "2026-01-01"), TODAY)).toBe(false)
+    expect(isDueReview(later, TODAY)).toBe(false)
+    expect(isDueReview(undefined, TODAY)).toBe(false)
   })
 })
 

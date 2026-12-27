@@ -10,6 +10,7 @@ import {
   applyGrade,
   ensureReviewStates,
   initialReviewState,
+  isDueReview,
   seedLearnedReviewState,
 } from "@/lib/study/srs-calculations"
 import {
@@ -171,6 +172,17 @@ function useStudy() {
     [save]
   )
 
+  // Đáp án từ mini-game (Trắc nghiệm, Gõ từ): chỉ chấm từ đang tới hạn ôn hôm nay — đúng → "Nhớ", sai → "Quên".
+  // Từ mới và từ chưa tới hạn chỉ là luyện thêm, lịch ôn giữ nguyên: trước đây 1 ván 10 câu đưa luôn 10 từ mới ngẫu
+  // nhiên vào lịch (hết phần từ mới cả ngày của thẻ ôn) và đẩy lịch của từ chưa tới hạn đi xa.
+  const gradeFromGame = useCallback(
+    (wordId: string, correct: boolean) => {
+      if (!isDueReview(stateRef.current.wordReviews[wordId], dayKey())) return
+      gradeWord(wordId, correct ? "good" : "again")
+    },
+    [gradeWord]
+  )
+
   // Ghi lại 1 lần các entry SRS còn thiếu (từ mới, hoặc lần đầu bật tính năng) ngay khi dữ liệu
   // thật đã tải xong — nếu không, entry "learned" sẽ bị tính lại dueAt = hôm nay + 6 mỗi lần
   // render (không bao giờ tới hạn thật) thay vì cố định đúng 1 lần tại thời điểm seed.
@@ -202,6 +214,7 @@ function useStudy() {
     toggleLearned,
     recordGameResult,
     gradeWord,
+    gradeFromGame,
     seedReviews,
     replaceStudy: persist,
   }

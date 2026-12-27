@@ -68,6 +68,12 @@ function isNewWord(state: WordReviewState): boolean {
   return state.repetitions === 0 && state.lastReviewedAt === null
 }
 
+// Lượt ôn thật tới hạn hôm nay (đúng nhóm `reviews` của getTodayQueue): đã chấm ít nhất 1 lần hay seed "đã học",
+// và dueAt đã tới. Mini-game chỉ được chấm những từ này — xem useStudy().gradeFromGame.
+function isDueReview(state: WordReviewState | undefined, today: string): boolean {
+  return state !== undefined && !isNewWord(state) && state.dueAt <= today
+}
+
 function getDueWords(wordReviews: Record<string, WordReviewState>, vocab: VocabEntry[], today: string): VocabEntry[] {
   const due = vocab.filter((v) => wordReviews[v.id] && wordReviews[v.id].dueAt <= today)
   // Lượt ôn thật luôn đứng trước từ mới: ngày đầu cả kho từ mới cùng tới hạn đúng ngày seed, còn mọi
@@ -111,5 +117,6 @@ export {
   getDueWords,
   getTodayQueue,
   isNewWord,
+  isDueReview,
   type TodayQueue,
 }

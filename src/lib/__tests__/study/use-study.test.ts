@@ -4,7 +4,8 @@ import { toast } from "sonner"
 
 import { useStudy } from "@/lib/study/use-study"
 import { DEFAULT_STUDY_STATE, STUDY_STORAGE_KEY, getStoredStudy } from "@/lib/study/study-storage"
-import { dayKey } from "@/lib/date"
+import { dayKey, shiftDay } from "@/lib/date"
+import type { WordReviewState } from "@/lib/study/types"
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
@@ -462,6 +463,75 @@ describe("useStudy", () => {
 
     expect(result.current.learned).toEqual([])
     expect(result.current.wordReviews["v-0007"]).toEqual(graded)
+  })
+
+  describe("gradeFromGame (mini-game answers)", () => {
+    // Đã chấm "Nhớ" 1 lần hôm qua → tới hạn ôn đúng hôm nay (vi.setSystemTime ở beforeEach).
+    function review(wordId: string, overrides: Partial<WordReviewState> = {}): WordReviewState {
+      return {
+        wordId,
+        easeFactor: 2.5,
+        intervalDays: 1,
+        repetitions: 1,
+        dueAt: dayKey(),
+        lastReviewedAt: "2025-12-31T09:00:00.000Z",
+        ...overrides,
+      }
+    }
+
+    async function renderWithReviews(wordReviews: Record<string, WordReviewState>) {
+      window.localStorage.setItem(STUDY_STORAGE_KEY, JSON.stringify({ ...DEFAULT_STUDY_STATE, wordReviews }))
+      const view = renderHook(() => useStudy())
+      await waitFor(() => expect(view.result.current.hydrated).toBe(true))
+      return view
+    }
+
+    it("grades a word due for review today: a right answer as Nhớ, a wrong one as Quên", async () => {
+      const { result } = await renderWithReviews({ "v-0001": review("v-0001"), "v-0002": review("v-0002") })
+
+      act(() => {
+        result.current.gradeFromGame("v-0001", true)
+        result.current.gradeFromGame("v-0002", false)
+      })
+
+      expect(getStoredStudy().wordReviews["v-0001"]).toMatchObject({ repetitions: 2, intervalDays: 6 })
+      expect(getStoredStudy().wordReviews["v-0002"]).toMatchObject({ repetitions: 0, intervalDays: 1 })
+    })
+
+    it("leaves a new word alone, so a game never uses up the day's new words (regression: one quiz introduced 10 random new words)", async () => {
+      const fresh = review("v-0003", { repetitions: 0, intervalDays: 0, lastReviewedAt: null })
+      const { result } = await renderWithReviews({ "v-0003": fresh })
+
+      act(() => {
+        result.current.gradeFromGame("v-0003", true)
+      })
+
+      expect(getStoredStudy().wordReviews["v-0003"]).toEqual(fresh)
+    })
+
+    it("leaves a word that is not due yet alone, right or wrong", async () => {
+      const later = review("v-0014", { repetitions: 3, intervalDays: 15, dueAt: shiftDay(dayKey(), 3) })
+      const { result } = await renderWithReviews({ "v-0014": later })
+
+      act(() => {
+        result.current.gradeFromGame("v-0014", false)
+      })
+      act(() => {
+        result.current.gradeFromGame("v-0014", true)
+      })
+
+      expect(getStoredStudy().wordReviews["v-0014"]).toEqual(later)
+    })
+
+    it("ignores a word that has no review entry yet", async () => {
+      const { result } = await renderWithReviews({})
+
+      act(() => {
+        result.current.gradeFromGame("v-0005", true)
+      })
+
+      expect(getStoredStudy().wordReviews["v-0005"]).toBeUndefined()
+    })
   })
 })
 
