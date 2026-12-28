@@ -32,7 +32,9 @@ function Card({ className, tone, elevated, label, action, children, ...props }: 
   return (
     <section data-slot="card" className={cn(cardVariants({ tone, elevated }), className)} {...props}>
       {label || action ? (
-        <div className="mb-[var(--ob-space-3)] flex items-center justify-between gap-[var(--ob-space-3)]">
+        // Nhãn bám mép trên của đầu thẻ, không căn giữa theo nút 44px ở góc: thẻ có nút và thẻ không nút đứng cạnh
+        // nhau vẫn thẳng hàng nhãn.
+        <div className="mb-[var(--ob-space-3)] flex items-start justify-between gap-[var(--ob-space-3)]">
           <span className="[font:var(--ob-text-micro)] uppercase tracking-[var(--ob-track-micro)] opacity-[.66]">
             {label}
           </span>
