@@ -246,8 +246,15 @@ function ExpenseListCard({
       ) : null}
       {filtered ? (
         <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+          {/* Số khoản đậm, tổng tiền đỏ đậm + đậm: 2 con số cần đọc nhanh nổi lên trên phần chữ nối. */}
           <p data-testid="expense-filter-result" className="text-[13px] text-[var(--ob-color-text-muted)]">
-            {`${matched.length} khoản · đã chi ${formatMoney(matchedSpent, hidden)}`}
+            <strong data-testid="expense-filter-count" className="font-bold text-[var(--ob-color-text)]">
+              {matched.length}
+            </strong>{" "}
+            khoản · đã chi{" "}
+            <strong data-testid="expense-filter-spent" className="font-bold text-[var(--ob-color-expense-strong)]">
+              {formatMoney(matchedSpent, hidden)}
+            </strong>
           </p>
           <Button variant="secondary" size="sm" type="button" onClick={() => changeFilter(DEFAULT_EXPENSE_FILTER)}>
             Xoá lọc

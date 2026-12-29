@@ -52,6 +52,7 @@
   --ob-do-50: #fdecec;
   --ob-do-300: #ff8a8e;
   --ob-do-500: #e5484d;
+  --ob-do-700: #b42329;
   --ob-xanh-500: #4a7cf7;
   --ob-ma-hong: #d6303a;
   /* Bạc (kim loại) — phần "Bạc" trong thanh Tài sản ròng, nổi trên nền thẻ tối --ob-vo-900. */
@@ -100,6 +101,9 @@
   --ob-color-income-soft: var(--ob-la-50);
   --ob-color-expense: var(--ob-do-500);
   --ob-color-expense-soft: var(--ob-do-50);
+  /* Đỏ đậm cho số tiền chi cần nổi trên chữ thường (vd. tổng "đã chi" của kết quả lọc) — tương phản ~6.5:1 trên nền
+     trắng, rõ hơn --ob-color-expense khi chữ nhỏ. */
+  --ob-color-expense-strong: var(--ob-do-700);
   --ob-color-info: var(--ob-xanh-500);
 
   /* ---- Map cho component shadcn/ui — trỏ vào token --ob-* phía trên, không dùng OKLCH mặc định ---- */

@@ -895,6 +895,24 @@ describe("ExpenseListCard", () => {
       expect(screen.getByTestId("expense-filter-result")).toHaveTextContent(`2 khoản · đã chi ${formatMoney(120_000)}`)
     })
 
+    it("makes the two numbers of the filter result stand out: a bold count and a bold dark-red amount", async () => {
+      render(<ExpenseListCard currentMonth="2026-09" expenses={ALL} onRemove={vi.fn()} onEdit={vi.fn()} />)
+
+      await pickRange("Tháng trước")
+
+      const count = screen.getByTestId("expense-filter-count")
+      expect(count.tagName).toBe("STRONG")
+      expect(count).toHaveTextContent(/^2$/)
+      expect(count).toHaveClass("font-bold")
+
+      const spent = screen.getByTestId("expense-filter-spent")
+      expect(spent.tagName).toBe("STRONG")
+      expect(spent).toHaveTextContent(formatMoney(120_000))
+      expect(spent).toHaveClass("font-bold", "text-[var(--ob-color-expense-strong)]")
+      // Chữ nối ("khoản · đã chi") vẫn là chữ thường, không bị in đậm theo.
+      expect(screen.getByTestId("expense-filter-result")).toHaveClass("text-[var(--ob-color-text-muted)]")
+    })
+
     it("adds up every month of 3 tháng gần nhất and titles the card after the range", async () => {
       render(<ExpenseListCard currentMonth="2026-09" expenses={ALL} onRemove={vi.fn()} onEdit={vi.fn()} />)
 
