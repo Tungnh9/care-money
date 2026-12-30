@@ -15,6 +15,9 @@ import {
 
 function useNetWorthHistory() {
   const [history, setHistory] = useState<NetWorthHistory>(DEFAULT_NET_WORTH_HISTORY)
+  // false tới khi đọc xong localStorage: trước đó `history` rỗng chỉ vì chưa đọc, không phải chưa có ngày nào — thẻ
+  // "Tài sản ròng theo thời gian" chờ cờ này để không chớp câu "Chưa đủ số liệu" mỗi lần mở trang.
+  const [hydrated, setHydrated] = useState(false)
   // Bản sao "mới nhất" của history, cập nhật ĐỒNG BỘ ngay trong effect hydrate — cùng lý do
   // stateRef tồn tại ở use-study.ts: recordSnapshot có thể chạy trong CÙNG 1 lượt effect với
   // effect hydrate (component gọi recordSnapshot ngay trong useEffect của nó, xếp sau effect
@@ -29,6 +32,7 @@ function useNetWorthHistory() {
     historyRef.current = loaded
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setHistory(loaded)
+    setHydrated(true)
   }, [])
 
   // Tab khác ghi snapshot (hay 1 lần nhập file/tải xuống) → đọc lại, cập nhật historyRef trước để
@@ -65,7 +69,7 @@ function useNetWorthHistory() {
     setHistory(next)
   }, [])
 
-  return { history, recordSnapshot, replaceHistory }
+  return { history, hydrated, recordSnapshot, replaceHistory }
 }
 
 export { useNetWorthHistory }

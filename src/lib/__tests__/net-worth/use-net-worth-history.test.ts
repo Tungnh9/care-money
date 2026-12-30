@@ -214,3 +214,23 @@ describe("useNetWorthHistory — không ghi được (bộ nhớ đầy)", () =>
     expect(result.current.history).toEqual([{ date: "2026-09-24", net: 1, savingsTotal: 1 }])
   })
 })
+
+describe("useNetWorthHistory — đã đọc xong", () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
+  it("reports hydrated only once the stored history has been read", async () => {
+    setStoredNetWorthHistory([{ date: "2026-09-24", net: 1, savingsTotal: 1 }])
+    const seen: { hydrated: boolean; days: number }[] = []
+    renderHook(() => {
+      const api = useNetWorthHistory()
+      seen.push({ hydrated: api.hydrated, days: api.history.length })
+      return api
+    })
+
+    expect(seen[0]).toEqual({ hydrated: false, days: 0 })
+    await waitFor(() => expect(seen[seen.length - 1]).toEqual({ hydrated: true, days: 1 }))
+    expect(seen.filter((s) => s.hydrated).every((s) => s.days === 1)).toBe(true)
+  })
+})
