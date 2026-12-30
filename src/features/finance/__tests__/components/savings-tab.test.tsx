@@ -379,12 +379,12 @@ describe("SavingsTab — quỹ đã nhận tiền bán vàng/bạc", () => {
     { id: "legacy:Quỹ du lịch", name: "Quỹ du lịch", amount: 2_000_000, target: 10_000_000 },
     { id: "legacy:Quỹ mới", name: "Quỹ mới", amount: 0, target: 1_000_000 },
   ]
-  // 2 lần bán còn trỏ "Quỹ khẩn cấp", 1 lần đã gắn cờ của 1 quỹ cũ trùng tên (không tính), 1 lần vào "Quỹ du lịch".
+  // 2 lần bán vào "Quỹ khẩn cấp", 1 lần của 1 quỹ đã xoá (không tính), 1 lần vào "Quỹ du lịch".
   const SALES = [
-    { fundName: "Quỹ khẩn cấp" },
-    { fundName: "Quỹ khẩn cấp" },
-    { fundName: "Quỹ khẩn cấp", fundRemoved: true },
-    { fundName: "Quỹ du lịch" },
+    { fundId: "legacy:Quỹ khẩn cấp" },
+    { fundId: "legacy:Quỹ khẩn cấp" },
+    { fundId: null },
+    { fundId: "legacy:Quỹ du lịch" },
   ]
 
   function renderTab() {

@@ -2320,11 +2320,12 @@ describe("useFinance — bán vàng/bạc", () => {
     store: "SJC",
     buy: 900_000,
     received: 1_900_000,
+    fundId: "legacy:Quỹ A",
     fundName: "Quỹ A",
   }
   const SILVER_PURCHASE = { id: 1, date: "10/08/2026", luong: 3, buy: 1_800_000, store: "Phú Quý" }
   const SILVER_SALE = { ...SALE, qty: 1, store: "Phú Quý", buy: 1_800_000, received: 2_000_000 }
-  const SELL_TWO = { date: "15/10/2026", qty: 2, received: 1_900_000, fundName: "Quỹ A" }
+  const SELL_TWO = { date: "15/10/2026", qty: 2, received: 1_900_000, fundId: "legacy:Quỹ A" }
 
   beforeEach(() => {
     window.localStorage.clear()
@@ -2431,12 +2432,23 @@ describe("useFinance — bán vàng/bạc", () => {
 
     let saved = true
     act(() => {
-      saved = result.current.addGoldSale(1, { ...SELL_TWO, fundName: "Quỹ X" })
+      saved = result.current.addGoldSale(1, { ...SELL_TWO, fundId: "legacy:Quỹ X" })
     })
 
     expect(saved).toBe(false)
     expect(getStoredFinance().goldSales).toEqual([])
-    expect(toast.error).toHaveBeenCalledWith('Không tìm thấy sổ "Quỹ X".')
+    expect(toast.error).toHaveBeenCalledWith("Không tìm thấy sổ đã chọn — có thể sổ vừa bị xoá. Vui lòng chọn lại.")
+  })
+
+  it("records the fund's current name with the sale when selling into a renamed fund", async () => {
+    const { result } = await renderWithGold({ savings: [{ ...FUND, name: "Quỹ A mới" }] })
+
+    act(() => {
+      result.current.addGoldSale(1, SELL_TWO)
+    })
+
+    expect(getStoredFinance().goldSales[0]).toMatchObject({ fundId: "legacy:Quỹ A", fundName: "Quỹ A mới" })
+    expect(getStoredFinance().savings[0].amount).toBe(6_900_000)
   })
 
   it("refuses a sale from a purchase that no longer exists", async () => {
@@ -2519,20 +2531,21 @@ describe("useFinance — bán vàng/bạc", () => {
     )
   })
 
-  it("refuses to undo a sale whose fund is gone, even without the removed mark", async () => {
-    const { result } = await renderWithGold({ goldSales: [{ ...SALE, fundName: "Quỹ Z" }] })
+  it("refuses to undo a sale whose fund is gone", async () => {
+    const gone = { ...SALE, fundId: "legacy:Quỹ Z", fundName: "Quỹ Z" }
+    const { result } = await renderWithGold({ goldSales: [gone] })
 
     act(() => {
       result.current.removeGoldSale(1)
     })
 
-    expect(getStoredFinance().goldSales).toEqual([{ ...SALE, fundName: "Quỹ Z" }])
+    expect(getStoredFinance().goldSales).toEqual([gone])
     expect(toast.error).toHaveBeenCalledWith('Sổ "Quỹ Z" đã bị xoá — không huỷ được lần bán này.')
   })
 
-  it("follows a fund rename in both metals, so undoing takes the money from the renamed fund", async () => {
-    const removedSale = { ...SALE, id: 2, fundRemoved: true }
-    const otherSale = { ...SALE, id: 3, fundName: "Quỹ C" }
+  it("keeps sales on their fund through a rename without rewriting them, so undoing takes the money from the renamed fund", async () => {
+    const removedSale = { ...SALE, id: 2, fundId: null }
+    const otherSale = { ...SALE, id: 3, fundId: "legacy:Quỹ C", fundName: "Quỹ C" }
     const { result } = await renderWithGold({
       savings: [{ ...FUND, amount: 6_900_000 }],
       goldSales: [SALE, removedSale, otherSale],
@@ -2540,17 +2553,12 @@ describe("useFinance — bán vàng/bạc", () => {
       silverSales: [SILVER_SALE],
     })
 
-    const spy = vi.spyOn(Storage.prototype, "setItem")
     act(() => {
       result.current.updateSavingsFund("Quỹ A", { ...FUND, name: "Quỹ B", amount: 6_900_000 })
     })
-    const writes = financeWrites(spy)
-    spy.mockRestore()
 
-    expect(writes).toBe(1)
-    expect(getStoredFinance().goldSales).toEqual([{ ...SALE, fundName: "Quỹ B" }, removedSale, otherSale])
-    expect(getStoredFinance().silverSales).toEqual([{ ...SILVER_SALE, fundName: "Quỹ B" }])
-    expect(result.current.goldSales[0].fundName).toBe("Quỹ B")
+    expect(getStoredFinance().goldSales).toEqual([SALE, removedSale, otherSale])
+    expect(getStoredFinance().silverSales).toEqual([SILVER_SALE])
 
     act(() => {
       result.current.removeGoldSale(1)
@@ -2560,47 +2568,33 @@ describe("useFinance — bán vàng/bạc", () => {
     expect(getStoredFinance().goldSales).toEqual([removedSale, otherSale])
   })
 
-  it("marks sales in both metals when their fund is deleted, so a new fund with the same name is never charged", async () => {
-    const otherSale = { ...SALE, id: 2, fundName: "Quỹ C" }
+  it("never charges a fund re-created under a deleted fund's name for the old fund's sales", async () => {
     const { result } = await renderWithGold({
       savings: [{ ...FUND, amount: 6_900_000 }],
-      goldSales: [SALE, otherSale],
+      goldSales: [SALE],
       silver: [SILVER_PURCHASE],
       silverSales: [SILVER_SALE],
     })
 
-    const spy = vi.spyOn(Storage.prototype, "setItem")
     act(() => {
       result.current.removeSavingsFund("Quỹ A")
     })
-    const writes = financeWrites(spy)
-    spy.mockRestore()
-
-    expect(writes).toBe(1)
-    expect(getStoredFinance().goldSales).toEqual([{ ...SALE, fundRemoved: true }, otherSale])
-    expect(getStoredFinance().silverSales).toEqual([{ ...SILVER_SALE, fundRemoved: true }])
-
     act(() => {
-      result.current.addSavingsFund({ ...FUND, amount: 3_000_000 })
+      result.current.addSavingsFund({ name: "Quỹ A", amount: 3_000_000, target: 0 })
     })
     act(() => {
       result.current.removeGoldSale(1)
     })
 
-    expect(getStoredFinance().goldSales).toEqual([{ ...SALE, fundRemoved: true }, otherSale])
-    expect(getStoredFinance().savings).toEqual([{ ...FUND, id: expect.any(String), amount: 3_000_000 }])
+    expect(getStoredFinance().goldSales).toEqual([SALE])
+    expect(getStoredFinance().silverSales).toEqual([SILVER_SALE])
+    expect(getStoredFinance().savings.map((f) => f.amount)).toEqual([3_000_000])
     expect(toast.error).toHaveBeenCalledWith('Sổ "Quỹ A" đã bị xoá — không huỷ được lần bán này.')
-
-    // Đổi tên sổ mới không kéo theo lần bán đã gắn cờ của sổ cũ trùng tên.
-    act(() => {
-      result.current.updateSavingsFund("Quỹ A", { ...FUND, name: "Quỹ D", amount: 3_000_000 })
-    })
-    expect(getStoredFinance().goldSales[0]).toEqual({ ...SALE, fundRemoved: true })
   })
 
-  it("never lets a new or renamed fund pick up a sale left pointing at its name by a hand-edited file", async () => {
-    const orphanX = { ...SALE, fundName: "Quỹ X" }
-    const orphanY = { ...SALE, id: 2, fundName: "Quỹ Y" }
+  it("never lets a new or renamed fund pick up a sale whose fund was deleted before", async () => {
+    const orphanX = { ...SALE, fundId: "legacy:Quỹ X", fundName: "Quỹ X" }
+    const orphanY = { ...SALE, id: 2, fundId: null, fundName: "Quỹ Y" }
     const { result } = await renderWithGold({ goldSales: [orphanX, orphanY, { ...SALE, id: 3 }] })
 
     act(() => {
@@ -2609,18 +2603,17 @@ describe("useFinance — bán vàng/bạc", () => {
     act(() => {
       result.current.updateSavingsFund("Quỹ A", { ...FUND, name: "Quỹ Y" })
     })
-
-    expect(getStoredFinance().goldSales).toEqual([
-      { ...orphanX, fundRemoved: true },
-      { ...orphanY, fundRemoved: true },
-      { ...SALE, id: 3, fundName: "Quỹ Y" },
-    ])
-
     act(() => {
       result.current.removeGoldSale(1)
     })
-    expect(getStoredFinance().savings.find((fund) => fund.name === "Quỹ X")?.amount).toBe(5_000_000)
+    act(() => {
+      result.current.removeGoldSale(2)
+    })
+
+    expect(getStoredFinance().goldSales).toEqual([orphanX, orphanY, { ...SALE, id: 3 }])
+    expect(getStoredFinance().savings.map((fund) => fund.amount)).toEqual([5_000_000, 5_000_000])
     expect(toast.error).toHaveBeenCalledWith('Sổ "Quỹ X" đã bị xoá — không huỷ được lần bán này.')
+    expect(toast.error).toHaveBeenCalledWith('Sổ "Quỹ Y" đã bị xoá — không huỷ được lần bán này.')
   })
 
   it("blocks deleting a purchase that has sales taken out of it", async () => {
@@ -2918,6 +2911,7 @@ describe("useFinance — sửa quỹ đã đổi ở nơi khác", () => {
     store: "SJC",
     buy: 900_000,
     received: 950_000,
+    fundId: "legacy:Quỹ A",
     fundName: "Quỹ A",
   }
 

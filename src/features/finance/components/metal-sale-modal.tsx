@@ -91,7 +91,7 @@ function MetalSaleModal({ metal, target, savings, onOpenChange, onSave }: MetalS
       date: normalizedDate,
       qty: quantityValue,
       received: receivedValue,
-      fundName: selectedFund.name,
+      fundId: selectedFund.id,
       ...(trimmedNote ? { note: trimmedNote } : {}),
     })
     if (saved) onOpenChange(false)

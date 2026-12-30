@@ -68,9 +68,9 @@ interface MetalGift {
 type MetalGiftInput = Pick<MetalGift, "date" | "qty" | "note">
 
 // 1 lần bán vàng/bạc lấy ra từ 1 lần mua. `store` và `buy` chụp lại từ lần mua lúc bán (lãi/lỗ đã chốt =
-// received − qty × buy); `received` là tổng tiền thực nhận, đã cộng vào sổ tiết kiệm `fundName` (định danh
-// bằng tên, đổi tên sổ thì đổi theo). `fundRemoved` đặt lúc xoá sổ đó — không suy theo tên, vì 1 sổ mới trùng
-// tên không phải sổ đã nhận tiền.
+// received − qty × buy); `received` là tổng tiền thực nhận, đã cộng vào sổ tiết kiệm `fundId` — theo id nên đổi
+// tên sổ không phải ghi lại lần bán, và 1 sổ mới trùng tên sổ đã xoá không bao giờ là sổ đã nhận tiền. null: sổ đã
+// bị xoá. `fundName` là tên sổ lúc bán — chỉ để hiện khi sổ đã xoá (xem resolveFundRef).
 interface MetalSale {
   id: number
   purchaseId: number
@@ -79,12 +79,12 @@ interface MetalSale {
   store: string
   buy: number
   received: number
+  fundId: EntityId | null
   fundName: string
-  fundRemoved?: boolean
   note?: string
 }
 
-type MetalSaleInput = Pick<MetalSale, "date" | "qty" | "received" | "fundName" | "note">
+type MetalSaleInput = Pick<MetalSale, "date" | "qty" | "received" | "note"> & { fundId: EntityId }
 
 interface Investment {
   id: number

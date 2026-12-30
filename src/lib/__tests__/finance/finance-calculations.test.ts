@@ -353,6 +353,7 @@ describe("summarizeFinance — đã bán", () => {
           store: "SJC",
           buy: 900_000,
           received: 1_900_000,
+          fundId: "legacy:Quỹ A",
           fundName: "Quỹ A",
         },
       ],

@@ -38,7 +38,7 @@ import { useMoneyVisibility } from "@/components/money-visibility-provider"
 import { formatMoney } from "@/lib/format"
 import { detachCardFromExpenses, renameCardInExpenses } from "@/lib/budget/budget-storage"
 import { MAX_BUDGET_AMOUNT } from "@/lib/budget/budget-calculations"
-import { newEntityId } from "@/lib/entity-id"
+import { newEntityId, type EntityId } from "@/lib/entity-id"
 import { nextId } from "@/lib/next-id"
 import { useStorageSync } from "@/lib/use-storage-sync"
 
@@ -117,23 +117,13 @@ function receivedError(received: number): string | null {
     : `Số tiền nhận phải là số nguyên từ 1 đến ${MAX_BUDGET_AMOUNT.toLocaleString("vi-VN")} đ.`
 }
 
-// Cộng `delta` (âm = rút) vào đúng sổ tên `name`.
-function withFundDelta(state: FinanceState, name: string, delta: number): FinanceState {
+// Cộng `delta` (âm = rút) vào đúng sổ có id `fundId` (null — sổ đã xoá — không khớp sổ nào).
+function withFundDelta(state: FinanceState, fundId: EntityId | null, delta: number): FinanceState {
   return {
     ...state,
-    savings: state.savings.map((fund) => (fund.name === name ? { ...fund, amount: fund.amount + delta } : fund)),
+    savings: state.savings.map((fund) => (fund.id === fundId ? { ...fund, amount: fund.amount + delta } : fund)),
   }
 }
-
-// Lần bán trỏ tới sổ nhận tiền theo tên, ở cả vàng lẫn bạc. Lần bán đã gắn cờ `fundRemoved` thuộc về 1 sổ đã
-// xoá — chỉ trùng tên với sổ đang có — nên không bao giờ bị đổi theo sổ đang có.
-function updateSalesOfFund(state: FinanceState, name: string, update: (sale: MetalSale) => MetalSale): FinanceState {
-  const apply = (sales: MetalSale[]) =>
-    sales.map((sale) => (!sale.fundRemoved && sale.fundName === name ? update(sale) : sale))
-  return { ...state, goldSales: apply(state.goldSales), silverSales: apply(state.silverSales) }
-}
-
-const markFundRemoved = (sale: MetalSale): MetalSale => ({ ...sale, fundRemoved: true })
 
 // Chỉ lấy đúng 4 trường gốc từ `base` (có thể là cả lần tặng cũ): ghi chú cũ không được sống sót khi người
 // dùng đã xoá nó. Ghi chú trống thì không có key `note` — giống lần tặng chưa từng có ghi chú.
@@ -142,11 +132,15 @@ function giftRecord(base: Pick<MetalGift, "id" | "purchaseId" | "store" | "buy">
   return { id, purchaseId, store, buy, date: input.date, qty: input.qty, ...(input.note ? { note: input.note } : {}) }
 }
 
-// Như giftRecord: `store` và `buy` chụp từ lần mua lúc bán; ghi chú trống thì không có key `note`.
-function saleRecord(base: Pick<MetalSale, "id" | "purchaseId" | "store" | "buy">, input: MetalSaleInput): MetalSale {
-  const { id, purchaseId, store, buy } = base
-  const { date, qty, received, fundName, note } = input
-  return { id, purchaseId, store, buy, date, qty, received, fundName, ...(note ? { note } : {}) }
+// Như giftRecord: `store`, `buy` chụp từ lần mua và `fundName` từ sổ nhận tiền lúc bán; ghi chú trống thì không có
+// key `note`.
+function saleRecord(
+  base: Pick<MetalSale, "id" | "purchaseId" | "store" | "buy" | "fundName">,
+  input: MetalSaleInput
+): MetalSale {
+  const { id, purchaseId, store, buy, fundName } = base
+  const { date, qty, received, fundId, note } = input
+  return { id, purchaseId, store, buy, date, qty, received, fundId, fundName, ...(note ? { note } : {}) }
 }
 
 // Các thao tác ghi của 1 kim loại — vàng và bạc dùng chung, mỗi kim loại chỉ đụng tới mảng của chính nó
@@ -437,16 +431,20 @@ function useMetalActions<P extends MetalPurchaseBase>(lens: MetalLens<P>, persis
         toast.error(error)
         return false
       }
-      if (!current.savings.some((fund) => fund.name === input.fundName)) {
-        toast.error(`Không tìm thấy sổ "${input.fundName}".`)
+      const fund = current.savings.find((f) => f.id === input.fundId)
+      if (!fund) {
+        toast.error("Không tìm thấy sổ đã chọn — có thể sổ vừa bị xoá. Vui lòng chọn lại.")
         return false
       }
       try {
         const sales = lens.sales(current)
-        const sale = saleRecord({ id: nextId(sales), purchaseId, store: purchase.store, buy: purchase.buy }, input)
-        persist(lens.withSales(withFundDelta(current, input.fundName, input.received), [sale, ...sales]))
+        const sale = saleRecord(
+          { id: nextId(sales), purchaseId, store: purchase.store, buy: purchase.buy, fundName: fund.name },
+          input
+        )
+        persist(lens.withSales(withFundDelta(current, fund.id, input.received), [sale, ...sales]))
         toast.success(
-          `Đã ghi lần bán ${lens.naming.formatQuantity(input.qty)} ${lens.naming.noun} ngày ${input.date} vào sổ "${input.fundName}"`
+          `Đã ghi lần bán ${lens.naming.formatQuantity(input.qty)} ${lens.naming.noun} ngày ${input.date} vào sổ "${fund.name}"`
         )
         return true
       } catch {
@@ -458,7 +456,7 @@ function useMetalActions<P extends MetalPurchaseBase>(lens: MetalLens<P>, persis
   )
 
   // Huỷ = xoá bản ghi bán (số còn lại của lần mua tự về) và rút lại đúng số đã nhận khỏi sổ đã nhận, trong
-  // cùng 1 lần ghi. Sổ đã xoá (cờ fundRemoved, hay không còn sổ tên đó) hoặc không còn đủ tiền thì không huỷ:
+  // cùng 1 lần ghi. Sổ đã xoá hoặc không còn đủ tiền thì không huỷ (saleUndoBlockedReason):
   // rút từ 1 sổ khác hay để sổ âm đều làm sai số dư.
   const removeSale = useCallback(
     (id: number) => {
@@ -477,7 +475,7 @@ function useMetalActions<P extends MetalPurchaseBase>(lens: MetalLens<P>, persis
       try {
         persist(
           lens.withSales(
-            withFundDelta(current, sale.fundName, -sale.received),
+            withFundDelta(current, sale.fundId, -sale.received),
             sales.filter((s) => s.id !== id)
           )
         )
@@ -534,17 +532,16 @@ function useFinance() {
   const addSavingsFund = useCallback(
     (fund: SavingsFundInput) => {
       const current = getStoredFinance()
-      // Quỹ định danh bằng tên ở mọi nơi — trùng tên thì sửa/xoá/tất toán 1 quỹ sẽ đè luôn quỹ kia.
+      // Tên quỹ không được trùng: nút chọn quỹ và lịch sử chỉ hiện tên — 2 quỹ cùng tên thì không phân biệt được.
       if (current.savings.some((f) => f.name === fund.name)) {
         toast.error(`Đã có quỹ tiết kiệm tên "${fund.name}". Vui lòng chọn tên khác.`)
         return
       }
       try {
-        // Chưa sổ nào mang tên này nên lần bán còn trỏ đúng tên này (chưa gắn cờ — chỉ có từ file sửa tay) là
-        // lần bán mồ côi của 1 sổ đã xoá: gắn cờ luôn, không để huỷ nó rút tiền từ sổ mới.
-        // Quỹ mới luôn nhận 1 id mới — không bao giờ là id của 1 quỹ đã xoá.
+        // Quỹ mới luôn nhận 1 id mới — không bao giờ là id của 1 quỹ đã xoá, nên lịch sử (lần tất toán, lần bán, mục
+        // tiêu mua xe) của 1 quỹ cũ trùng tên không bao giờ bám vào nó.
         const added: SavingsFund = { ...fund, id: newEntityId() }
-        persist(updateSalesOfFund({ ...current, savings: [...current.savings, added] }, fund.name, markFundRemoved))
+        persist({ ...current, savings: [...current.savings, added] })
         toast.success(`Đã thêm quỹ tiết kiệm "${fund.name}"`)
       } catch {
         toast.error(`Không thể thêm quỹ tiết kiệm "${fund.name}". Vui lòng thử lại.`)
@@ -570,30 +567,19 @@ function useFinance() {
         toast.error(`Đã có quỹ tiết kiệm tên "${fund.name}". Vui lòng chọn tên khác.`)
         return
       }
-      const renamed = fund.name !== originalName
       try {
-        const next = {
+        // Giữ id của quỹ: lần tất toán, lần bán và mục tiêu mua xe trỏ quỹ bằng id nên vẫn khớp sau khi đổi tên —
+        // đổi tên chỉ ghi đúng 1 key này (xem resolveFundRef).
+        persist({
           ...current,
           savings: current.savings.map((f) =>
-            // Giữ id của quỹ: lịch sử trỏ quỹ bằng id vẫn khớp sau khi đổi tên.
             f.name === originalName ? { ...fund, id: f.id, amount: amountEdited ? fund.amount : f.amount } : f
           ),
-        }
-        // Lần bán trỏ sổ nhận tiền theo tên — đổi tên thì đổi theo trong cùng lần ghi, nếu không lúc huỷ sẽ
-        // không tìm thấy sổ. Lần bán còn trỏ tên mới (mồ côi, như ở addSavingsFund) được gắn cờ trước.
-        persist(
-          renamed
-            ? updateSalesOfFund(updateSalesOfFund(next, fund.name, markFundRemoved), originalName, (sale) => ({
-                ...sale,
-                fundName: fund.name,
-              }))
-            : next
-        )
+        })
       } catch {
         toast.error(`Không thể cập nhật quỹ tiết kiệm "${fund.name}". Vui lòng thử lại.`)
         return
       }
-      // Lịch sử tất toán trỏ quỹ bằng id nên không phải ghi lại khi đổi tên (xem resolveFundRef).
       toast.success(`Đã cập nhật quỹ tiết kiệm "${fund.name}"`)
     },
     [persist]
@@ -633,17 +619,9 @@ function useFinance() {
     (name: string) => {
       const current = getStoredFinance()
       try {
-        // Lần bán đã gửi vào sổ này được gắn cờ fundRemoved trong cùng lần ghi (như xoá thẻ gỡ liên kết khỏi
-        // khoản chi): 1 sổ mới trùng tên tạo sau không bao giờ bị rút tiền khi huỷ các lần bán cũ.
-        persist(
-          updateSalesOfFund(
-            { ...current, savings: current.savings.filter((f) => f.name !== name) },
-            name,
-            markFundRemoved
-          )
-        )
-        // Settlement giữ nguyên tên cũ: chỉ là lịch sử đã đóng băng (xem budget-storage.ts). Mục tiêu mua xe trỏ quỹ
-        // bằng id nên tự thành "chưa gắn" — quỹ tạo sau trùng tên có id mới, không bao giờ nhận liên kết cũ.
+        // Chỉ xoá quỹ: lần tất toán, lần bán và mục tiêu mua xe trỏ quỹ bằng id nên tự thành "(đã xoá)" / "chưa gắn"
+        // lúc hiển thị — không ghi sang key khác; quỹ tạo sau trùng tên có id mới, không bao giờ nhận lịch sử cũ.
+        persist({ ...current, savings: current.savings.filter((f) => f.name !== name) })
         toast.success(`Đã xoá quỹ tiết kiệm "${name}"`)
       } catch {
         toast.error(`Không thể xoá quỹ tiết kiệm "${name}". Vui lòng thử lại.`)

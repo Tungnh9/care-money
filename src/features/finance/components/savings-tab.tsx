@@ -17,7 +17,7 @@ import { EditSavingsFundModal } from "./edit-savings-fund-modal"
 interface SavingsTabProps {
   savings: SavingsFund[]
   // Mọi lần bán vàng/bạc: xoá 1 quỹ đã nhận tiền bán thì các lần bán đó không huỷ được nữa — hộp xác nhận báo trước.
-  sales?: Pick<MetalSale, "fundName" | "fundRemoved">[]
+  sales?: Pick<MetalSale, "fundId">[]
   onAddSavingsFund: (fund: SavingsFundInput) => void
   onUpdateSavingsFund: (originalName: string, fund: SavingsFundInput, amountEdited?: boolean) => void
   // "Điều chỉnh số dư": nạp/rút 1 khoản trên số dư đang lưu. true = đã lưu (hộp chỉ đóng khi đó).
@@ -39,8 +39,9 @@ function SavingsTab({
   const [adjustingName, setAdjustingName] = useState<string | null>(null)
   const savingsTotal = savings.reduce((sum, fund) => sum + fund.amount, 0)
   const fundNames = savings.map((fund) => fund.name)
-  // Lần bán đã gắn cờ fundRemoved thuộc 1 quỹ cũ đã xoá (chỉ trùng tên) — không tính.
-  const deletingSales = sales.filter((sale) => !sale.fundRemoved && sale.fundName === deletingName).length
+  // Lần bán trỏ quỹ bằng id: lần bán của 1 quỹ cũ đã xoá (dù trùng tên) không tính.
+  const deletingId = savings.find((fund) => fund.name === deletingName)?.id
+  const deletingSales = sales.filter((sale) => sale.fundId !== null && sale.fundId === deletingId).length
 
   return (
     <Card label={`Tiết kiệm · ${formatMoney(savingsTotal, hidden)}`}>

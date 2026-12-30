@@ -679,7 +679,9 @@ describe("ExpenseListCard", () => {
       }
     }
 
-    function saleItem(overrides: Partial<MetalSale & { naming: MetalNaming }> = {}): MetalMonthItem {
+    function saleItem(
+      overrides: Partial<MetalSale & { naming: MetalNaming; fundDeleted: boolean }> = {}
+    ): MetalMonthItem {
       return {
         kind: "sale",
         id: 1,
@@ -690,7 +692,9 @@ describe("ExpenseListCard", () => {
         store: "SJC",
         buy: 900_000,
         received: 1_900_000,
+        fundId: "legacy:Quỹ dự phòng",
         fundName: "Quỹ dự phòng",
+        fundDeleted: false,
         naming: GOLD_NAMING,
         ...overrides,
       }
@@ -742,7 +746,7 @@ describe("ExpenseListCard", () => {
         <ExpenseListCard
           currentMonth="2026-09"
           expenses={[]}
-          metalMoves={[saleItem({ fundRemoved: true, note: "bán bớt", naming: SILVER_NAMING, qty: 1 })]}
+          metalMoves={[saleItem({ fundDeleted: true, note: "bán bớt", naming: SILVER_NAMING, qty: 1 })]}
           onRemove={vi.fn()}
           onEdit={vi.fn()}
         />

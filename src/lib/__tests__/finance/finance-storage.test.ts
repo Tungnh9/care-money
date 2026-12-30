@@ -505,8 +505,8 @@ describe("getStoredFinance — lần bán vàng/bạc", () => {
     store: "SJC",
     buy: 900_000,
     received: 1_900_000,
+    fundId: "legacy:Quỹ A",
     fundName: "Quỹ A",
-    fundRemoved: true,
     note: "bán bớt",
   }
 
@@ -531,6 +531,58 @@ describe("getStoredFinance — lần bán vàng/bạc", () => {
 
     expect(getStoredFinance().goldSales).toEqual([])
     expect(getStoredFinance().silverSales).toEqual([])
+  })
+
+  it("points a sale saved before funds had ids at the fund carrying its name in the same data", () => {
+    // Lần bán lưu trước khi quỹ có id: chỉ có tên quỹ (và cờ fundRemoved nếu quỹ đó đã bị xoá).
+    const savedBeforeIds = (overrides: Record<string, unknown>) => ({
+      id: 1,
+      purchaseId: 3,
+      date: "15/09/2026",
+      qty: 2,
+      store: "SJC",
+      buy: 900_000,
+      received: 1_900_000,
+      fundName: "Quỹ A",
+      ...overrides,
+    })
+    window.localStorage.setItem(
+      FINANCE_STORAGE_KEY,
+      JSON.stringify({
+        ...DEFAULT_FINANCE_STATE,
+        savings: [
+          { id: "f9", name: "Quỹ A", amount: 0, target: 0 },
+          { name: "Quỹ B", amount: 0, target: 0 },
+        ],
+        goldSales: [
+          savedBeforeIds({ id: 1 }),
+          savedBeforeIds({ id: 2, fundName: "Quỹ B" }),
+          savedBeforeIds({ id: 3, fundName: "Quỹ X" }),
+          savedBeforeIds({ id: 4, fundRemoved: true }),
+        ],
+        silverSales: [savedBeforeIds({ fundName: "Quỹ B", fundId: 42 })],
+      })
+    )
+
+    const { goldSales, silverSales } = getStoredFinance()
+    expect(goldSales.map((sale) => [sale.id, sale.fundId])).toEqual([
+      [1, "f9"],
+      [2, "legacy:Quỹ B"],
+      [3, null],
+      [4, null],
+    ])
+    expect(goldSales[3]).not.toHaveProperty("fundRemoved")
+    expect(silverSales.map((sale) => sale.fundId)).toEqual(["legacy:Quỹ B"])
+  })
+
+  it("keeps a stored fund id, even null, whatever the funds are named", () => {
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [{ id: "f1", name: "Quỹ A", amount: 0, target: 0 }],
+      goldSales: [SALE, { ...SALE, id: 2, fundId: null }],
+    })
+
+    expect(getStoredFinance().goldSales.map((sale) => sale.fundId)).toEqual(["legacy:Quỹ A", null])
   })
 
   it("never drops a recorded sale because of a large amount received", () => {

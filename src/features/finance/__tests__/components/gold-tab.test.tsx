@@ -894,6 +894,7 @@ describe("GoldTab — bán", () => {
     store: "SJC",
     buy: 900_000,
     received: 1_900_000,
+    fundId: "legacy:Quỹ A",
     fundName: "Quỹ A",
   }
   const STORES: GoldStore[] = [{ name: "SJC", price: "900.000" }]
@@ -1034,7 +1035,7 @@ describe("GoldTab — bán", () => {
       date: "20/10/2026",
       qty: 2,
       received: 1_900_000,
-      fundName: "Quỹ A",
+      fundId: "legacy:Quỹ A",
     })
     expect(screen.queryByRole("dialog", { name: "Bán vàng" })).not.toBeInTheDocument()
   })

@@ -16,6 +16,7 @@ const OLDER: MetalSale = {
   store: "SJC",
   buy: 900_000,
   received: 1_000_000,
+  fundId: "legacy:Quỹ A",
   fundName: "Quỹ A",
 }
 // Lỗ 11.000.000 − 12 × 950.000 = − 400.000; sổ nhận tiền đã bị xoá.
@@ -27,8 +28,8 @@ const NEWER: MetalSale = {
   store: "PNJ",
   buy: 950_000,
   received: 11_000_000,
+  fundId: null,
   fundName: "Quỹ B",
-  fundRemoved: true,
   note: "bán bớt",
 }
 
@@ -38,6 +39,19 @@ const SAVINGS: SavingsFund[] = [{ id: "legacy:Quỹ A", name: "Quỹ A", amount:
 describe("MetalSaleHistoryCard", () => {
   beforeEach(() => {
     window.localStorage.clear()
+  })
+
+  it("names the fund as it is called now after a rename", () => {
+    render(
+      <MetalSaleHistoryCard
+        metal={GOLD_METAL}
+        savings={[{ id: "legacy:Quỹ A", name: "Quỹ A mới", amount: 5_000_000, target: 0 }]}
+        sales={[OLDER]}
+        onRemove={vi.fn()}
+      />
+    )
+
+    expect(screen.getByText("05/10/2026 · SJC · vào Quỹ A mới")).toBeInTheDocument()
   })
 
   it("renders nothing when nothing has been sold", () => {

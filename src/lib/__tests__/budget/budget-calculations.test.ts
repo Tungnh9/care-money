@@ -617,9 +617,11 @@ describe("metalMovesMadeInMonth", () => {
     store,
     buy: 900_000,
     received: 1_900_000,
+    fundId: "legacy:Quỹ A",
     fundName: "Quỹ A",
   })
   const NONE = { goldGifts: [], silverGifts: [], goldSales: [], silverSales: [] }
+  const FUNDS = [{ id: "legacy:Quỹ A", name: "Quỹ A" }]
 
   it("merges this month's gold and silver gifts and sales, newest first, each with its kind and naming", () => {
     const items = metalMovesMadeInMonth(
@@ -629,7 +631,8 @@ describe("metalMovesMadeInMonth", () => {
         goldSales: [sale(1, "10/09/2026"), sale(2, "31/08/2026")],
         silverSales: [sale(1, "02/09/2026", "Phú Quý")],
       },
-      "2026-09"
+      "2026-09",
+      FUNDS
     )
 
     // Cùng ngày 02/09: lần tặng vàng trước lần bán bạc.
@@ -639,14 +642,25 @@ describe("metalMovesMadeInMonth", () => {
       ["gift", GOLD_NAMING, "2026-09-02"],
       ["sale", SILVER_NAMING, "2026-09-02"],
     ])
-    expect(items[1]).toMatchObject({ received: 1_900_000, fundName: "Quỹ A" })
+    expect(items[1]).toMatchObject({ received: 1_900_000, fundName: "Quỹ A", fundDeleted: false })
+  })
+
+  it("names a sale's fund as it is called now, or as it was called when sold once the fund is deleted", () => {
+    const moves = { ...NONE, goldSales: [sale(1, "10/09/2026")] }
+
+    expect(metalMovesMadeInMonth(moves, "2026-09", [{ id: "legacy:Quỹ A", name: "Quỹ mới" }])[0]).toMatchObject({
+      fundName: "Quỹ mới",
+      fundDeleted: false,
+    })
+    expect(metalMovesMadeInMonth(moves, "2026-09", [])[0]).toMatchObject({ fundName: "Quỹ A", fundDeleted: true })
   })
 
   it("returns nothing when nothing falls in the month", () => {
     expect(
       metalMovesMadeInMonth(
         { ...NONE, goldGifts: [gift(1, "20/08/2026")], goldSales: [sale(1, "31/08/2026")] },
-        "2026-09"
+        "2026-09",
+        FUNDS
       )
     ).toEqual([])
   })

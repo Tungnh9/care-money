@@ -97,9 +97,13 @@ const metalGiftSchema: z.ZodType<MetalGift> = z.object({
   note: z.string().optional(),
 })
 
+// Lần bán như đã lưu: bản lưu trước khi quỹ có id chưa có `fundId` (có thể có cờ `fundRemoved` — sổ đã xoá).
+// parseFinanceState điền `fundId` bằng withSaleFundIds.
+type StoredMetalSale = Omit<MetalSale, "fundId"> & { fundId?: EntityId | null; fundRemoved?: boolean }
+
 // `received` đọc bằng z.number() (không .int()): lần bán đã ghi thì tiền đã vào sổ — bỏ lần bán lúc đọc vì 1 số
 // tiền lạ sẽ làm lệch sổ so với lịch sử. Giới hạn số tiền nằm ở form và hook lúc ghi.
-const metalSaleSchema: z.ZodType<MetalSale> = z.object({
+const metalSaleSchema: z.ZodType<StoredMetalSale> = z.object({
   id: z.number(),
   purchaseId: z.number(),
   date: z.string(),
@@ -107,10 +111,25 @@ const metalSaleSchema: z.ZodType<MetalSale> = z.object({
   store: z.string(),
   buy: z.number(),
   received: z.number(),
+  fundId: z.string().nullable().optional().catch(undefined),
   fundName: z.string(),
-  fundRemoved: z.boolean().optional(),
+  fundRemoved: z.boolean().optional().catch(undefined),
   note: z.string().optional(),
 })
+
+// Lần bán lưu trước khi quỹ có id chỉ có tên sổ: trỏ sổ mang đúng tên đó trong CÙNG bản đọc (lần bán và sổ cùng 1 key,
+// nên tên trong lần bán luôn là tên sổ lúc ghi). Cờ `fundRemoved`, hay không còn sổ tên đó → không sổ nào (đã xoá).
+function withSaleFundIds(sales: StoredMetalSale[], savings: SavingsFund[]): MetalSale[] {
+  return sales.map(({ fundId, fundRemoved, ...sale }) => ({
+    ...sale,
+    fundId:
+      fundId !== undefined
+        ? fundId
+        : fundRemoved
+          ? null
+          : (savings.find((fund) => fund.name === sale.fundName)?.id ?? null),
+  }))
+}
 
 const investmentSchema: z.ZodType<Investment> = z.object({
   id: z.number(),
@@ -174,20 +193,21 @@ function parseFinanceState(value: unknown): FinanceState {
   // Lọc TỪNG phần tử (giống budget-storage): 1 purchase/thẻ hỏng chỉ mất riêng nó. Trước đây cả
   // mảng rơi về [] và lần ghi kế tiếp (vd. gõ 1 phím giá vàng) biến mất mát đó thành vĩnh viễn.
   // Lọc trước, khử trùng tên sau — bản hỏng bị bỏ thì không chiếm tên của bản hợp lệ.
+  // Khử trùng tên TRƯỚC khi dựng id từ tên cho quỹ cũ chưa có id — 2 quỹ cũ cùng tên vẫn có 2 id khác nhau.
+  const savings = withEntityIds(dedupeNames(safeArray(savingsFundSchema, parsed.savings)))
   return {
-    // Khử trùng tên TRƯỚC khi dựng id từ tên cho quỹ cũ chưa có id — 2 quỹ cũ cùng tên vẫn có 2 id khác nhau.
-    savings: withEntityIds(dedupeNames(safeArray(savingsFundSchema, parsed.savings))),
+    savings,
     cards: dedupeNames(safeArray(creditCardSchema, parsed.cards)),
     gold: safeArray(goldPurchaseSchema, migrated.gold),
     goldStores: safeArray(metalStoreSchema, migrated.goldStores),
     // Bạc và các lần tặng có sau: dữ liệu/bản sao lưu cũ không có các key này thì safeArray trả [] — không
     // cần migrate.
     goldGifts: safeArray(metalGiftSchema, parsed.goldGifts),
-    goldSales: safeArray(metalSaleSchema, parsed.goldSales),
+    goldSales: withSaleFundIds(safeArray(metalSaleSchema, parsed.goldSales), savings),
     silver: safeArray(silverPurchaseSchema, parsed.silver),
     silverStores: safeArray(metalStoreSchema, parsed.silverStores),
     silverGifts: safeArray(metalGiftSchema, parsed.silverGifts),
-    silverSales: safeArray(metalSaleSchema, parsed.silverSales),
+    silverSales: withSaleFundIds(safeArray(metalSaleSchema, parsed.silverSales), savings),
     invests: safeArray(investmentSchema, parsed.invests),
   }
 }

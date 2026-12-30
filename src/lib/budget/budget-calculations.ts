@@ -233,7 +233,7 @@ function settlementsMadeInMonth(
 
 type MetalMonthItem =
   | (MetalGift & { kind: "gift"; dayKey: string; naming: MetalNaming })
-  | (MetalSale & { kind: "sale"; dayKey: string; naming: MetalNaming })
+  | (MetalSale & { kind: "sale"; dayKey: string; naming: MetalNaming; fundDeleted: boolean })
 
 interface MetalMoves {
   goldGifts: MetalGift[]
@@ -245,16 +245,24 @@ interface MetalMoves {
 // Các lần tặng và bán vàng/bạc có ngày thuộc `month` — chỉ để vẽ khối "Vàng/bạc tháng này" trong danh sách
 // khoản chi, KHÔNG phải khoản chi: tiền mua đã tính lúc mua, tiền bán đã vào sổ tiết kiệm, nên không cộng vào
 // "đã chi" hay chốt sổ. Mới nhất trước; cùng ngày thì vàng tặng, bạc tặng, vàng bán, bạc bán (sort ổn định),
-// trong mỗi nhóm id cao (ghi sau) trước.
+// trong mỗi nhóm id cao (ghi sau) trước. Lần bán mang tên hiện tại của sổ nhận tiền trong `savings` (sổ đã xoá: tên
+// lúc bán và `fundDeleted`) — như settlementsMadeInMonth.
 function metalMovesMadeInMonth(
   { goldGifts, silverGifts, goldSales, silverSales }: MetalMoves,
-  month: string
+  month: string,
+  savings: Pick<SavingsFund, "id" | "name">[]
 ): MetalMonthItem[] {
+  const saleItem = (sale: MetalSale & { dayKey: string }, naming: MetalNaming) => ({
+    ...sale,
+    ...resolveFundRef(sale, savings),
+    kind: "sale" as const,
+    naming,
+  })
   const items: MetalMonthItem[] = [
     ...takeoutsInMonth(goldGifts, month).map((gift) => ({ ...gift, kind: "gift" as const, naming: GOLD_NAMING })),
     ...takeoutsInMonth(silverGifts, month).map((gift) => ({ ...gift, kind: "gift" as const, naming: SILVER_NAMING })),
-    ...takeoutsInMonth(goldSales, month).map((sale) => ({ ...sale, kind: "sale" as const, naming: GOLD_NAMING })),
-    ...takeoutsInMonth(silverSales, month).map((sale) => ({ ...sale, kind: "sale" as const, naming: SILVER_NAMING })),
+    ...takeoutsInMonth(goldSales, month).map((sale) => saleItem(sale, GOLD_NAMING)),
+    ...takeoutsInMonth(silverSales, month).map((sale) => saleItem(sale, SILVER_NAMING)),
   ]
   return items.sort((a, b) => b.dayKey.localeCompare(a.dayKey))
 }

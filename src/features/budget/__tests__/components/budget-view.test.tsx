@@ -1120,6 +1120,7 @@ describe("BudgetView", () => {
           store: "SJC",
           buy: 900_000,
           received: 1_900_000,
+          fundId: "legacy:Quỹ dự phòng",
           fundName: "Quỹ dự phòng",
         },
         {
@@ -1130,6 +1131,7 @@ describe("BudgetView", () => {
           store: "SJC",
           buy: 900_000,
           received: 950_000,
+          fundId: "legacy:Quỹ dự phòng",
           fundName: "Quỹ dự phòng",
         },
       ],

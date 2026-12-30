@@ -25,6 +25,7 @@ import {
   type MetalStoreSummary,
 } from "@/lib/finance/metal-calculations"
 import { formatTakenOut } from "@/lib/finance/metal-naming"
+import { resolveFundRef } from "@/lib/finance/fund-ref"
 import type {
   MetalGift,
   MetalGiftInput,
@@ -199,6 +200,7 @@ function MetalTab<P extends MetalPurchaseBase>({
   }
   const undoingSale = sales.find((sale) => sale.id === undoingSaleId) ?? null
   const undoingSalePurchase = undoingSale ? purchases.find((p) => p.id === undoingSale.purchaseId) : undefined
+  const undoingSaleFund = undoingSale ? resolveFundRef(undoingSale, savings).fundName : ""
   // Như phần Tặng: lần mua/lần bán đang mở biến mất thì bỏ luôn trạng thái "đang mở".
   if (salePurchaseId !== null && !saleModalTarget) setSalePurchaseId(null)
   if (undoingSaleId !== null && !undoingSale) setUndoingSaleId(null)
@@ -502,8 +504,8 @@ function MetalTab<P extends MetalPurchaseBase>({
           !undoingSale
             ? undefined
             : undoingSalePurchase
-              ? `${metal.formatQuantity(undoingSale.qty)} sẽ trả về lần mua ngày ${undoingSalePurchase.date} ở ${undoingSalePurchase.store}, và ${formatMoney(undoingSale.received, hidden)} được rút lại khỏi sổ "${undoingSale.fundName}".`
-              : `Lần mua gốc không còn — huỷ xoá lần bán ${metal.formatQuantity(undoingSale.qty)} khỏi lịch sử, và ${formatMoney(undoingSale.received, hidden)} được rút lại khỏi sổ "${undoingSale.fundName}".`
+              ? `${metal.formatQuantity(undoingSale.qty)} sẽ trả về lần mua ngày ${undoingSalePurchase.date} ở ${undoingSalePurchase.store}, và ${formatMoney(undoingSale.received, hidden)} được rút lại khỏi sổ "${undoingSaleFund}".`
+              : `Lần mua gốc không còn — huỷ xoá lần bán ${metal.formatQuantity(undoingSale.qty)} khỏi lịch sử, và ${formatMoney(undoingSale.received, hidden)} được rút lại khỏi sổ "${undoingSaleFund}".`
         }
         confirmLabel="Huỷ lần bán"
         cancelLabel="Giữ lại"

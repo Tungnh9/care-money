@@ -142,17 +142,17 @@ function metalSalePL(sale: Pick<MetalSale, "qty" | "buy" | "received">): number 
   return sale.received - sale.qty * sale.buy
 }
 
-// Vì sao chưa huỷ được 1 lần bán — null là huỷ được. Huỷ phải rút lại đúng số đã nhận khỏi đúng sổ đã nhận: sổ
-// đó đã xoá (cờ fundRemoved, hay không còn sổ tên đó) hoặc không còn đủ tiền thì không huỷ. Nút Huỷ ở Lịch sử bán
-// và hook (chốt cuối, trên dữ liệu đọc tươi) dùng chung hàm này, nên nút khoá đúng khi hook sẽ từ chối.
+// Vì sao chưa huỷ được 1 lần bán — null là huỷ được. Huỷ phải rút lại đúng số đã nhận khỏi đúng sổ đã nhận (theo
+// id): sổ đó đã xoá hoặc không còn đủ tiền thì không huỷ. Nút Huỷ ở Lịch sử bán và hook (chốt cuối, trên dữ liệu đọc
+// tươi) dùng chung hàm này, nên nút khoá đúng khi hook sẽ từ chối.
 function saleUndoBlockedReason(
-  sale: Pick<MetalSale, "fundName" | "fundRemoved" | "received">,
-  savings: Pick<SavingsFund, "name" | "amount">[]
+  sale: Pick<MetalSale, "fundId" | "fundName" | "received">,
+  savings: Pick<SavingsFund, "id" | "name" | "amount">[]
 ): string | null {
-  const fund = sale.fundRemoved ? undefined : savings.find((f) => f.name === sale.fundName)
+  const fund = sale.fundId === null ? undefined : savings.find((f) => f.id === sale.fundId)
   if (!fund) return `Sổ "${sale.fundName}" đã bị xoá — không huỷ được lần bán này.`
   if (fund.amount < sale.received) {
-    return `Sổ "${sale.fundName}" không còn đủ tiền để rút lại số đã nhận — không huỷ được lần bán này.`
+    return `Sổ "${fund.name}" không còn đủ tiền để rút lại số đã nhận — không huỷ được lần bán này.`
   }
   return null
 }

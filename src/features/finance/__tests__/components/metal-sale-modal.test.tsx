@@ -80,7 +80,12 @@ describe("MetalSaleModal", () => {
     expect(saveButton()).not.toBeDisabled()
     fireEvent.click(saveButton())
 
-    expect(props.onSave).toHaveBeenCalledWith({ date: "12/10/2026", qty: 2, received: 1_900_000, fundName: "Quỹ A" })
+    expect(props.onSave).toHaveBeenCalledWith({
+      date: "12/10/2026",
+      qty: 2,
+      received: 1_900_000,
+      fundId: "legacy:Quỹ A",
+    })
     expect(props.onOpenChange).toHaveBeenCalledWith(false)
   })
 
@@ -96,7 +101,7 @@ describe("MetalSaleModal", () => {
       date: "12/10/2026",
       qty: 1,
       received: 950_000,
-      fundName: "Quỹ B",
+      fundId: "legacy:Quỹ B",
       note: "bán bớt",
     })
   })

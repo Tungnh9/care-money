@@ -484,21 +484,24 @@ describe("takeoutsInMonth — lần bán", () => {
 })
 
 describe("saleUndoBlockedReason", () => {
-  const SALE = { fundName: "Quỹ A", received: 1_900_000 }
+  const SALE = { fundId: "f1", fundName: "Quỹ A", received: 1_900_000 }
 
   it("lets a sale be undone while its fund still holds what was received, down to the last đồng", () => {
-    expect(saleUndoBlockedReason(SALE, [{ name: "Quỹ A", amount: 1_900_000 }])).toBeNull()
+    expect(saleUndoBlockedReason(SALE, [{ id: "f1", name: "Quỹ A", amount: 1_900_000 }])).toBeNull()
   })
 
-  it("refuses when the fund no longer holds what was received", () => {
-    expect(saleUndoBlockedReason(SALE, [{ name: "Quỹ A", amount: 1_899_999 }])).toBe(
-      'Sổ "Quỹ A" không còn đủ tiền để rút lại số đã nhận — không huỷ được lần bán này.'
+  it("refuses when the fund no longer holds what was received, naming the fund as it is called now", () => {
+    expect(saleUndoBlockedReason(SALE, [{ id: "f1", name: "Quỹ A mới", amount: 1_899_999 }])).toBe(
+      'Sổ "Quỹ A mới" không còn đủ tiền để rút lại số đã nhận — không huỷ được lần bán này.'
     )
   })
 
-  it("refuses when the fund is gone, or was deleted even though a new fund took its name", () => {
+  it("refuses when the fund is gone, even though another fund now has its name", () => {
     const deleted = 'Sổ "Quỹ A" đã bị xoá — không huỷ được lần bán này.'
     expect(saleUndoBlockedReason(SALE, [])).toBe(deleted)
-    expect(saleUndoBlockedReason({ ...SALE, fundRemoved: true }, [{ name: "Quỹ A", amount: 9_000_000 }])).toBe(deleted)
+    expect(saleUndoBlockedReason(SALE, [{ id: "f2", name: "Quỹ A", amount: 9_000_000 }])).toBe(deleted)
+    expect(saleUndoBlockedReason({ ...SALE, fundId: null }, [{ id: "f1", name: "Quỹ A", amount: 9_000_000 }])).toBe(
+      deleted
+    )
   })
 })

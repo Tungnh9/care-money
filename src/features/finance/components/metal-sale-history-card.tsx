@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/card"
 import { useMoneyVisibility } from "@/components/money-visibility-provider"
 import { ActionTooltip } from "@/components/ob/action-tooltip"
 import { formatMoney } from "@/lib/format"
+import { resolveFundRef } from "@/lib/finance/fund-ref"
 import {
   metalPurchaseLabels,
   metalSalePL,
@@ -41,6 +42,7 @@ function MetalSaleHistoryCard({ metal, sales, savings, onRemove }: MetalSaleHist
         // Khoá nút Huỷ đúng khi hook sẽ từ chối (cùng 1 hàm) — hộp xác nhận không hứa rút 1 số tiền rồi lại báo
         // không rút được.
         const undoBlocked = saleUndoBlockedReason(sale, savings)
+        const { fundName, fundDeleted } = resolveFundRef(sale, savings)
         return (
           <div
             key={sale.id}
@@ -52,11 +54,11 @@ function MetalSaleHistoryCard({ metal, sales, savings, onRemove }: MetalSaleHist
             <div className="min-w-0 [grid-area:text]">
               <div className="text-[14px] font-bold">{`Bán ${metal.formatQuantity(sale.qty)}`}</div>
               <div className="mt-0.5 text-[12.5px] text-[var(--ob-color-text-subtle)] wrap-anywhere">
-                {`${sale.date} · ${sale.store} · vào ${sale.fundName}${sale.fundRemoved ? " (đã xoá)" : ""}${sale.note ? ` · ${sale.note}` : ""}`}
+                {`${sale.date} · ${sale.store} · vào ${fundName}${fundDeleted ? " (đã xoá)" : ""}${sale.note ? ` · ${sale.note}` : ""}`}
               </div>
-              {/* Điện thoại không rê chuột được nên không thấy tooltip của nút bị khoá — nói lý do ngay trên dòng. Sổ đã gắn cờ xoá thì
+              {/* Điện thoại không rê chuột được nên không thấy tooltip của nút bị khoá — nói lý do ngay trên dòng. Sổ đã xoá thì
                   "(đã xoá)" ở trên đã nói đủ. */}
-              {undoBlocked && !sale.fundRemoved ? (
+              {undoBlocked && !fundDeleted ? (
                 <div className="mt-0.5 text-[12px] text-[var(--ob-color-expense)] wrap-anywhere">{undoBlocked}</div>
               ) : null}
             </div>

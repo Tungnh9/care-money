@@ -14,7 +14,7 @@ interface MetalMonthBlockProps {
 
 // Dòng phụ của 1 lần tặng/bán: ngày, cửa hàng, sổ nhận tiền (lần bán), ghi chú.
 function detailOf(item: MetalMonthItem): string {
-  const fund = item.kind === "sale" ? ` · vào ${item.fundName}${item.fundRemoved ? " (đã xoá)" : ""}` : ""
+  const fund = item.kind === "sale" ? ` · vào ${item.fundName}${item.fundDeleted ? " (đã xoá)" : ""}` : ""
   return `${formatShortDayKey(item.dayKey)} · ${item.store}${fund}${item.note ? ` · ${item.note}` : ""}`
 }
 

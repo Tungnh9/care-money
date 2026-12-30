@@ -272,6 +272,7 @@ describe("SilverTab", () => {
       store: "Phú Quý",
       buy: 1_800_000,
       received: 2_000_000,
+      fundId: "legacy:Quỹ A",
       fundName: "Quỹ A",
     }
     render(
@@ -310,7 +311,7 @@ describe("SilverTab", () => {
       date: "16/10/2026",
       qty: 1,
       received: 2_100_000,
-      fundName: "Quỹ A",
+      fundId: "legacy:Quỹ A",
     })
   })
 })

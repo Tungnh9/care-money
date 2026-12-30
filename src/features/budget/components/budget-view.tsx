@@ -101,7 +101,11 @@ function BudgetView() {
   // Lần tặng và bán vàng/bạc trong tháng: chỉ để xem (khối "Vàng/bạc tháng này"), không phải khoản chi — tiền
   // mua đã tính lúc mua, tiền bán đã vào sổ tiết kiệm, nên không vào danh sách khoản chi, "đã chi" hay số còn
   // phải tất toán.
-  const monthMetalMoves = metalMovesMadeInMonth({ goldGifts, silverGifts, goldSales, silverSales }, currentMonth)
+  const monthMetalMoves = metalMovesMadeInMonth(
+    { goldGifts, silverGifts, goldSales, silverSales },
+    currentMonth,
+    savings
+  )
   const remaining = remainingToSettle(salaries, expenses, settlements, incomes, currentMonth)
   const tagBreakdown = breakdownByTag(expenses, currentMonth)
   const pastUnsettled = unsettledPastMonths(salaries, expenses, settlements, incomes, currentMonth)
