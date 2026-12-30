@@ -9,6 +9,7 @@ import { FundPicker } from "@/components/ob/fund-picker"
 import { useMoneyVisibility } from "@/components/money-visibility-provider"
 import { formatMoney } from "@/lib/format"
 import { formatMonthKey } from "@/lib/date"
+import type { EntityId } from "@/lib/entity-id"
 import type { SavingsFund } from "@/lib/finance/types"
 import type { SettlementDirection } from "@/lib/budget/types"
 
@@ -20,7 +21,7 @@ interface SettleMonthModalProps {
   savings: SavingsFund[]
   // true = đã tất toán xong (quỹ + lịch sử). false = bị từ chối hoặc ghi lỗi — hook đã tự báo toast,
   // modal giữ nguyên để chọn quỹ khác hoặc sửa số tiền.
-  onConfirm: (fundName: string, direction: SettlementDirection, amount: number) => boolean
+  onConfirm: (fundId: EntityId, direction: SettlementDirection, amount: number) => boolean
 }
 
 function SettleMonthModal({ open, onOpenChange, month, remaining, savings, onConfirm }: SettleMonthModalProps) {
@@ -51,7 +52,7 @@ function SettleMonthModal({ open, onOpenChange, month, remaining, savings, onCon
 
   function handleConfirm() {
     if (!fund || disabled) return
-    if (onConfirm(fund.name, direction, delta)) onOpenChange(false)
+    if (onConfirm(fund.id, direction, delta)) onOpenChange(false)
   }
 
   return (

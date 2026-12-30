@@ -49,6 +49,7 @@ function settlement(overrides: Partial<Settlement>): Settlement {
     at: "2026-09-15T00:00:00.000Z",
     direction: "deposit",
     amount: 100_000,
+    fundId: "legacy:Quỹ A",
     fundName: "Quỹ A",
     fundAmountBefore: 0,
     fundAmountAfter: 100_000,
@@ -473,18 +474,20 @@ describe("exceedsBudgetAmountLimit", () => {
 })
 
 describe("settlementsMadeInMonth", () => {
+  const FUND_A = [{ id: "legacy:Quỹ A", name: "Quỹ A" }]
+
   it("keeps the settlements made in the month by local day, whatever month they settled", () => {
     const madeSep1 = settlement({ id: 1, month: "2026-08", at: new Date(2026, 8, 1, 0, 30).toISOString() })
     const madeAug31 = settlement({ id: 2, month: "2026-08", at: new Date(2026, 7, 31, 23, 30).toISOString() })
     const madeOct1 = settlement({ id: 3, month: "2026-09", at: new Date(2026, 9, 1, 0, 30).toISOString() })
 
-    expect(settlementsMadeInMonth([madeSep1, madeAug31, madeOct1], "2026-09", ["Quỹ A"])).toEqual([
+    expect(settlementsMadeInMonth([madeSep1, madeAug31, madeOct1], "2026-09", FUND_A)).toEqual([
       { ...madeSep1, dayKey: "2026-09-01", fundDeleted: false },
     ])
   })
 
   it("leaves out a settlement whose time cannot be read", () => {
-    expect(settlementsMadeInMonth([settlement({ at: "garbage" })], "2026-09", ["Quỹ A"])).toEqual([])
+    expect(settlementsMadeInMonth([settlement({ at: "garbage" })], "2026-09", FUND_A)).toEqual([])
   })
 
   it("puts the newest first by real instant, then the higher id", () => {
@@ -493,24 +496,28 @@ describe("settlementsMadeInMonth", () => {
     const sameInstantUtc = settlement({ id: 3, at: "2026-09-10T02:00:00.000Z" })
     const later = settlement({ id: 1, at: new Date(2026, 8, 12, 8).toISOString() })
 
-    const ids = settlementsMadeInMonth([sameInstantOffset, later, sameInstantUtc], "2026-09", ["Quỹ A"]).map(
-      (s) => s.id
-    )
+    const ids = settlementsMadeInMonth([sameInstantOffset, later, sameInstantUtc], "2026-09", FUND_A).map((s) => s.id)
 
     expect(ids).toEqual([1, 3, 2])
   })
 
-  it("flags a settlement whose fund is no longer among the savings funds", () => {
-    const made = settlement({ fundName: "Quỹ A", at: new Date(2026, 8, 10, 9).toISOString() })
+  it("shows the fund's current name while it exists, and the name it had then once it is deleted", () => {
+    const made = settlement({ fundId: "f1", fundName: "Quỹ cũ", at: new Date(2026, 8, 10, 9).toISOString() })
 
-    expect(settlementsMadeInMonth([made], "2026-09", ["Quỹ B"])[0].fundDeleted).toBe(true)
-    expect(settlementsMadeInMonth([made], "2026-09", ["Quỹ A"])[0].fundDeleted).toBe(false)
+    expect(settlementsMadeInMonth([made], "2026-09", [{ id: "f1", name: "Quỹ mới" }])[0]).toMatchObject({
+      fundName: "Quỹ mới",
+      fundDeleted: false,
+    })
+    expect(settlementsMadeInMonth([made], "2026-09", [{ id: "f2", name: "Quỹ cũ" }])[0]).toMatchObject({
+      fundName: "Quỹ cũ",
+      fundDeleted: true,
+    })
   })
 
-  it("keeps a settlement flagged as from a deleted fund marked, even when a fund with that name exists again", () => {
-    const made = settlement({ fundName: "Quỹ A", fundRemoved: true, at: new Date(2026, 8, 10, 9).toISOString() })
+  it("marks a settlement of a deleted fund (no fund id) as deleted, even when a fund with its name exists again", () => {
+    const made = settlement({ fundId: null, fundName: "Quỹ A", at: new Date(2026, 8, 10, 9).toISOString() })
 
-    expect(settlementsMadeInMonth([made], "2026-09", ["Quỹ A"])[0].fundDeleted).toBe(true)
+    expect(settlementsMadeInMonth([made], "2026-09", FUND_A)[0]).toMatchObject({ fundName: "Quỹ A", fundDeleted: true })
   })
 })
 

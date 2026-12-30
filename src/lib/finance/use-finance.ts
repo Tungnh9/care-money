@@ -36,12 +36,7 @@ import type {
 import { toast } from "sonner"
 import { useMoneyVisibility } from "@/components/money-visibility-provider"
 import { formatMoney } from "@/lib/format"
-import {
-  detachCardFromExpenses,
-  markFundRemovedInSettlements,
-  renameCardInExpenses,
-  renameFundInSettlements,
-} from "@/lib/budget/budget-storage"
+import { detachCardFromExpenses, renameCardInExpenses } from "@/lib/budget/budget-storage"
 import { MAX_BUDGET_AMOUNT } from "@/lib/budget/budget-calculations"
 import { newEntityId } from "@/lib/entity-id"
 import { nextId } from "@/lib/next-id"
@@ -545,9 +540,6 @@ function useFinance() {
         return
       }
       try {
-        // Chưa quỹ nào mang tên này nên lần tất toán còn mang tên này là của 1 quỹ đã xoá: gắn cờ trước khi thêm quỹ
-        // (ghi budget-data trước — cờ đúng kể cả khi bước thêm quỹ sau đó lỗi); gắn cờ lỗi thì chưa thêm quỹ.
-        markFundRemovedInSettlements(fund.name)
         // Chưa sổ nào mang tên này nên lần bán còn trỏ đúng tên này (chưa gắn cờ — chỉ có từ file sửa tay) là
         // lần bán mồ côi của 1 sổ đã xoá: gắn cờ luôn, không để huỷ nó rút tiền từ sổ mới.
         // Quỹ mới luôn nhận 1 id mới — không bao giờ là id của 1 quỹ đã xoá.
@@ -556,27 +548,6 @@ function useFinance() {
         toast.success(`Đã thêm quỹ tiết kiệm "${fund.name}"`)
       } catch {
         toast.error(`Không thể thêm quỹ tiết kiệm "${fund.name}". Vui lòng thử lại.`)
-      }
-    },
-    [persist]
-  )
-
-  // Đảo lần đổi tên quỹ khi lịch sử tất toán không đổi tên theo được (như restoreCards của thẻ): đọc tươi, đặt lại
-  // quỹ gốc vào chỗ quỹ mang tên mới và trả các lần bán (chưa gắn cờ) về tên cũ. Lần bán mồ côi đã gắn cờ ở lần
-  // đổi tên giữ nguyên cờ — chúng vốn của 1 quỹ đã xoá.
-  const restoreFund = useCallback(
-    (original: SavingsFund, renamedTo: string) => {
-      try {
-        const fresh = getStoredFinance()
-        persist(
-          updateSalesOfFund(
-            { ...fresh, savings: fresh.savings.map((f) => (f.name === renamedTo ? original : f)) },
-            renamedTo,
-            (sale) => ({ ...sale, fundName: original.name })
-          )
-        )
-      } catch {
-        // không còn gì để đảo thêm
       }
     },
     [persist]
@@ -622,20 +593,10 @@ function useFinance() {
         toast.error(`Không thể cập nhật quỹ tiết kiệm "${fund.name}". Vui lòng thử lại.`)
         return
       }
-      if (renamed) {
-        // Lịch sử tất toán ngân sách tham chiếu quỹ theo tên — đổi theo; không ghi được thì trả quỹ về tên cũ
-        // (như restoreCards), không để lịch sử của 1 quỹ còn sống hiện "(đã xoá)".
-        try {
-          renameFundInSettlements(originalName, fund.name)
-        } catch {
-          restoreFund(original, fund.name)
-          toast.error(`Không thể cập nhật quỹ tiết kiệm "${fund.name}". Vui lòng thử lại.`)
-          return
-        }
-      }
+      // Lịch sử tất toán trỏ quỹ bằng id nên không phải ghi lại khi đổi tên (xem resolveFundRef).
       toast.success(`Đã cập nhật quỹ tiết kiệm "${fund.name}"`)
     },
-    [persist, restoreFund]
+    [persist]
   )
 
   // "Điều chỉnh số dư" chỉ gửi phần chênh (nạp/rút bao nhiêu), không gửi số dư mới tính từ bản chụp lúc mở hộp:
@@ -645,7 +606,9 @@ function useFinance() {
     (name: string, direction: "deposit" | "withdraw", amount: number): boolean => {
       let result: ReturnType<typeof applySavingsFundDelta>
       try {
-        result = applySavingsFundDelta(name, direction, amount)
+        // applySavingsFundDelta tìm quỹ theo id — Task sau đổi cả hàm này sang id.
+        const id = getStoredFinance().savings.find((f) => f.name === name)?.id ?? ""
+        result = applySavingsFundDelta(id, direction, amount)
       } catch {
         toast.error(`Không thể cập nhật quỹ tiết kiệm "${name}". Vui lòng thử lại.`)
         return false

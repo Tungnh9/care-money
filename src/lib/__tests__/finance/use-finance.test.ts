@@ -11,6 +11,7 @@ import {
   setStoredFinance,
   type FinanceState,
 } from "@/lib/finance/finance-storage"
+import { resolveFundRef } from "@/lib/finance/fund-ref"
 import type { CreditCard } from "@/lib/finance/types"
 import { CAR_GOAL_FUND_KEY, findCarGoalFund, getCarGoalFundId, setCarGoalFundId } from "@/lib/goals/car-goal-storage"
 import { BUDGET_STORAGE_KEY, DEFAULT_BUDGET_STATE, getStoredBudget, setStoredBudget } from "@/lib/budget/budget-storage"
@@ -171,7 +172,7 @@ describe("useFinance", () => {
     expect(getCarGoalFundId()).toBe("Quỹ mua xe")
   })
 
-  it("updateSavingsFund cascades a rename into historical budget settlements", async () => {
+  it("updateSavingsFund renames in one write: its settlements follow the fund by id, untouched", async () => {
     setStoredBudget({
       ...DEFAULT_BUDGET_STATE,
       settlements: [
@@ -181,19 +182,20 @@ describe("useFinance", () => {
           at: "2026-09-30T00:00:00.000Z",
           direction: "deposit",
           amount: 50_000,
+          fundId: "legacy:Quỹ dự phòng",
           fundName: "Quỹ dự phòng",
           fundAmountBefore: 0,
           fundAmountAfter: 50_000,
         },
       ],
     })
-    // Quỹ có sẵn từ trước — thêm mới 1 quỹ mang tên này lúc này sẽ gắn cờ lần tất toán cũ là của quỹ đã xoá.
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
       savings: [{ id: "legacy:Quỹ dự phòng", name: "Quỹ dự phòng", amount: 5_000_000, target: 20_000_000 }],
     })
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.savings).toHaveLength(1))
+    const spy = vi.spyOn(Storage.prototype, "setItem")
     act(() => {
       result.current.updateSavingsFund("Quỹ dự phòng", {
         name: "Quỹ khẩn cấp",
@@ -201,8 +203,14 @@ describe("useFinance", () => {
         target: 25_000_000,
       })
     })
+    const budgetWrites = spy.mock.calls.filter(([key]) => key === BUDGET_STORAGE_KEY)
+    spy.mockRestore()
 
-    expect(getStoredBudget().settlements[0].fundName).toBe("Quỹ khẩn cấp")
+    expect(budgetWrites).toHaveLength(0)
+    expect(resolveFundRef(getStoredBudget().settlements[0], getStoredFinance().savings)).toEqual({
+      fundName: "Quỹ khẩn cấp",
+      fundDeleted: false,
+    })
   })
 
   it("removeSavingsFund deletes only the matching fund", async () => {
@@ -1342,7 +1350,7 @@ describe("useFinance — dữ liệu do nơi khác ghi", () => {
 
     // Trang Chi tiêu tất toán tháng: applySavingsFundDelta ghi thẳng finance-data.
     act(() => {
-      applySavingsFundDelta("Quỹ A", "deposit", 2_000_000)
+      applySavingsFundDelta("legacy:Quỹ A", "deposit", 2_000_000)
     })
     expect(result.current.savings[0].amount).toBe(12_000_000)
 
@@ -1418,6 +1426,7 @@ describe("useFinance — tên quỹ và thẻ không được trùng", () => {
           at: "2026-09-30T00:00:00.000Z",
           direction: "deposit",
           amount: 50_000,
+          fundId: "legacy:Quỹ B",
           fundName: "Quỹ B",
           fundAmountBefore: 0,
           fundAmountAfter: 50_000,
@@ -2747,7 +2756,7 @@ describe("useFinance — Sửa quỹ giữ số dư vừa đổi ở nơi khác"
     const { result } = await renderWithFund()
     // Tab khác vừa tất toán (hay bán vàng) 1.900.000 vào quỹ trong lúc hộp "Sửa quỹ" đang mở với số dư cũ.
     act(() => {
-      applySavingsFundDelta("Quỹ A", "deposit", 1_900_000)
+      applySavingsFundDelta("legacy:Quỹ A", "deposit", 1_900_000)
     })
 
     act(() => {
@@ -2763,7 +2772,7 @@ describe("useFinance — Sửa quỹ giữ số dư vừa đổi ở nơi khác"
   it("takes the typed amount when the amount field was edited", async () => {
     const { result } = await renderWithFund()
     act(() => {
-      applySavingsFundDelta("Quỹ A", "deposit", 1_900_000)
+      applySavingsFundDelta("legacy:Quỹ A", "deposit", 1_900_000)
     })
 
     act(() => {
@@ -2896,6 +2905,7 @@ describe("useFinance — sửa quỹ đã đổi ở nơi khác", () => {
     at: "2026-09-30T14:00:00.000Z",
     direction: "deposit" as const,
     amount: 200_000,
+    fundId: "legacy:Quỹ A",
     fundName: "Quỹ A",
     fundAmountBefore: 800_000,
     fundAmountAfter: 1_000_000,
@@ -2947,7 +2957,7 @@ describe("useFinance — sửa quỹ đã đổi ở nơi khác", () => {
     expect(toast.success).not.toHaveBeenCalled()
   })
 
-  it("puts the fund and its sales back when the settlement history cannot follow a rename", async () => {
+  it("renames even while budget-data cannot be written: the settlement history is not rewritten", async () => {
     const result = await renderFinance()
 
     const spy = breakWritesOf(BUDGET_STORAGE_KEY)
@@ -2956,11 +2966,9 @@ describe("useFinance — sửa quỹ đã đổi ở nơi khác", () => {
     })
     spy.mockRestore()
 
-    expect(getStoredFinance().savings).toEqual([FUND])
-    expect(getStoredFinance().goldSales[0].fundName).toBe("Quỹ A")
-    expect(getStoredBudget().settlements[0].fundName).toBe("Quỹ A")
-    expect(toast.error).toHaveBeenCalledWith('Không thể cập nhật quỹ tiết kiệm "Quỹ B". Vui lòng thử lại.')
-    expect(toast.success).not.toHaveBeenCalled()
+    expect(getStoredFinance().savings.map((f) => f.name)).toEqual(["Quỹ B"])
+    expect(getStoredBudget().settlements[0]).toMatchObject({ fundId: "legacy:Quỹ A", fundName: "Quỹ A" })
+    expect(toast.success).toHaveBeenCalledWith('Đã cập nhật quỹ tiết kiệm "Quỹ B"')
   })
 })
 
@@ -2971,6 +2979,7 @@ describe("useFinance — lịch sử tất toán của quỹ đã xoá", () => {
     at: "2026-09-30T14:00:00.000Z",
     direction: "deposit" as const,
     amount: 200_000,
+    fundId: "legacy:Quỹ A",
     fundName: "Quỹ A",
     fundAmountBefore: 800_000,
     fundAmountAfter: 1_000_000,
@@ -2995,47 +3004,37 @@ describe("useFinance — lịch sử tất toán của quỹ đã xoá", () => {
     setStoredBudget({ ...DEFAULT_BUDGET_STATE, settlements: [SETTLED] })
   })
 
-  it("marks the settlements of a deleted fund when a new fund takes its name", async () => {
+  function settlementFund() {
+    return resolveFundRef(getStoredBudget().settlements[0], getStoredFinance().savings)
+  }
+
+  it("never lets a new fund under a deleted fund's name pick up its settlements, writing nothing to budget-data", async () => {
     const result = await renderFinance()
+    const spy = vi.spyOn(Storage.prototype, "setItem")
 
     act(() => result.current.removeSavingsFund("Quỹ A"))
     act(() => result.current.addSavingsFund({ name: "Quỹ A", amount: 0, target: 1_000_000 }))
+    const budgetWrites = spy.mock.calls.filter(([key]) => key === BUDGET_STORAGE_KEY)
+    spy.mockRestore()
 
-    expect(getStoredBudget().settlements[0]).toMatchObject({ fundName: "Quỹ A", fundRemoved: true })
+    expect(budgetWrites).toHaveLength(0)
+    expect(settlementFund()).toEqual({ fundName: "Quỹ A", fundDeleted: true })
   })
 
-  it("marks them when another fund is renamed to that name, without moving them to the renamed fund", async () => {
+  it("does not move them to another fund renamed to that name either", async () => {
     const result = await renderFinance()
 
     act(() => result.current.removeSavingsFund("Quỹ A"))
     act(() => result.current.updateSavingsFund("Quỹ B", { name: "Quỹ A", amount: 0, target: 0 }))
 
-    expect(getStoredBudget().settlements[0]).toMatchObject({ fundName: "Quỹ A", fundRemoved: true })
+    expect(settlementFund()).toEqual({ fundName: "Quỹ A", fundDeleted: true })
   })
 
-  it("leaves the old settlements on the old name when the new fund is renamed later", async () => {
+  it("keeps them on their fund, under its new name, when the fund is renamed", async () => {
     const result = await renderFinance()
 
-    act(() => result.current.removeSavingsFund("Quỹ A"))
-    act(() => result.current.addSavingsFund({ name: "Quỹ A", amount: 0, target: 1_000_000 }))
-    act(() => result.current.updateSavingsFund("Quỹ A", { name: "Quỹ C", amount: 0, target: 1_000_000 }))
+    act(() => result.current.updateSavingsFund("Quỹ A", { name: "Quỹ C", amount: 1_000_000, target: 0 }))
 
-    expect(getStoredBudget().settlements[0]).toMatchObject({ fundName: "Quỹ A", fundRemoved: true })
-  })
-
-  it("does not add the fund when the old settlements cannot be marked", async () => {
-    const result = await renderFinance()
-    act(() => result.current.removeSavingsFund("Quỹ A"))
-
-    const realSetItem = Storage.prototype.setItem
-    const spy = vi.spyOn(Storage.prototype, "setItem").mockImplementation((key: string, value: string) => {
-      if (key === BUDGET_STORAGE_KEY) throw new Error("QuotaExceededError")
-      realSetItem.call(window.localStorage, key, value)
-    })
-    act(() => result.current.addSavingsFund({ name: "Quỹ A", amount: 0, target: 1_000_000 }))
-    spy.mockRestore()
-
-    expect(getStoredFinance().savings.map((f) => f.name)).toEqual(["Quỹ B"])
-    expect(toast.error).toHaveBeenCalledWith('Không thể thêm quỹ tiết kiệm "Quỹ A". Vui lòng thử lại.')
+    expect(settlementFund()).toEqual({ fundName: "Quỹ C", fundDeleted: false })
   })
 })

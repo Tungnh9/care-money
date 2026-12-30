@@ -1,14 +1,12 @@
-import { describe, it, expect, beforeEach, vi } from "vitest"
+import { describe, it, expect, beforeEach } from "vitest"
 
 import {
   BUDGET_STORAGE_KEY,
   DEFAULT_BUDGET_STATE,
   getStoredBudget,
   setStoredBudget,
-  renameFundInSettlements,
   renameCardInExpenses,
   detachCardFromExpenses,
-  markFundRemovedInSettlements,
 } from "@/lib/budget/budget-storage"
 import type { Expense, Income, Settlement } from "@/lib/budget/types"
 
@@ -53,6 +51,7 @@ describe("getStoredBudget", () => {
       at: "2026-09-30T00:00:00.000Z",
       direction: "deposit",
       amount: 100_000,
+      fundId: "legacy:Quỹ A",
       fundName: "Quỹ A",
       fundAmountBefore: 0,
       fundAmountAfter: 100_000,
@@ -140,6 +139,7 @@ describe("getStoredBudget", () => {
       at: "2026-09-30T00:00:00.000Z",
       direction: "withdraw",
       amount: 50_000,
+      fundId: "legacy:Quỹ đã xoá",
       fundName: "Quỹ đã xoá",
       fundAmountBefore: 100_000,
       fundAmountAfter: 50_000,
@@ -159,6 +159,7 @@ describe("getStoredBudget", () => {
       at: "2026-09-30T00:00:00.000Z",
       direction: "deposit",
       amount: 300_000,
+      fundId: "legacy:Quỹ A",
       fundName: "Quỹ A",
       fundAmountBefore: 150_000.5,
       fundAmountAfter: 450_000.5,
@@ -178,6 +179,7 @@ describe("getStoredBudget", () => {
       at: "2026-09-30T00:00:00.000Z",
       direction: "deposit",
       amount: 300_000,
+      fundId: "legacy:Quỹ A",
       fundName: "Quỹ A",
       fundAmountBefore: "150000",
       fundAmountAfter: 450_000,
@@ -188,68 +190,6 @@ describe("getStoredBudget", () => {
     )
 
     expect(getStoredBudget().settlements).toEqual([])
-  })
-})
-
-describe("renameFundInSettlements", () => {
-  beforeEach(() => {
-    window.localStorage.clear()
-  })
-
-  it("rewrites fundName on every settlement across every month that referenced the old name", () => {
-    setStoredBudget({
-      ...DEFAULT_BUDGET_STATE,
-      settlements: [
-        {
-          id: 1,
-          month: "2026-08",
-          at: "2026-08-31T00:00:00.000Z",
-          direction: "deposit",
-          amount: 100_000,
-          fundName: "Quỹ A",
-          fundAmountBefore: 0,
-          fundAmountAfter: 100_000,
-        },
-        {
-          id: 2,
-          month: "2026-09",
-          at: "2026-09-30T00:00:00.000Z",
-          direction: "withdraw",
-          amount: 20_000,
-          fundName: "Quỹ A",
-          fundAmountBefore: 100_000,
-          fundAmountAfter: 80_000,
-        },
-      ],
-    })
-
-    renameFundInSettlements("Quỹ A", "Quỹ B")
-
-    const state = getStoredBudget()
-    expect(state.settlements[0].fundName).toBe("Quỹ B")
-    expect(state.settlements[1].fundName).toBe("Quỹ B")
-  })
-
-  it("leaves settlements referencing a different fund untouched", () => {
-    setStoredBudget({
-      ...DEFAULT_BUDGET_STATE,
-      settlements: [
-        {
-          id: 1,
-          month: "2026-09",
-          at: "2026-09-30T00:00:00.000Z",
-          direction: "deposit",
-          amount: 100_000,
-          fundName: "Quỹ khác",
-          fundAmountBefore: 0,
-          fundAmountAfter: 100_000,
-        },
-      ],
-    })
-
-    renameFundInSettlements("Quỹ A", "Quỹ B")
-
-    expect(getStoredBudget().settlements[0].fundName).toBe("Quỹ khác")
   })
 })
 
@@ -339,8 +279,21 @@ describe("renameCardInExpenses / detachCardFromExpenses", () => {
   })
 })
 
-describe("settlements of a fund whose name comes back", () => {
+describe("lần tất toán trỏ quỹ bằng id", () => {
   const settled = (overrides: Partial<Settlement>): Settlement => ({
+    id: 1,
+    month: "2026-09",
+    at: "2026-09-30T00:00:00.000Z",
+    direction: "deposit",
+    amount: 100_000,
+    fundId: "f1",
+    fundName: "Quỹ A",
+    fundAmountBefore: 0,
+    fundAmountAfter: 100_000,
+    ...overrides,
+  })
+  // Lần tất toán lưu trước khi quỹ có id: chỉ có tên quỹ (và cờ fundRemoved nếu quỹ đó đã bị xoá).
+  const savedBeforeIds = (overrides: Record<string, unknown>) => ({
     id: 1,
     month: "2026-09",
     at: "2026-09-30T00:00:00.000Z",
@@ -351,67 +304,34 @@ describe("settlements of a fund whose name comes back", () => {
     fundAmountAfter: 100_000,
     ...overrides,
   })
+  const readSettlements = (settlements: unknown[]) => {
+    window.localStorage.setItem(BUDGET_STORAGE_KEY, JSON.stringify({ ...DEFAULT_BUDGET_STATE, settlements }))
+    return getStoredBudget().settlements
+  }
 
   beforeEach(() => {
     window.localStorage.clear()
   })
 
-  it("markFundRemovedInSettlements flags only the settlements carrying that name", () => {
-    setStoredBudget({
-      ...DEFAULT_BUDGET_STATE,
-      settlements: [settled({ id: 1 }), settled({ id: 2, fundName: "Quỹ B" })],
-    })
+  it("keeps the fund id and the fund name snapshot through a stored round trip", () => {
+    const settlements = [settled({ id: 1 }), settled({ id: 2, fundId: null, fundName: "Quỹ đã xoá" })]
+    setStoredBudget({ ...DEFAULT_BUDGET_STATE, settlements })
 
-    markFundRemovedInSettlements("Quỹ A")
-
-    expect(getStoredBudget().settlements).toEqual([
-      settled({ id: 1, fundRemoved: true }),
-      settled({ id: 2, fundName: "Quỹ B" }),
-    ])
+    expect(getStoredBudget().settlements).toEqual(settlements)
   })
 
-  it("markFundRemovedInSettlements writes nothing when no settlement needs the flag", () => {
-    setStoredBudget({ ...DEFAULT_BUDGET_STATE, settlements: [settled({ fundName: "Quỹ B" })] })
-    const spy = vi.spyOn(Storage.prototype, "setItem")
-
-    markFundRemovedInSettlements("Quỹ A")
-
-    expect(spy).not.toHaveBeenCalled()
-    spy.mockRestore()
+  it("points a settlement saved before funds had ids at the fund whose id is built from that name", () => {
+    expect(readSettlements([savedBeforeIds({})])).toEqual([settled({ fundId: "legacy:Quỹ A" })])
   })
 
-  it("renameFundInSettlements flags the settlements of a deleted fund that had the new name", () => {
-    setStoredBudget({
-      ...DEFAULT_BUDGET_STATE,
-      settlements: [settled({ id: 1, fundName: "Quỹ B" }), settled({ id: 2, fundName: "Quỹ A" })],
-    })
-
-    renameFundInSettlements("Quỹ A", "Quỹ B")
-
-    expect(getStoredBudget().settlements).toEqual([
-      settled({ id: 1, fundName: "Quỹ B", fundRemoved: true }),
-      settled({ id: 2, fundName: "Quỹ B" }),
-    ])
+  it("points a settlement of a deleted fund (flag fundRemoved) at no fund, and ignores a flag that is not a boolean", () => {
+    expect(
+      readSettlements([savedBeforeIds({ id: 1, fundRemoved: true }), savedBeforeIds({ id: 2, fundRemoved: "yes" })])
+    ).toEqual([settled({ id: 1, fundId: null }), settled({ id: 2, fundId: "legacy:Quỹ A" })])
   })
 
-  it("renameFundInSettlements leaves flagged settlements on their old name", () => {
-    setStoredBudget({ ...DEFAULT_BUDGET_STATE, settlements: [settled({ fundRemoved: true })] })
-
-    renameFundInSettlements("Quỹ A", "Quỹ C")
-
-    expect(getStoredBudget().settlements).toEqual([settled({ fundRemoved: true })])
-  })
-
-  it("keeps the flag through a reload and ignores a flag that is not a boolean", () => {
-    window.localStorage.setItem(
-      BUDGET_STORAGE_KEY,
-      JSON.stringify({
-        ...DEFAULT_BUDGET_STATE,
-        settlements: [settled({ id: 1, fundRemoved: true }), { ...settled({ id: 2 }), fundRemoved: "yes" }],
-      })
-    )
-
-    expect(getStoredBudget().settlements).toEqual([settled({ id: 1, fundRemoved: true }), settled({ id: 2 })])
+  it("rebuilds a malformed fund id from the name instead of dropping the settlement", () => {
+    expect(readSettlements([savedBeforeIds({ fundId: 42 })])).toEqual([settled({ fundId: "legacy:Quỹ A" })])
   })
 })
 

@@ -1,8 +1,9 @@
 import { dayKeyFromIso, daysInMonth, isMonthKey, monthKeyFromDayKey } from "@/lib/date"
 import type { Expense, Income, MonthlySalary, RecurringExpense, Settlement } from "@/lib/budget/types"
+import { resolveFundRef } from "@/lib/finance/fund-ref"
 import { takeoutsInMonth } from "@/lib/finance/metal-calculations"
 import { GOLD_NAMING, SILVER_NAMING, type MetalNaming } from "@/lib/finance/metal-naming"
-import type { MetalGift, MetalSale } from "@/lib/finance/types"
+import type { MetalGift, MetalSale, SavingsFund } from "@/lib/finance/types"
 
 const UNTAGGED_LABEL = "Không gắn thẻ"
 const UNTAGGED_EMOJI = "🏷️"
@@ -214,14 +215,18 @@ type SettlementListItem = Settlement & { dayKey: string; fundDeleted: boolean }
 // Các lần tất toán BẤM trong `month` — theo ngày giờ máy của `at`, không theo `month` của bản ghi (tháng
 // được tất toán): chốt trễ tháng 8 vào ngày 1/9 là bản ghi `month: "2026-08"` nhưng thuộc danh sách
 // tháng 9. Bản ghi có `at` không đọc được thì bỏ. Mới nhất trước theo thời điểm thật (Date.parse hiểu cả
-// múi giờ lệch UTC), bằng nhau thì id cao trước. `fundDeleted`: sổ của lần chốt đã bị xoá (cờ `fundRemoved`)
-// hoặc không còn trong `fundNames`.
-function settlementsMadeInMonth(settlements: Settlement[], month: string, fundNames: string[]): SettlementListItem[] {
+// múi giờ lệch UTC), bằng nhau thì id cao trước. `fundName` là tên hiện tại của quỹ trong `savings`; quỹ không còn
+// thì tên chụp lúc tất toán và `fundDeleted` (xem resolveFundRef).
+function settlementsMadeInMonth(
+  settlements: Settlement[],
+  month: string,
+  savings: Pick<SavingsFund, "id" | "name">[]
+): SettlementListItem[] {
   const items: SettlementListItem[] = []
   for (const s of settlements) {
     const day = dayKeyFromIso(s.at)
     if (day === null || monthKeyFromDayKey(day) !== month) continue
-    items.push({ ...s, dayKey: day, fundDeleted: s.fundRemoved === true || !fundNames.includes(s.fundName) })
+    items.push({ ...s, dayKey: day, ...resolveFundRef(s, savings) })
   }
   return items.sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || b.id - a.id)
 }

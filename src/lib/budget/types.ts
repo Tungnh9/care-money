@@ -1,3 +1,5 @@
+import type { EntityId } from "@/lib/entity-id"
+
 interface TagSnapshot {
   label: string
   emoji: string
@@ -66,12 +68,13 @@ interface Settlement {
   at: string
   direction: SettlementDirection
   amount: number
+  // Quỹ nhận/chi tiền — theo id, nên đổi tên quỹ không phải ghi lại lịch sử; null: quỹ đã bị xoá (dữ liệu cũ gắn cờ
+  // `fundRemoved`). Quỹ không còn (null hay id lạ) thì "Chốt sổ" ghi tên chụp `fundName` kèm "(đã xoá)".
+  fundId: EntityId | null
+  // Tên quỹ lúc tất toán — chỉ để hiện khi quỹ đã bị xoá (còn quỹ thì hiện tên hiện tại, xem resolveFundRef).
   fundName: string
   fundAmountBefore: number
   fundAmountAfter: number
-  // true: quỹ của lần tất toán đã bị xoá và sau đó có quỹ khác mang lại đúng tên này — lần tất toán không thuộc quỹ
-  // mới (như MetalSale.fundRemoved): "Chốt sổ" ghi "(đã xoá)", đổi tên quỹ mới không kéo theo.
-  fundRemoved?: boolean
 }
 
 export type {

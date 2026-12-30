@@ -47,6 +47,7 @@ function settlement(overrides: Partial<Settlement>): Settlement {
     at: "2026-09-10T00:00:00.000Z",
     direction: "deposit",
     amount: 100_000,
+    fundId: "legacy:Quỹ A",
     fundName: "Quỹ A",
     fundAmountBefore: 0,
     fundAmountAfter: 100_000,
@@ -671,7 +672,9 @@ describe("BudgetView", () => {
     })
     setStoredBudget({
       ...DEFAULT_BUDGET_STATE,
-      settlements: [settlement({ fundName: "Quỹ cũ", at: new Date(2026, 8, 10, 9).toISOString() })],
+      settlements: [
+        settlement({ fundId: "legacy:Quỹ cũ", fundName: "Quỹ cũ", at: new Date(2026, 8, 10, 9).toISOString() }),
+      ],
     })
 
     render(<BudgetView />)
@@ -679,14 +682,29 @@ describe("BudgetView", () => {
     expect(await screen.findByText("Nạp vào sổ Quỹ cũ (đã xoá) · 10/09")).toBeInTheDocument()
   })
 
-  it("keeps marking a settlement of a deleted fund as deleted after a new fund took its name", async () => {
+  it("shows a settlement under its fund's current name after the fund was renamed", async () => {
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
-      savings: [{ id: "legacy:Quỹ cũ", name: "Quỹ cũ", amount: 0, target: 500_000 }],
+      savings: [{ id: "legacy:Quỹ A", name: "Quỹ A mới", amount: 100_000, target: 500_000 }],
     })
     setStoredBudget({
       ...DEFAULT_BUDGET_STATE,
-      settlements: [settlement({ fundName: "Quỹ cũ", fundRemoved: true, at: new Date(2026, 8, 10, 9).toISOString() })],
+      settlements: [settlement({ at: new Date(2026, 8, 10, 9).toISOString() })],
+    })
+
+    render(<BudgetView />)
+
+    expect(await screen.findByText("Nạp vào sổ Quỹ A mới · 10/09")).toBeInTheDocument()
+  })
+
+  it("keeps marking a settlement of a deleted fund as deleted after a new fund took its name", async () => {
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [{ id: "f2", name: "Quỹ cũ", amount: 0, target: 500_000 }],
+    })
+    setStoredBudget({
+      ...DEFAULT_BUDGET_STATE,
+      settlements: [settlement({ fundId: null, fundName: "Quỹ cũ", at: new Date(2026, 8, 10, 9).toISOString() })],
     })
 
     render(<BudgetView />)

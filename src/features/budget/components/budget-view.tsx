@@ -97,11 +97,7 @@ function BudgetView() {
   // Khối "Chốt sổ" chỉ để xem lại: tính riêng, KHÔNG gộp vào `expenses` của danh sách khoản chi — gộp vào thì lần
   // tất toán thành 1 dòng chi trong nhóm ngày, bị cộng vào tổng ngày và "· N khoản", bị lọc/tìm và xuất CSV như 1
   // khoản chi. Lọc theo ngày BẤM chứ không theo tháng được tất toán — xem settlementsMadeInMonth.
-  const monthSettlements = settlementsMadeInMonth(
-    settlements,
-    currentMonth,
-    savings.map((f) => f.name)
-  )
+  const monthSettlements = settlementsMadeInMonth(settlements, currentMonth, savings)
   // Lần tặng và bán vàng/bạc trong tháng: chỉ để xem (khối "Vàng/bạc tháng này"), không phải khoản chi — tiền
   // mua đã tính lúc mua, tiền bán đã vào sổ tiết kiệm, nên không vào danh sách khoản chi, "đã chi" hay số còn
   // phải tất toán.
@@ -320,8 +316,8 @@ function BudgetView() {
         month={settleTarget}
         remaining={settleRemaining}
         savings={savings}
-        onConfirm={(fundName, direction, amount) => {
-          const settled = confirmSettlement(settleTarget, fundName, direction, amount)
+        onConfirm={(fundId, direction, amount) => {
+          const settled = confirmSettlement(settleTarget, fundId, direction, amount)
           // Ghi nhớ mọi tháng vừa tất toán, kể cả tháng này: tất toán đủ tháng này thì nút "Tất toán tháng" tự
           // khoá và Modal không trả focus về nó được. Effect ở trên quyết định có phải chuyển focus hay không.
           if (settled) settledMonthRef.current = settleTarget

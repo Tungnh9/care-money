@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import { notifyDataChanged } from "@/lib/data-change-bus"
+import { legacyEntityId } from "@/lib/entity-id"
 import { safeArray } from "@/lib/safe-array"
 import type { Expense, Income, MonthlySalary, RecurringExpense, Settlement } from "@/lib/budget/types"
 
@@ -43,18 +44,27 @@ const monthlySalarySchema: z.ZodType<MonthlySalary> = z.object({
   amount: z.number().int().nonnegative(),
 })
 
-const settlementSchema: z.ZodType<Settlement> = z.object({
-  id: z.number(),
-  month: z.string(),
-  at: z.string(),
-  direction: z.enum(["deposit", "withdraw"]),
-  amount: z.number().int().positive(),
-  fundName: z.string(),
-  // Số dư sổ có thể lẻ khi nhập từ file (savingsFundSchema.amount là z.number()); bỏ bản ghi thì tháng mở lại, dễ bị tất toán hai lần.
-  fundAmountBefore: z.number(),
-  fundAmountAfter: z.number(),
-  fundRemoved: z.boolean().optional().catch(undefined),
-})
+// Lần tất toán lưu trước khi quỹ có id chỉ có tên quỹ: trỏ quỹ mang id dựng từ đúng tên đó — lúc ấy đổi tên quỹ vẫn
+// đổi theo lịch sử nên tên trong lịch sử luôn là tên hiện tại của quỹ, khớp id parseFinanceState dựng cho quỹ cũ.
+// Cờ `fundRemoved` (quỹ đã xoá, sau đó có quỹ khác lấy lại tên) → không quỹ nào. Id hỏng thì dựng lại từ tên.
+const settlementSchema: z.ZodType<Settlement> = z
+  .object({
+    id: z.number(),
+    month: z.string(),
+    at: z.string(),
+    direction: z.enum(["deposit", "withdraw"]),
+    amount: z.number().int().positive(),
+    fundId: z.string().nullable().optional().catch(undefined),
+    fundName: z.string(),
+    // Số dư sổ có thể lẻ khi nhập từ file (savingsFundSchema.amount là z.number()); bỏ bản ghi thì tháng mở lại, dễ bị tất toán hai lần.
+    fundAmountBefore: z.number(),
+    fundAmountAfter: z.number(),
+    fundRemoved: z.boolean().optional().catch(undefined),
+  })
+  .transform(({ fundId, fundRemoved, ...settlement }) => ({
+    ...settlement,
+    fundId: fundId !== undefined ? fundId : fundRemoved ? null : legacyEntityId(settlement.fundName),
+  }))
 
 // Khoản thu là tiền thật đã nhận: nguồn lạ (bản sao từ 1 bản app mới hơn có thêm nguồn, hay "interest" — nguồn
 // "Lãi/cổ tức" đã bỏ) đọc thành "Khác", ghi chú hỏng thì chỉ mất ghi chú — không bỏ cả khoản thu.
@@ -104,34 +114,6 @@ function setStoredBudget(state: BudgetState) {
   notifyDataChanged()
 }
 
-// Settlement chỉ là lịch sử đã đóng băng (fundAmountBefore/After đã lưu đủ) — đổi tên quỹ
-// vẫn cascade để lịch sử hiển thị đúng tên hiện tại, nhưng xoá quỹ thì không cần chặn gì
-// (khác removeGoldStore) vì không có tính toán sống nào phụ thuộc quỹ còn tồn tại. Lần tất toán đã gắn cờ
-// `fundRemoved` là của 1 quỹ đã xoá — giữ nguyên tên; lần còn mang sẵn tên mới là của 1 quỹ đã xoá trùng tên —
-// gắn cờ trước khi quỹ đổi tên chiếm tên đó.
-function renameFundInSettlements(oldName: string, newName: string) {
-  const state = getStoredBudget()
-  setStoredBudget({
-    ...state,
-    settlements: state.settlements.map((s) => {
-      if (s.fundRemoved) return s
-      if (s.fundName === newName) return { ...s, fundRemoved: true }
-      return s.fundName === oldName ? { ...s, fundName: newName } : s
-    }),
-  })
-}
-
-// 1 quỹ mới sắp mang tên `name`: lần tất toán còn mang tên này (chưa gắn cờ) là của 1 quỹ đã xoá — gắn cờ để
-// "Chốt sổ" vẫn ghi "(đã xoá)" thay vì gán chúng cho quỹ mới. Chỉ ghi khi có lần cần gắn.
-function markFundRemovedInSettlements(name: string) {
-  const state = getStoredBudget()
-  if (!state.settlements.some((s) => s.fundName === name && !s.fundRemoved)) return
-  setStoredBudget({
-    ...state,
-    settlements: state.settlements.map((s) => (s.fundName === name ? { ...s, fundRemoved: true } : s)),
-  })
-}
-
 // Khoản chi gắn thẻ lưu TÊN thẻ — trang Tài chính gọi hàm này khi người dùng đổi tên thẻ để các
 // khoản quẹt/trả nợ cũ vẫn trỏ đúng thẻ (xoá khoản sau này mới trừ/cộng đúng nợ thẻ tên mới).
 function renameCardInExpenses(oldName: string, newName: string) {
@@ -162,8 +144,6 @@ export {
   getStoredBudget,
   setStoredBudget,
   parseBudgetState,
-  renameFundInSettlements,
-  markFundRemovedInSettlements,
   renameCardInExpenses,
   detachCardFromExpenses,
   type BudgetState,

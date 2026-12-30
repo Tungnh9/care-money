@@ -105,6 +105,7 @@ describe("SettingsView", () => {
           at: "2026-08-31T12:00:00.000Z",
           direction: "deposit",
           amount: 500_000,
+          fundId: "legacy:Quỹ A",
           fundName: "Quỹ A",
           fundAmountBefore: 0,
           fundAmountAfter: 500_000,

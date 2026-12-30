@@ -58,6 +58,7 @@ function closing(overrides: Partial<SettlementListItem> = {}): SettlementListIte
     at: new Date(2026, 8, 30, 21, 0).toISOString(),
     direction: "withdraw",
     amount: 1_500_000,
+    fundId: "legacy:Dự phòng",
     fundName: "Dự phòng",
     fundAmountBefore: 10_000_000,
     fundAmountAfter: 8_500_000,
@@ -382,6 +383,7 @@ describe("ExpenseListCard", () => {
     const deposit = closing({
       direction: "deposit",
       amount: 300_000,
+      fundId: "legacy:Du lịch",
       fundName: "Du lịch",
       fundAmountBefore: 100_000,
       fundAmountAfter: 400_000,

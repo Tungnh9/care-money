@@ -151,7 +151,7 @@ describe("SettleMonthModal", () => {
     expect(screen.getByText("150.000 ₫", { exact: false })).toBeInTheDocument()
   })
 
-  it("calls onConfirm with the fund name, direction and amount", () => {
+  it("calls onConfirm with the fund id, direction and amount", () => {
     const onConfirm = vi.fn()
     render(
       <SettleMonthModal
@@ -167,7 +167,7 @@ describe("SettleMonthModal", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }))
 
-    expect(onConfirm).toHaveBeenCalledWith("Quỹ A", "deposit", 200_000)
+    expect(onConfirm).toHaveBeenCalledWith("legacy:Quỹ A", "deposit", 200_000)
   })
 
   it("calls onConfirm with direction withdraw for a deficit", () => {
@@ -186,7 +186,7 @@ describe("SettleMonthModal", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }))
 
-    expect(onConfirm).toHaveBeenCalledWith("Quỹ A", "withdraw", 50_000)
+    expect(onConfirm).toHaveBeenCalledWith("legacy:Quỹ A", "withdraw", 50_000)
   })
 
   it("stays open when onConfirm reports that the settlement failed", () => {

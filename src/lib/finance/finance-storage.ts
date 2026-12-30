@@ -1,7 +1,7 @@
 import { z } from "zod"
 
 import { notifyDataChanged } from "@/lib/data-change-bus"
-import { withEntityIds } from "@/lib/entity-id"
+import { withEntityIds, type EntityId } from "@/lib/entity-id"
 import { safeArray } from "@/lib/safe-array"
 import type {
   CreditCard,
@@ -214,7 +214,7 @@ type ApplySavingsFundDeltaResult =
 // Đọc tươi ngay tại thời điểm gọi (không nhận state đã đọc từ trước) — dùng cho flow chốt
 // ngân sách, nơi có khoảng chờ người dùng (mở modal, chọn quỹ, gõ số tiền) giữa lúc đọc và ghi.
 function applySavingsFundDelta(
-  name: string,
+  id: EntityId,
   direction: "deposit" | "withdraw",
   amount: number
 ): ApplySavingsFundDeltaResult {
@@ -222,14 +222,14 @@ function applySavingsFundDelta(
   // mà không qua kiểm tra số dư (như applyCardBalanceDelta).
   if (!Number.isFinite(amount) || amount <= 0) return { ok: false, reason: "invalid-amount" }
   const current = getStoredFinance()
-  const fund = current.savings.find((f) => f.name === name)
+  const fund = current.savings.find((f) => f.id === id)
   if (!fund) return { ok: false, reason: "fund-not-found" }
   if (direction === "withdraw" && amount > fund.amount) return { ok: false, reason: "insufficient-balance" }
 
   const after = direction === "deposit" ? fund.amount + amount : fund.amount - amount
   setStoredFinance({
     ...current,
-    savings: current.savings.map((f) => (f.name === name ? { ...f, amount: after } : f)),
+    savings: current.savings.map((f) => (f.id === id ? { ...f, amount: after } : f)),
   })
   return { ok: true, before: fund.amount, after }
 }

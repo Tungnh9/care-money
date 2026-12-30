@@ -177,12 +177,13 @@ describe("useBudget", () => {
       await waitFor(() => expect(result.current.settlements).toEqual([]))
 
       act(() => {
-        result.current.confirmSettlement("2026-09", "Quỹ A", "deposit", 50_000)
+        result.current.confirmSettlement("2026-09", "legacy:Quỹ A", "deposit", 50_000)
       })
 
       expect(result.current.settlements).toHaveLength(1)
       expect(result.current.settlements[0]).toMatchObject({
         month: "2026-09",
+        fundId: "legacy:Quỹ A",
         fundName: "Quỹ A",
         direction: "deposit",
         amount: 50_000,
@@ -191,13 +192,29 @@ describe("useBudget", () => {
       })
     })
 
+    it("settles into the fund picked by id after it was renamed, keeping its name at that time in the history", async () => {
+      setStoredFinance({
+        ...DEFAULT_FINANCE_STATE,
+        savings: [{ id: "legacy:Quỹ A", name: "Quỹ A mới", amount: 100_000, target: 500_000 }],
+      })
+      const { result } = renderHook(() => useBudget())
+      await waitFor(() => expect(result.current.settlements).toEqual([]))
+
+      act(() => {
+        result.current.confirmSettlement("2026-09", "legacy:Quỹ A", "deposit", 50_000)
+      })
+
+      expect(getStoredFinance().savings[0].amount).toBe(150_000)
+      expect(result.current.settlements[0]).toMatchObject({ fundId: "legacy:Quỹ A", fundName: "Quỹ A mới" })
+    })
+
     it("stamps the settlement with the moment of confirmation as an ISO string", async () => {
       vi.setSystemTime(new Date(2026, 8, 30, 23, 30))
       const { result } = renderHook(() => useBudget())
       await waitFor(() => expect(result.current.settlements).toEqual([]))
 
       act(() => {
-        result.current.confirmSettlement("2026-09", "Quỹ A", "deposit", 50_000)
+        result.current.confirmSettlement("2026-09", "legacy:Quỹ A", "deposit", 50_000)
       })
 
       const at = result.current.settlements[0].at
@@ -214,7 +231,7 @@ describe("useBudget", () => {
       })
 
       expect(result.current.settlements).toEqual([])
-      expect(toast.error).toHaveBeenCalled()
+      expect(toast.error).toHaveBeenCalledWith("Không tìm thấy quỹ đã chọn — có thể quỹ vừa bị xoá. Vui lòng chọn lại.")
     })
 
     it("aborts when the fund's current balance is insufficient for a withdraw", async () => {
@@ -222,7 +239,7 @@ describe("useBudget", () => {
       await waitFor(() => expect(result.current.settlements).toEqual([]))
 
       act(() => {
-        result.current.confirmSettlement("2026-09", "Quỹ A", "withdraw", 999_999)
+        result.current.confirmSettlement("2026-09", "legacy:Quỹ A", "withdraw", 999_999)
       })
 
       expect(result.current.settlements).toEqual([])
@@ -238,7 +255,7 @@ describe("useBudget", () => {
       await waitFor(() => expect(result.current.visibility.hidden).toBe(true))
 
       act(() => {
-        result.current.budget.confirmSettlement("2026-09", "Quỹ A", "withdraw", 999_999)
+        result.current.budget.confirmSettlement("2026-09", "legacy:Quỹ A", "withdraw", 999_999)
       })
 
       expect(toast.error).toHaveBeenCalledWith('Quỹ "Quỹ A" không đủ số dư để rút •••••••• ₫.')
@@ -248,8 +265,8 @@ describe("useBudget", () => {
       const { result } = renderHook(() => useBudget())
       await waitFor(() => expect(result.current.settlements).toEqual([]))
 
-      act(() => result.current.confirmSettlement("2026-09", "Quỹ A", "deposit", 10_000))
-      act(() => result.current.confirmSettlement("2026-09", "Quỹ A", "deposit", 20_000))
+      act(() => result.current.confirmSettlement("2026-09", "legacy:Quỹ A", "deposit", 10_000))
+      act(() => result.current.confirmSettlement("2026-09", "legacy:Quỹ A", "deposit", 20_000))
 
       expect(result.current.settlements).toHaveLength(2)
     })
@@ -260,9 +277,9 @@ describe("useBudget", () => {
 
       const outcomes: boolean[] = []
       act(() => {
-        outcomes.push(result.current.confirmSettlement("2026-09", "Quỹ A", "deposit", 50_000))
+        outcomes.push(result.current.confirmSettlement("2026-09", "legacy:Quỹ A", "deposit", 50_000))
         outcomes.push(result.current.confirmSettlement("2026-09", "Quỹ không tồn tại", "deposit", 50_000))
-        outcomes.push(result.current.confirmSettlement("2026-09", "Quỹ A", "withdraw", 999_999))
+        outcomes.push(result.current.confirmSettlement("2026-09", "legacy:Quỹ A", "withdraw", 999_999))
       })
 
       expect(outcomes).toEqual([true, false, false])
@@ -274,7 +291,7 @@ describe("useBudget", () => {
       await waitFor(() => expect(result.current.settlements).toEqual([]))
 
       act(() => {
-        result.current.confirmSettlement("2026-08", "Quỹ A", "deposit", 50_000)
+        result.current.confirmSettlement("2026-08", "legacy:Quỹ A", "deposit", 50_000)
       })
 
       expect(toast.success).toHaveBeenCalledWith("Đã tất toán tháng 8, 2026")
@@ -291,7 +308,7 @@ describe("useBudget", () => {
       })
       let ok: boolean | undefined
       act(() => {
-        ok = result.current.confirmSettlement("2026-09", "Quỹ A", "deposit", 50_000)
+        ok = result.current.confirmSettlement("2026-09", "legacy:Quỹ A", "deposit", 50_000)
       })
       spy.mockRestore()
 
@@ -315,7 +332,7 @@ describe("useBudget", () => {
       })
       let ok: boolean | undefined
       act(() => {
-        ok = result.current.confirmSettlement("2026-09", "Quỹ A", "withdraw", 30_000)
+        ok = result.current.confirmSettlement("2026-09", "legacy:Quỹ A", "withdraw", 30_000)
       })
       spy.mockRestore()
 
@@ -338,7 +355,7 @@ describe("useBudget", () => {
       })
       let ok: boolean | undefined
       act(() => {
-        ok = result.current.confirmSettlement("2026-09", "Quỹ A", "deposit", 50_000)
+        ok = result.current.confirmSettlement("2026-09", "legacy:Quỹ A", "deposit", 50_000)
       })
       spy.mockRestore()
 
@@ -359,7 +376,7 @@ describe("useBudget", () => {
       })
       let ok: boolean | undefined
       act(() => {
-        ok = result.current.confirmSettlement("2026-09", "Quỹ A", "deposit", 50_000)
+        ok = result.current.confirmSettlement("2026-09", "legacy:Quỹ A", "deposit", 50_000)
       })
       spy.mockRestore()
 
@@ -379,7 +396,7 @@ describe("useBudget", () => {
       await waitFor(() => expect(result.current.settlements).toEqual([]))
 
       act(() => {
-        result.current.confirmSettlement("2026-09", "Quỹ A", "deposit", 300_000)
+        result.current.confirmSettlement("2026-09", "legacy:Quỹ A", "deposit", 300_000)
       })
 
       expect(getStoredBudget().settlements).toHaveLength(1)
@@ -448,6 +465,7 @@ describe("useBudget — dữ liệu do nơi khác ghi", () => {
             at: "2026-08-31T00:00:00.000Z",
             direction: "deposit",
             amount: 20_000,
+            fundId: "legacy:Quỹ A",
             fundName: "Quỹ A",
             fundAmountBefore: 80_000,
             fundAmountAfter: 100_000,
@@ -456,7 +474,7 @@ describe("useBudget — dữ liệu do nơi khác ghi", () => {
       })
     )
     act(() => {
-      result.current.confirmSettlement("2026-09", "Quỹ A", "deposit", 50_000)
+      result.current.confirmSettlement("2026-09", "legacy:Quỹ A", "deposit", 50_000)
     })
 
     const stored = getStoredBudget()
@@ -464,6 +482,7 @@ describe("useBudget — dữ liệu do nơi khác ghi", () => {
     expect(stored.settlements.map((s) => s.id)).toEqual([1, 2])
     expect(stored.settlements[1]).toMatchObject({
       month: "2026-09",
+      fundId: "legacy:Quỹ A",
       fundName: "Quỹ A",
       fundAmountBefore: 100_000,
       fundAmountAfter: 150_000,
@@ -1153,7 +1172,7 @@ describe("useBudget — số tiền tất toán không hợp lệ", () => {
 
     let ok: boolean | undefined
     act(() => {
-      ok = result.current.confirmSettlement("2026-09", "Quỹ A", "deposit", NaN)
+      ok = result.current.confirmSettlement("2026-09", "legacy:Quỹ A", "deposit", NaN)
     })
 
     expect(ok).toBe(false)

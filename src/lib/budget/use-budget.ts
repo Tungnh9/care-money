@@ -7,8 +7,10 @@ import { useMoneyVisibility } from "@/components/money-visibility-provider"
 import {
   applyCardBalanceDelta,
   applySavingsFundDelta,
+  getStoredFinance,
   type ApplyCardBalanceDeltaResult,
 } from "@/lib/finance/finance-storage"
+import type { EntityId } from "@/lib/entity-id"
 import { formatMonthKey, monthKeyFromDayKey } from "@/lib/date"
 import { formatMoney } from "@/lib/format"
 import { nextId } from "@/lib/next-id"
@@ -98,12 +100,12 @@ function recurringFrom(id: number, input: RecurringExpenseInput): RecurringExpen
 // applySavingsFundDelta ghi thẳng finance-data nên có thể ném (localStorage đầy) — gói lại để
 // confirmSettlement luôn tự báo lỗi bằng toast thay vì để lỗi văng ra khỏi click handler.
 function applyFundDeltaSafely(
-  fundName: string,
+  fundId: EntityId,
   direction: SettlementDirection,
   amount: number
 ): ReturnType<typeof applySavingsFundDelta> | null {
   try {
-    return applySavingsFundDelta(fundName, direction, amount)
+    return applySavingsFundDelta(fundId, direction, amount)
   } catch {
     return null
   }
@@ -327,8 +329,15 @@ function useBudget() {
   // Trả true khi CẢ số dư quỹ lẫn lịch sử tất toán đã ghi xong — SettleMonthModal chỉ đóng khi true.
   // Mọi nhánh lỗi đã tự báo toast.
   const confirmSettlement = useCallback(
-    (month: string, fundName: string, direction: SettlementDirection, amount: number): boolean => {
-      const result = applyFundDeltaSafely(fundName, direction, amount)
+    (month: string, fundId: EntityId, direction: SettlementDirection, amount: number): boolean => {
+      // Tên quỹ cho lời báo và bản chụp trong lịch sử — đọc tươi như applySavingsFundDelta. Quỹ vừa bị xoá (tab khác)
+      // trong lúc hộp tất toán mở thì dừng ở đây.
+      const fundName = getStoredFinance().savings.find((f) => f.id === fundId)?.name
+      if (fundName === undefined) {
+        toast.error("Không tìm thấy quỹ đã chọn — có thể quỹ vừa bị xoá. Vui lòng chọn lại.")
+        return false
+      }
+      const result = applyFundDeltaSafely(fundId, direction, amount)
       if (!result) {
         toast.error(`Không thể cập nhật số dư quỹ "${fundName}". Vui lòng thử lại.`)
         return false
@@ -352,6 +361,7 @@ function useBudget() {
           at: new Date().toISOString(),
           direction,
           amount,
+          fundId,
           fundName,
           fundAmountBefore: result.before,
           fundAmountAfter: result.after,
@@ -360,7 +370,7 @@ function useBudget() {
       } catch {
         // Quỹ đã đổi mà lịch sử không ghi được: số còn phải tất toán không đổi, nút vẫn sáng — bấm lại
         // sẽ cộng/trừ quỹ thêm 1 lần nữa. Đảo lại đúng số tiền vừa áp để quỹ về như trước.
-        const reverted = applyFundDeltaSafely(fundName, direction === "deposit" ? "withdraw" : "deposit", amount)
+        const reverted = applyFundDeltaSafely(fundId, direction === "deposit" ? "withdraw" : "deposit", amount)
         toast.error(
           reverted?.ok
             ? "Không thể ghi lại lịch sử tất toán — số dư quỹ vẫn giữ nguyên. Vui lòng thử lại."

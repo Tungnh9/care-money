@@ -168,33 +168,47 @@ describe("applySavingsFundDelta", () => {
   })
 
   it("deposits and returns the correct before/after balance", () => {
-    const result = applySavingsFundDelta("Quỹ A", "deposit", 50_000)
+    const result = applySavingsFundDelta("legacy:Quỹ A", "deposit", 50_000)
 
     expect(result).toEqual({ ok: true, before: 100_000, after: 150_000 })
     expect(getStoredFinance().savings[0].amount).toBe(150_000)
   })
 
   it("withdraws and decreases the balance", () => {
-    const result = applySavingsFundDelta("Quỹ A", "withdraw", 40_000)
+    const result = applySavingsFundDelta("legacy:Quỹ A", "withdraw", 40_000)
 
     expect(result).toEqual({ ok: true, before: 100_000, after: 60_000 })
     expect(getStoredFinance().savings[0].amount).toBe(60_000)
   })
 
   it("allows a withdraw exactly equal to the balance, zeroing the fund", () => {
-    const result = applySavingsFundDelta("Quỹ A", "withdraw", 100_000)
+    const result = applySavingsFundDelta("legacy:Quỹ A", "withdraw", 100_000)
 
     expect(result).toEqual({ ok: true, before: 100_000, after: 0 })
   })
 
   it("rejects a withdraw greater than the balance and leaves storage untouched", () => {
-    const result = applySavingsFundDelta("Quỹ A", "withdraw", 200_000)
+    const result = applySavingsFundDelta("legacy:Quỹ A", "withdraw", 200_000)
 
     expect(result).toEqual({ ok: false, reason: "insufficient-balance" })
     expect(getStoredFinance().savings[0].amount).toBe(100_000)
   })
 
-  it("rejects an unknown fund name and leaves storage untouched", () => {
+  it("finds the fund by its id, whatever its name is now", () => {
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [
+        { id: "f1", name: "Quỹ mới", amount: 1_000, target: 0 },
+        { id: "f2", name: "Quỹ A", amount: 5_000, target: 0 },
+      ],
+    })
+
+    expect(applySavingsFundDelta("f1", "deposit", 500)).toEqual({ ok: true, before: 1_000, after: 1_500 })
+    expect(getStoredFinance().savings.map((f) => f.amount)).toEqual([1_500, 5_000])
+    expect(applySavingsFundDelta("Quỹ A", "deposit", 500)).toEqual({ ok: false, reason: "fund-not-found" })
+  })
+
+  it("rejects an unknown fund id and leaves storage untouched", () => {
     const result = applySavingsFundDelta("Quỹ không tồn tại", "deposit", 10_000)
 
     expect(result).toEqual({ ok: false, reason: "fund-not-found" })
@@ -208,7 +222,7 @@ describe("applySavingsFundDelta", () => {
       savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 9_000, target: 500_000 }],
     })
 
-    const result = applySavingsFundDelta("Quỹ A", "deposit", 1_000)
+    const result = applySavingsFundDelta("legacy:Quỹ A", "deposit", 1_000)
 
     expect(result).toEqual({ ok: true, before: 9_000, after: 10_000 })
   })
@@ -217,8 +231,8 @@ describe("applySavingsFundDelta", () => {
     const before = window.localStorage.getItem(FINANCE_STORAGE_KEY)
 
     for (const amount of [NaN, Infinity, 0, -5_000]) {
-      expect(applySavingsFundDelta("Quỹ A", "deposit", amount)).toEqual({ ok: false, reason: "invalid-amount" })
-      expect(applySavingsFundDelta("Quỹ A", "withdraw", amount)).toEqual({ ok: false, reason: "invalid-amount" })
+      expect(applySavingsFundDelta("legacy:Quỹ A", "deposit", amount)).toEqual({ ok: false, reason: "invalid-amount" })
+      expect(applySavingsFundDelta("legacy:Quỹ A", "withdraw", amount)).toEqual({ ok: false, reason: "invalid-amount" })
     }
 
     expect(window.localStorage.getItem(FINANCE_STORAGE_KEY)).toBe(before)
@@ -353,7 +367,7 @@ describe("parseFinanceState — tên quỹ/thẻ trùng đã lưu", () => {
       })
     )
 
-    const result = applySavingsFundDelta("Quỹ A", "deposit", 10)
+    const result = applySavingsFundDelta("legacy:Quỹ A", "deposit", 10)
 
     expect(result).toEqual({ ok: true, before: 100, after: 110 })
     expect(getStoredFinance().savings.map((f) => [f.name, f.amount])).toEqual([
