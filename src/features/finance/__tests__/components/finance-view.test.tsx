@@ -4,8 +4,51 @@ import { act, render, screen, fireEvent, within } from "@testing-library/react"
 import { formatMoney } from "@/lib/format"
 import { wholeText } from "@/test/whole-text"
 import { FinanceView } from "../../components/finance-view"
+import { getStoredNetWorthHistory } from "@/lib/net-worth/net-worth-history-storage"
 import { DEFAULT_FINANCE_STATE, FINANCE_STORAGE_KEY } from "@/lib/finance/finance-storage"
 import { BUDGET_STORAGE_KEY, DEFAULT_BUDGET_STATE } from "@/lib/budget/budget-storage"
+
+// Test ở đây giữ lịch sử tài sản ròng ≤ 1 ngày: thẻ chỉ nạp biểu đồ (ApexCharts) từ ngày thứ 2, mà file này không mock
+// react-apexcharts.
+describe("FinanceView — tài sản ròng theo thời gian", () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(new Date(2026, 8, 25, 9, 0))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("puts the net worth over time card on a row of its own after the five pillars, before the tabs", () => {
+    render(<FinanceView />)
+
+    const card = screen.getByText("Tài sản ròng theo thời gian").closest("section") as HTMLElement
+    const netSection = screen.getByText("Tài sản ròng").closest("section") as HTMLElement
+    // Cùng hàng thẻ với Tài sản ròng và 5 trụ (hiện lên theo cùng nhịp), là thẻ cuối, chiếm trọn 1 hàng.
+    expect(card.parentElement).toBe(netSection.parentElement)
+    expect(card.parentElement?.lastElementChild).toBe(card)
+    expect(card).toHaveClass("w-full")
+    const tabs = screen.getByRole("button", { name: "Tiết kiệm" })
+    expect(card.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
+  it("records today's net worth from the stored figures when the page opens, and waits for a second day to draw", () => {
+    window.localStorage.setItem(
+      FINANCE_STORAGE_KEY,
+      JSON.stringify({
+        savings: [{ name: "Quỹ khẩn cấp", amount: 5_000_000, target: 10_000_000 }],
+        cards: [{ name: "Visa", balance: 1_000_000, min: 0, limit: 20_000_000, due: "15" }],
+      })
+    )
+
+    render(<FinanceView />)
+
+    expect(getStoredNetWorthHistory()).toEqual([{ date: "2026-09-25", net: 4_000_000, savingsTotal: 5_000_000 }])
+    expect(screen.getByText("Chưa đủ số liệu để vẽ biểu đồ")).toBeInTheDocument()
+  })
+})
 
 describe("FinanceView", () => {
   beforeEach(() => {

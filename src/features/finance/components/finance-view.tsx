@@ -15,6 +15,7 @@ import { CreditCardsTab } from "./credit-cards-tab"
 import { GoldTab } from "./gold-tab"
 import { InvestmentsTab } from "./investments-tab"
 import { PillarCard } from "./pillar-card"
+import { NetWorthHistoryCard } from "./net-worth-history-card"
 import { SavingsTab } from "./savings-tab"
 import { SilverTab } from "./silver-tab"
 
@@ -161,6 +162,9 @@ function FinanceView() {
           delta={invests.length ? { text: pct1(summary.investPct), tone: investTone } : undefined}
           className={PILLAR_CLASS}
         />
+        {/* Tài sản ròng theo thời gian: 1 hàng riêng dưới 5 trụ, hiện lên sau cùng theo nhịp của hàng thẻ. Thẻ tự đọc
+            lịch sử và tự ghi điểm hôm nay, không cần số nào từ đây. */}
+        <NetWorthHistoryCard />
       </div>
 
       <Tabs tabs={TABS} active={tab} onChange={setTab} />
