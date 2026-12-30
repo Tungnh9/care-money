@@ -554,16 +554,15 @@ function useFinance() {
   // lúc hộp mở có thể đã có tiền bán vàng/bạc hay tất toán ghi vào quỹ (tab khác), số chép lúc mở đã cũ (như
   // `balanceEdited` của updateCard).
   const updateSavingsFund = useCallback(
-    (originalName: string, fund: SavingsFundInput, amountEdited = true) => {
+    (id: EntityId, fund: SavingsFundInput, amountEdited = true) => {
       const current = getStoredFinance()
-      const original = current.savings.find((f) => f.name === originalName)
-      if (!original) {
-        // Quỹ vừa bị xoá (hay đổi tên) ở tab khác trong lúc hộp "Sửa quỹ" mở: không ghi gì, không báo "Đã cập
-        // nhật", và không đổi tên lịch sử tất toán của 1 quỹ đã xoá.
-        toast.error(`Không tìm thấy quỹ "${originalName}".`)
+      if (!current.savings.some((f) => f.id === id)) {
+        // Quỹ vừa bị xoá ở tab khác trong lúc hộp "Sửa quỹ" mở: không ghi gì, không báo "Đã cập nhật". Quỹ chỉ bị
+        // đổi tên ở tab khác thì vẫn là quỹ này (cùng id).
+        toast.error("Không tìm thấy quỹ này nữa — có thể quỹ vừa bị xoá ở nơi khác.")
         return
       }
-      if (fund.name !== originalName && current.savings.some((f) => f.name === fund.name)) {
+      if (current.savings.some((f) => f.id !== id && f.name === fund.name)) {
         toast.error(`Đã có quỹ tiết kiệm tên "${fund.name}". Vui lòng chọn tên khác.`)
         return
       }
@@ -573,7 +572,7 @@ function useFinance() {
         persist({
           ...current,
           savings: current.savings.map((f) =>
-            f.name === originalName ? { ...fund, id: f.id, amount: amountEdited ? fund.amount : f.amount } : f
+            f.id === id ? { ...fund, id, amount: amountEdited ? fund.amount : f.amount } : f
           ),
         })
       } catch {
@@ -589,11 +588,15 @@ function useFinance() {
   // cộng/trừ trên bản đọc tươi để không xoá mất tiền bán vàng/bạc hay tất toán vừa ghi vào quỹ ở tab khác, và giữ
   // nguyên mục tiêu/ghi chú vừa sửa ở nơi khác. Rút quá số dư thì từ chối, không âm thầm kẹp về 0.
   const adjustSavingsFund = useCallback(
-    (name: string, direction: "deposit" | "withdraw", amount: number): boolean => {
+    (id: EntityId, direction: "deposit" | "withdraw", amount: number): boolean => {
+      // Tên quỹ chỉ để báo — đọc tươi như applySavingsFundDelta (quỹ có thể vừa đổi tên hay bị xoá ở tab khác).
+      const name = getStoredFinance().savings.find((f) => f.id === id)?.name
+      if (name === undefined) {
+        toast.error("Không tìm thấy quỹ này nữa — có thể quỹ vừa bị xoá ở nơi khác.")
+        return false
+      }
       let result: ReturnType<typeof applySavingsFundDelta>
       try {
-        // applySavingsFundDelta tìm quỹ theo id — Task sau đổi cả hàm này sang id.
-        const id = getStoredFinance().savings.find((f) => f.name === name)?.id ?? ""
         result = applySavingsFundDelta(id, direction, amount)
       } catch {
         toast.error(`Không thể cập nhật quỹ tiết kiệm "${name}". Vui lòng thử lại.`)
@@ -602,7 +605,7 @@ function useFinance() {
       if (!result.ok) {
         toast.error(
           result.reason === "fund-not-found"
-            ? `Không tìm thấy quỹ "${name}".`
+            ? "Không tìm thấy quỹ này nữa — có thể quỹ vừa bị xoá ở nơi khác."
             : result.reason === "invalid-amount"
               ? "Số tiền điều chỉnh phải lớn hơn 0."
               : `Quỹ "${name}" không đủ số dư để rút ${formatMoney(amount, hidden)}.`
@@ -616,12 +619,17 @@ function useFinance() {
   )
 
   const removeSavingsFund = useCallback(
-    (name: string) => {
+    (id: EntityId) => {
       const current = getStoredFinance()
+      const name = current.savings.find((f) => f.id === id)?.name
+      if (name === undefined) {
+        toast.error("Không tìm thấy quỹ này nữa — có thể quỹ vừa bị xoá ở nơi khác.")
+        return
+      }
       try {
         // Chỉ xoá quỹ: lần tất toán, lần bán và mục tiêu mua xe trỏ quỹ bằng id nên tự thành "(đã xoá)" / "chưa gắn"
         // lúc hiển thị — không ghi sang key khác; quỹ tạo sau trùng tên có id mới, không bao giờ nhận lịch sử cũ.
-        persist({ ...current, savings: current.savings.filter((f) => f.name !== name) })
+        persist({ ...current, savings: current.savings.filter((f) => f.id !== id) })
         toast.success(`Đã xoá quỹ tiết kiệm "${name}"`)
       } catch {
         toast.error(`Không thể xoá quỹ tiết kiệm "${name}". Vui lòng thử lại.`)

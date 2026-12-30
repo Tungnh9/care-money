@@ -118,7 +118,7 @@ describe("SavingsTab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Lưu" }))
 
     expect(onUpdateSavingsFund).toHaveBeenCalledWith(
-      "Quỹ du lịch",
+      "legacy:Quỹ du lịch",
       {
         name: "Quỹ du lịch",
         amount: 3_000_000,
@@ -174,7 +174,7 @@ describe("SavingsTab", () => {
     expect(onRemoveSavingsFund).not.toHaveBeenCalled()
   })
 
-  it("calls onRemoveSavingsFund with the fund's name when confirming the delete dialog", () => {
+  it("calls onRemoveSavingsFund with the fund's id when confirming the delete dialog", () => {
     const onRemoveSavingsFund = vi.fn()
     render(
       <SavingsTab
@@ -192,7 +192,7 @@ describe("SavingsTab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Xoá Quỹ khẩn cấp" }))
     fireEvent.click(screen.getByRole("button", { name: "Xoá" }))
 
-    expect(onRemoveSavingsFund).toHaveBeenCalledWith("Quỹ khẩn cấp")
+    expect(onRemoveSavingsFund).toHaveBeenCalledWith("legacy:Quỹ khẩn cấp")
     expect(screen.queryByText("Xoá quỹ tiết kiệm?")).not.toBeInTheDocument()
   })
 
@@ -237,7 +237,7 @@ describe("SavingsTab", () => {
     )
   })
 
-  it("confirming the quick adjust modal reports the fund's name, direction and amount, not a new balance", () => {
+  it("confirming the quick adjust modal reports the fund's id, direction and amount, not a new balance", () => {
     const onUpdateSavingsFund = vi.fn()
     const onAdjustSavingsFund = vi.fn(() => true)
     render(
@@ -254,7 +254,7 @@ describe("SavingsTab", () => {
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "1000000" } })
     fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }))
 
-    expect(onAdjustSavingsFund).toHaveBeenCalledWith("Quỹ khẩn cấp", "deposit", 1_000_000)
+    expect(onAdjustSavingsFund).toHaveBeenCalledWith("legacy:Quỹ khẩn cấp", "deposit", 1_000_000)
     expect(onUpdateSavingsFund).not.toHaveBeenCalled()
     expect(screen.queryByText(/Điều chỉnh số tiền quỹ/)).not.toBeInTheDocument()
   })

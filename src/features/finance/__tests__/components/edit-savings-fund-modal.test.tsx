@@ -115,6 +115,18 @@ describe("EditSavingsFundModal", () => {
   })
 })
 
+describe("EditSavingsFundModal — quỹ đổi tên ở nơi khác", () => {
+  it("keeps what was typed when the open fund is renamed elsewhere, since it is still the same fund", () => {
+    const { rerender } = render(<EditSavingsFundModal fund={FUND} onOpenChange={vi.fn()} onSave={vi.fn()} />)
+    fireEvent.change(screen.getByLabelText("Mục tiêu", { exact: false }), { target: { value: "15000000" } })
+
+    rerender(<EditSavingsFundModal fund={{ ...FUND, name: "Quỹ du lịch 2" }} onOpenChange={vi.fn()} onSave={vi.fn()} />)
+
+    expect(screen.getByLabelText("Tên quỹ")).toHaveValue("Quỹ du lịch")
+    expect(screen.getByLabelText("Mục tiêu", { exact: false })).toHaveValue("15.000.000")
+  })
+})
+
 describe("EditSavingsFundModal — tên quỹ trùng", () => {
   it("disables Lưu and explains why when renaming to another fund's name", () => {
     render(

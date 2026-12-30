@@ -27,6 +27,11 @@ function carGoalFundName(): string | null {
   return findCarGoalFund(getStoredFinance().savings, getCarGoalFundId())?.name ?? null
 }
 
+// id của quỹ đang mang tên này trong finance-data, đọc ngay lúc gọi — hook nhận id quỹ như UI gửi.
+function fundIdOf(name: string): string {
+  return getStoredFinance().savings.find((f) => f.name === name)?.id ?? `không có quỹ ${name}`
+}
+
 // Hộp xác nhận xoá luôn mở trên bản khoản chi đang lưu — test lấy đúng bản đó như UI.
 function openedExpense(id: number): Expense {
   const expense = getStoredBudget().expenses.find((e) => e.id === id)
@@ -95,7 +100,7 @@ describe("useFinance", () => {
     })
     const firstId = result.current.savings[0].id
     act(() => {
-      result.current.removeSavingsFund(result.current.savings[0].name)
+      result.current.removeSavingsFund(result.current.savings[0].id)
     })
     act(() => {
       result.current.addSavingsFund({ name: "Quỹ A", amount: 3, target: 4 })
@@ -105,7 +110,7 @@ describe("useFinance", () => {
     expect(result.current.savings[0].id).not.toBe(firstId)
   })
 
-  it("updateSavingsFund replaces the matching fund's fields, keyed by its original name", async () => {
+  it("updateSavingsFund replaces the matching fund's fields, keyed by its id", async () => {
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.savings).toEqual([]))
 
@@ -114,7 +119,7 @@ describe("useFinance", () => {
     })
     const { id } = result.current.savings[0]
     act(() => {
-      result.current.updateSavingsFund("Quỹ dự phòng", {
+      result.current.updateSavingsFund(fundIdOf("Quỹ dự phòng"), {
         name: "Quỹ khẩn cấp",
         amount: 8_000_000,
         target: 25_000_000,
@@ -132,6 +137,24 @@ describe("useFinance", () => {
     expect(getStoredFinance().savings[0].amount).toBe(8_000_000)
   })
 
+  it("updateSavingsFund and removeSavingsFund still find a fund renamed in another tab meanwhile", async () => {
+    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ id: "f1", name: "Quỹ A", amount: 1, target: 2 }] })
+    const { result } = renderHook(() => useFinance())
+    await waitFor(() => expect(result.current.savings).toHaveLength(1))
+    // Tab khác vừa đổi tên quỹ: ghi thẳng, chưa bắn sự kiện — hộp "Sửa quỹ" ở tab này vẫn mở với tên cũ.
+    window.localStorage.setItem(
+      FINANCE_STORAGE_KEY,
+      JSON.stringify({ ...getStoredFinance(), savings: [{ id: "f1", name: "Quỹ A2", amount: 1, target: 2 }] })
+    )
+
+    act(() => result.current.updateSavingsFund("f1", { name: "Quỹ B", amount: 1, target: 9 }))
+    expect(getStoredFinance().savings).toEqual([{ id: "f1", name: "Quỹ B", amount: 1, target: 9 }])
+
+    act(() => result.current.removeSavingsFund("f1"))
+    expect(getStoredFinance().savings).toEqual([])
+    expect(toast.success).toHaveBeenCalledWith('Đã xoá quỹ tiết kiệm "Quỹ B"')
+  })
+
   it("updateSavingsFund keeps the car goal on the fund when it's renamed, without rewriting the link", async () => {
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
@@ -142,7 +165,7 @@ describe("useFinance", () => {
     await waitFor(() => expect(result.current.savings).toHaveLength(1))
 
     act(() => {
-      result.current.updateSavingsFund("Quỹ dự phòng", {
+      result.current.updateSavingsFund(fundIdOf("Quỹ dự phòng"), {
         name: "Quỹ khẩn cấp",
         amount: 8_000_000,
         target: 25_000_000,
@@ -162,7 +185,7 @@ describe("useFinance", () => {
       result.current.addSavingsFund({ name: "Quỹ dự phòng", amount: 5_000_000, target: 20_000_000 })
     })
     act(() => {
-      result.current.updateSavingsFund("Quỹ dự phòng", {
+      result.current.updateSavingsFund(fundIdOf("Quỹ dự phòng"), {
         name: "Quỹ khẩn cấp",
         amount: 8_000_000,
         target: 25_000_000,
@@ -197,7 +220,7 @@ describe("useFinance", () => {
     await waitFor(() => expect(result.current.savings).toHaveLength(1))
     const spy = vi.spyOn(Storage.prototype, "setItem")
     act(() => {
-      result.current.updateSavingsFund("Quỹ dự phòng", {
+      result.current.updateSavingsFund(fundIdOf("Quỹ dự phòng"), {
         name: "Quỹ khẩn cấp",
         amount: 8_000_000,
         target: 25_000_000,
@@ -224,7 +247,7 @@ describe("useFinance", () => {
       result.current.addSavingsFund({ name: "Quỹ B", amount: 3, target: 4 })
     })
     act(() => {
-      result.current.removeSavingsFund("Quỹ A")
+      result.current.removeSavingsFund(fundIdOf("Quỹ A"))
     })
 
     expect(result.current.savings).toHaveLength(1)
@@ -661,7 +684,7 @@ describe("useFinance toast notifications", () => {
       result.current.addSavingsFund({ name: "Quỹ dự phòng", amount: 5_000_000, target: 20_000_000 })
     })
     act(() => {
-      result.current.updateSavingsFund("Quỹ dự phòng", {
+      result.current.updateSavingsFund(fundIdOf("Quỹ dự phòng"), {
         name: "Quỹ khẩn cấp",
         amount: 8_000_000,
         target: 25_000_000,
@@ -684,7 +707,7 @@ describe("useFinance toast notifications", () => {
     })
 
     act(() => {
-      result.current.updateSavingsFund("Quỹ dự phòng", {
+      result.current.updateSavingsFund(fundIdOf("Quỹ dự phòng"), {
         name: "Quỹ khẩn cấp",
         amount: 8_000_000,
         target: 25_000_000,
@@ -704,7 +727,7 @@ describe("useFinance toast notifications", () => {
       result.current.addSavingsFund({ name: "Quỹ A", amount: 1, target: 2 })
     })
     act(() => {
-      result.current.removeSavingsFund("Quỹ A")
+      result.current.removeSavingsFund(fundIdOf("Quỹ A"))
     })
 
     expect(toast.success).toHaveBeenCalledWith('Đã xoá quỹ tiết kiệm "Quỹ A"')
@@ -723,7 +746,7 @@ describe("useFinance toast notifications", () => {
     })
 
     act(() => {
-      result.current.removeSavingsFund("Quỹ A")
+      result.current.removeSavingsFund(fundIdOf("Quỹ A"))
     })
     spy.mockRestore()
 
@@ -1436,7 +1459,7 @@ describe("useFinance — tên quỹ và thẻ không được trùng", () => {
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.savings).toHaveLength(2))
 
-    act(() => result.current.updateSavingsFund("Quỹ B", { name: "Quỹ A", amount: 200, target: 2_000 }))
+    act(() => result.current.updateSavingsFund(fundIdOf("Quỹ B"), { name: "Quỹ A", amount: 200, target: 2_000 }))
 
     expect(result.current.savings.map((f) => f.name)).toEqual(["Quỹ A", "Quỹ B"])
     expect(getStoredFinance().savings.map((f) => f.amount)).toEqual([100, 200])
@@ -1450,7 +1473,7 @@ describe("useFinance — tên quỹ và thẻ không được trùng", () => {
     await waitFor(() => expect(result.current.hydrated).toBe(true))
 
     act(() => result.current.addSavingsFund({ name: "Quỹ A", amount: 100, target: 1_000 }))
-    act(() => result.current.updateSavingsFund("Quỹ A", { name: "Quỹ A", amount: 150, target: 1_000 }))
+    act(() => result.current.updateSavingsFund(fundIdOf("Quỹ A"), { name: "Quỹ A", amount: 150, target: 1_000 }))
 
     expect(result.current.savings).toEqual([{ id: expect.any(String), name: "Quỹ A", amount: 150, target: 1_000 }])
   })
@@ -1491,7 +1514,7 @@ describe("useFinance — liên kết mục tiêu mua xe khi xoá/tạo quỹ", (
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.savings).toHaveLength(1))
 
-    act(() => result.current.removeSavingsFund("Quỹ mua xe"))
+    act(() => result.current.removeSavingsFund(fundIdOf("Quỹ mua xe")))
 
     expect(carGoalFundName()).toBeNull()
   })
@@ -1503,10 +1526,10 @@ describe("useFinance — liên kết mục tiêu mua xe khi xoá/tạo quỹ", (
     await waitFor(() => expect(result.current.savings).toHaveLength(1))
     const spy = vi.spyOn(Storage.prototype, "setItem")
 
-    act(() => result.current.updateSavingsFund("Quỹ mua xe", { name: "Quỹ xe mới", amount: 1, target: 2 }))
+    act(() => result.current.updateSavingsFund(fundIdOf("Quỹ mua xe"), { name: "Quỹ xe mới", amount: 1, target: 2 }))
     expect(carGoalFundName()).toBe("Quỹ xe mới")
 
-    act(() => result.current.removeSavingsFund("Quỹ xe mới"))
+    act(() => result.current.removeSavingsFund(fundIdOf("Quỹ xe mới")))
     act(() => result.current.addSavingsFund({ name: "Quỹ xe mới", amount: 5, target: 9 }))
     expect(carGoalFundName()).toBeNull()
 
@@ -1527,7 +1550,7 @@ describe("useFinance — liên kết mục tiêu mua xe khi xoá/tạo quỹ", (
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.savings).toHaveLength(2))
 
-    act(() => result.current.removeSavingsFund("Quỹ khác"))
+    act(() => result.current.removeSavingsFund(fundIdOf("Quỹ khác")))
 
     expect(getCarGoalFundId()).toBe("Quỹ mua xe")
   })
@@ -1570,7 +1593,7 @@ describe("useFinance — liên kết mục tiêu mua xe khi xoá/tạo quỹ", (
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.savings).toHaveLength(1))
 
-    act(() => result.current.updateSavingsFund("Quỹ khác", { name: "Quỹ mua xe", amount: 1, target: 2 }))
+    act(() => result.current.updateSavingsFund(fundIdOf("Quỹ khác"), { name: "Quỹ mua xe", amount: 1, target: 2 }))
 
     expect(carGoalFundName()).toBeNull()
   })
@@ -1587,7 +1610,7 @@ describe("useFinance — liên kết mục tiêu mua xe khi xoá/tạo quỹ", (
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.savings).toHaveLength(2))
 
-    act(() => result.current.updateSavingsFund("Quỹ khác", { name: "Quỹ mua xe", amount: 3, target: 4 }))
+    act(() => result.current.updateSavingsFund(fundIdOf("Quỹ khác"), { name: "Quỹ mua xe", amount: 3, target: 4 }))
 
     expect(result.current.savings.map((f) => f.name)).toEqual(["Quỹ mua xe", "Quỹ khác"])
     expect(getStoredFinance().savings.map((f) => f.name)).toEqual(["Quỹ mua xe", "Quỹ khác"])
@@ -1618,7 +1641,7 @@ describe("useFinance — liên kết mục tiêu mua xe khi xoá/tạo quỹ", (
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.savings).toHaveLength(1))
 
-    act(() => result.current.updateSavingsFund("Quỹ mua xe", { name: "Quỹ mua xe", amount: 5, target: 2 }))
+    act(() => result.current.updateSavingsFund(fundIdOf("Quỹ mua xe"), { name: "Quỹ mua xe", amount: 5, target: 2 }))
 
     expect(result.current.savings[0].amount).toBe(5)
     expect(getCarGoalFundId()).toBe("Quỹ mua xe")
@@ -2554,7 +2577,7 @@ describe("useFinance — bán vàng/bạc", () => {
     })
 
     act(() => {
-      result.current.updateSavingsFund("Quỹ A", { ...FUND, name: "Quỹ B", amount: 6_900_000 })
+      result.current.updateSavingsFund(fundIdOf("Quỹ A"), { ...FUND, name: "Quỹ B", amount: 6_900_000 })
     })
 
     expect(getStoredFinance().goldSales).toEqual([SALE, removedSale, otherSale])
@@ -2577,7 +2600,7 @@ describe("useFinance — bán vàng/bạc", () => {
     })
 
     act(() => {
-      result.current.removeSavingsFund("Quỹ A")
+      result.current.removeSavingsFund(fundIdOf("Quỹ A"))
     })
     act(() => {
       result.current.addSavingsFund({ name: "Quỹ A", amount: 3_000_000, target: 0 })
@@ -2601,7 +2624,7 @@ describe("useFinance — bán vàng/bạc", () => {
       result.current.addSavingsFund({ name: "Quỹ X", amount: 5_000_000, target: 0 })
     })
     act(() => {
-      result.current.updateSavingsFund("Quỹ A", { ...FUND, name: "Quỹ Y" })
+      result.current.updateSavingsFund(fundIdOf("Quỹ A"), { ...FUND, name: "Quỹ Y" })
     })
     act(() => {
       result.current.removeGoldSale(1)
@@ -2753,7 +2776,7 @@ describe("useFinance — Sửa quỹ giữ số dư vừa đổi ở nơi khác"
     })
 
     act(() => {
-      result.current.updateSavingsFund("Quỹ A", { ...FUND, name: "Quỹ A mới", target: 8_000_000 }, false)
+      result.current.updateSavingsFund(fundIdOf("Quỹ A"), { ...FUND, name: "Quỹ A mới", target: 8_000_000 }, false)
     })
 
     expect(getStoredFinance().savings).toEqual([
@@ -2769,7 +2792,7 @@ describe("useFinance — Sửa quỹ giữ số dư vừa đổi ở nơi khác"
     })
 
     act(() => {
-      result.current.updateSavingsFund("Quỹ A", { ...FUND, amount: 4_000_000 }, true)
+      result.current.updateSavingsFund(fundIdOf("Quỹ A"), { ...FUND, amount: 4_000_000 }, true)
     })
 
     expect(getStoredFinance().savings[0].amount).toBe(4_000_000)
@@ -2864,7 +2887,7 @@ describe("useFinance — điều chỉnh số dư quỹ", () => {
       JSON.stringify({ ...getStoredFinance(), savings: [{ ...FUND, amount: 1_300_000, note: "Mới" }] })
     )
 
-    expect(run(() => result.current.adjustSavingsFund("Quỹ A", "deposit", 200_000))).toBe(true)
+    expect(run(() => result.current.adjustSavingsFund(fundIdOf("Quỹ A"), "deposit", 200_000))).toBe(true)
 
     expect(getStoredFinance().savings).toEqual([{ ...FUND, amount: 1_500_000, note: "Mới" }])
     expect(toast.success).toHaveBeenCalledWith('Đã cập nhật quỹ tiết kiệm "Quỹ A"')
@@ -2873,7 +2896,7 @@ describe("useFinance — điều chỉnh số dư quỹ", () => {
   it("refuses to take out more than the fund holds instead of emptying it", async () => {
     const result = await renderFinance()
 
-    expect(run(() => result.current.adjustSavingsFund("Quỹ A", "withdraw", 1_500_000))).toBe(false)
+    expect(run(() => result.current.adjustSavingsFund(fundIdOf("Quỹ A"), "withdraw", 1_500_000))).toBe(false)
 
     expect(getStoredFinance().savings).toEqual([FUND])
     expect(toast.error).toHaveBeenCalledWith('Quỹ "Quỹ A" không đủ số dư để rút 1.500.000 ₫.')
@@ -2883,10 +2906,10 @@ describe("useFinance — điều chỉnh số dư quỹ", () => {
     const result = await renderFinance()
     window.localStorage.setItem(FINANCE_STORAGE_KEY, JSON.stringify({ ...getStoredFinance(), savings: [] }))
 
-    expect(run(() => result.current.adjustSavingsFund("Quỹ A", "deposit", 200_000))).toBe(false)
+    expect(run(() => result.current.adjustSavingsFund(fundIdOf("Quỹ A"), "deposit", 200_000))).toBe(false)
 
     expect(getStoredFinance().savings).toEqual([])
-    expect(toast.error).toHaveBeenCalledWith('Không tìm thấy quỹ "Quỹ A".')
+    expect(toast.error).toHaveBeenCalledWith("Không tìm thấy quỹ này nữa — có thể quỹ vừa bị xoá ở nơi khác.")
   })
 })
 
@@ -2942,12 +2965,12 @@ describe("useFinance — sửa quỹ đã đổi ở nơi khác", () => {
     window.localStorage.setItem(FINANCE_STORAGE_KEY, JSON.stringify({ ...getStoredFinance(), savings: [] }))
 
     act(() => {
-      result.current.updateSavingsFund("Quỹ A", { ...FUND, name: "Quỹ B" })
+      result.current.updateSavingsFund(fundIdOf("Quỹ A"), { ...FUND, name: "Quỹ B" })
     })
 
     expect(getStoredFinance().savings).toEqual([])
     expect(getStoredBudget().settlements[0].fundName).toBe("Quỹ A")
-    expect(toast.error).toHaveBeenCalledWith('Không tìm thấy quỹ "Quỹ A".')
+    expect(toast.error).toHaveBeenCalledWith("Không tìm thấy quỹ này nữa — có thể quỹ vừa bị xoá ở nơi khác.")
     expect(toast.success).not.toHaveBeenCalled()
   })
 
@@ -2956,7 +2979,7 @@ describe("useFinance — sửa quỹ đã đổi ở nơi khác", () => {
 
     const spy = breakWritesOf(BUDGET_STORAGE_KEY)
     act(() => {
-      result.current.updateSavingsFund("Quỹ A", { ...FUND, name: "Quỹ B" })
+      result.current.updateSavingsFund(fundIdOf("Quỹ A"), { ...FUND, name: "Quỹ B" })
     })
     spy.mockRestore()
 
@@ -3006,7 +3029,7 @@ describe("useFinance — lịch sử tất toán của quỹ đã xoá", () => {
     const result = await renderFinance()
     const spy = vi.spyOn(Storage.prototype, "setItem")
 
-    act(() => result.current.removeSavingsFund("Quỹ A"))
+    act(() => result.current.removeSavingsFund(fundIdOf("Quỹ A")))
     act(() => result.current.addSavingsFund({ name: "Quỹ A", amount: 0, target: 1_000_000 }))
     const budgetWrites = spy.mock.calls.filter(([key]) => key === BUDGET_STORAGE_KEY)
     spy.mockRestore()
@@ -3018,8 +3041,8 @@ describe("useFinance — lịch sử tất toán của quỹ đã xoá", () => {
   it("does not move them to another fund renamed to that name either", async () => {
     const result = await renderFinance()
 
-    act(() => result.current.removeSavingsFund("Quỹ A"))
-    act(() => result.current.updateSavingsFund("Quỹ B", { name: "Quỹ A", amount: 0, target: 0 }))
+    act(() => result.current.removeSavingsFund(fundIdOf("Quỹ A")))
+    act(() => result.current.updateSavingsFund(fundIdOf("Quỹ B"), { name: "Quỹ A", amount: 0, target: 0 }))
 
     expect(settlementFund()).toEqual({ fundName: "Quỹ A", fundDeleted: true })
   })
@@ -3027,7 +3050,7 @@ describe("useFinance — lịch sử tất toán của quỹ đã xoá", () => {
   it("keeps them on their fund, under its new name, when the fund is renamed", async () => {
     const result = await renderFinance()
 
-    act(() => result.current.updateSavingsFund("Quỹ A", { name: "Quỹ C", amount: 1_000_000, target: 0 }))
+    act(() => result.current.updateSavingsFund(fundIdOf("Quỹ A"), { name: "Quỹ C", amount: 1_000_000, target: 0 }))
 
     expect(settlementFund()).toEqual({ fundName: "Quỹ C", fundDeleted: false })
   })

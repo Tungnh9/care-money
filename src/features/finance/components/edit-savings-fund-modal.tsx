@@ -27,17 +27,18 @@ function EditSavingsFundModal({ fund, existingNames = [], onOpenChange, onSave }
   const [openedAmount, setOpenedAmount] = useState("")
 
   // Modal ở lại mounted với fund=null giữa các lần mở — reseed field đúng lúc chuyển sang mở với
-  // 1 fund (mới hoặc khác fund trước), giống pattern EditExpenseModal.
-  const [prevFundName, setPrevFundName] = useState<string | null>(null)
-  if (fund && fund.name !== prevFundName) {
+  // 1 fund (mới hoặc khác fund trước), giống pattern EditExpenseModal. So theo id: quỹ đang mở bị đổi tên ở tab
+  // khác vẫn là quỹ này — không xoá chữ đang gõ.
+  const [prevFundId, setPrevFundId] = useState<string | null>(null)
+  if (fund && fund.id !== prevFundId) {
     setName(fund.name)
     setAmount(String(fund.amount))
     setOpenedAmount(String(fund.amount))
     setTarget(String(fund.target))
     setNote(fund.note ?? "")
-    setPrevFundName(fund.name)
+    setPrevFundId(fund.id)
   }
-  if (!fund && prevFundName !== null) setPrevFundName(null)
+  if (!fund && prevFundId !== null) setPrevFundId(null)
 
   if (!fund) return null
 
