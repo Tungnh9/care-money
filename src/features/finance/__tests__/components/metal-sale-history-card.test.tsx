@@ -33,7 +33,7 @@ const NEWER: MetalSale = {
 }
 
 // "Quỹ A" còn đủ tiền để rút lại 1.000.000 của OLDER; "Quỹ B" của NEWER đã bị xoá.
-const SAVINGS: SavingsFund[] = [{ name: "Quỹ A", amount: 5_000_000, target: 0 }]
+const SAVINGS: SavingsFund[] = [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 5_000_000, target: 0 }]
 
 describe("MetalSaleHistoryCard", () => {
   beforeEach(() => {
@@ -88,7 +88,7 @@ describe("MetalSaleHistoryCard", () => {
     render(
       <MetalSaleHistoryCard
         metal={GOLD_METAL}
-        savings={[{ name: "Quỹ A", amount: 999_999, target: 0 }]}
+        savings={[{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 999_999, target: 0 }]}
         sales={[OLDER]}
         onRemove={vi.fn()}
       />

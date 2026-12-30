@@ -23,8 +23,9 @@ describe("SavingsTab", () => {
     render(
       <SavingsTab
         savings={[
-          { name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 },
+          { id: "legacy:Quỹ khẩn cấp", name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 },
           {
+            id: "legacy:Quỹ du lịch",
             name: "Quỹ du lịch",
             amount: 2_000_000,
             target: 10_000_000,
@@ -86,8 +87,9 @@ describe("SavingsTab", () => {
     render(
       <SavingsTab
         savings={[
-          { name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 },
+          { id: "legacy:Quỹ khẩn cấp", name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 },
           {
+            id: "legacy:Quỹ du lịch",
             name: "Quỹ du lịch",
             amount: 2_000_000,
             target: 10_000_000,
@@ -131,7 +133,7 @@ describe("SavingsTab", () => {
     const onUpdateSavingsFund = vi.fn()
     render(
       <SavingsTab
-        savings={[{ name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 }]}
+        savings={[{ id: "legacy:Quỹ khẩn cấp", name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 }]}
         onAddSavingsFund={vi.fn()}
         onUpdateSavingsFund={onUpdateSavingsFund}
         onAdjustSavingsFund={vi.fn()}
@@ -153,8 +155,8 @@ describe("SavingsTab", () => {
     render(
       <SavingsTab
         savings={[
-          { name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 },
-          { name: "Quỹ du lịch", amount: 2_000_000, target: 10_000_000 },
+          { id: "legacy:Quỹ khẩn cấp", name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 },
+          { id: "legacy:Quỹ du lịch", name: "Quỹ du lịch", amount: 2_000_000, target: 10_000_000 },
         ]}
         onAddSavingsFund={vi.fn()}
         onUpdateSavingsFund={vi.fn()}
@@ -177,8 +179,8 @@ describe("SavingsTab", () => {
     render(
       <SavingsTab
         savings={[
-          { name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 },
-          { name: "Quỹ du lịch", amount: 2_000_000, target: 10_000_000 },
+          { id: "legacy:Quỹ khẩn cấp", name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 },
+          { id: "legacy:Quỹ du lịch", name: "Quỹ du lịch", amount: 2_000_000, target: 10_000_000 },
         ]}
         onAddSavingsFund={vi.fn()}
         onUpdateSavingsFund={vi.fn()}
@@ -198,7 +200,7 @@ describe("SavingsTab", () => {
     const onRemoveSavingsFund = vi.fn()
     render(
       <SavingsTab
-        savings={[{ name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 }]}
+        savings={[{ id: "legacy:Quỹ khẩn cấp", name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 }]}
         onAddSavingsFund={vi.fn()}
         onUpdateSavingsFund={vi.fn()}
         onAdjustSavingsFund={vi.fn()}
@@ -217,8 +219,8 @@ describe("SavingsTab", () => {
     render(
       <SavingsTab
         savings={[
-          { name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 },
-          { name: "Quỹ du lịch", amount: 2_000_000, target: 10_000_000 },
+          { id: "legacy:Quỹ khẩn cấp", name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 },
+          { id: "legacy:Quỹ du lịch", name: "Quỹ du lịch", amount: 2_000_000, target: 10_000_000 },
         ]}
         onAddSavingsFund={vi.fn()}
         onUpdateSavingsFund={vi.fn()}
@@ -240,7 +242,7 @@ describe("SavingsTab", () => {
     const onAdjustSavingsFund = vi.fn(() => true)
     render(
       <SavingsTab
-        savings={[{ name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 }]}
+        savings={[{ id: "legacy:Quỹ khẩn cấp", name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 }]}
         onAddSavingsFund={vi.fn()}
         onUpdateSavingsFund={onUpdateSavingsFund}
         onAdjustSavingsFund={onAdjustSavingsFund}
@@ -261,8 +263,8 @@ describe("SavingsTab", () => {
     render(
       <SavingsTab
         savings={[
-          { name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 },
-          { name: "Quỹ du lịch", amount: 2_000_000, target: 10_000_000 },
+          { id: "legacy:Quỹ khẩn cấp", name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 },
+          { id: "legacy:Quỹ du lịch", name: "Quỹ du lịch", amount: 2_000_000, target: 10_000_000 },
         ]}
         onAddSavingsFund={vi.fn()}
         onUpdateSavingsFund={vi.fn()}
@@ -286,8 +288,8 @@ describe("SavingsTab", () => {
     render(
       <SavingsTab
         savings={[
-          { name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 },
-          { name: "Quỹ du lịch", amount: 2_000_000, target: 10_000_000 },
+          { id: "legacy:Quỹ khẩn cấp", name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 },
+          { id: "legacy:Quỹ du lịch", name: "Quỹ du lịch", amount: 2_000_000, target: 10_000_000 },
         ]}
         onAddSavingsFund={vi.fn()}
         onUpdateSavingsFund={vi.fn()}
@@ -310,7 +312,7 @@ describe("SavingsTab — tên quỹ trùng", () => {
     const onAddSavingsFund = vi.fn()
     render(
       <SavingsTab
-        savings={[{ name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 }]}
+        savings={[{ id: "legacy:Quỹ khẩn cấp", name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 }]}
         onAddSavingsFund={onAddSavingsFund}
         onUpdateSavingsFund={vi.fn()}
         onAdjustSavingsFund={vi.fn()}
@@ -335,8 +337,8 @@ describe("SavingsTab — tên quỹ trùng", () => {
     render(
       <SavingsTab
         savings={[
-          { name: "Quỹ du lịch", amount: 2_000_000, target: 10_000_000 },
-          { name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 },
+          { id: "legacy:Quỹ du lịch", name: "Quỹ du lịch", amount: 2_000_000, target: 10_000_000 },
+          { id: "legacy:Quỹ khẩn cấp", name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 },
         ]}
         onAddSavingsFund={vi.fn()}
         onUpdateSavingsFund={vi.fn()}
@@ -357,7 +359,7 @@ describe("SavingsTab — quỹ có mục tiêu 0", () => {
   it("shows an empty (0%) bar for a fund with 0 ₫ toward a 0 ₫ target, not a full indeterminate one", () => {
     render(
       <SavingsTab
-        savings={[{ name: "Quỹ trống", amount: 0, target: 0 }]}
+        savings={[{ id: "legacy:Quỹ trống", name: "Quỹ trống", amount: 0, target: 0 }]}
         onAddSavingsFund={vi.fn()}
         onUpdateSavingsFund={vi.fn()}
         onAdjustSavingsFund={vi.fn()}
@@ -373,9 +375,9 @@ describe("SavingsTab — quỹ có mục tiêu 0", () => {
 
 describe("SavingsTab — quỹ đã nhận tiền bán vàng/bạc", () => {
   const SAVINGS = [
-    { name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 },
-    { name: "Quỹ du lịch", amount: 2_000_000, target: 10_000_000 },
-    { name: "Quỹ mới", amount: 0, target: 1_000_000 },
+    { id: "legacy:Quỹ khẩn cấp", name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 },
+    { id: "legacy:Quỹ du lịch", name: "Quỹ du lịch", amount: 2_000_000, target: 10_000_000 },
+    { id: "legacy:Quỹ mới", name: "Quỹ mới", amount: 0, target: 1_000_000 },
   ]
   // 2 lần bán còn trỏ "Quỹ khẩn cấp", 1 lần đã gắn cờ của 1 quỹ cũ trùng tên (không tính), 1 lần vào "Quỹ du lịch".
   const SALES = [

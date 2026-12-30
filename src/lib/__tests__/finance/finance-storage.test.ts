@@ -28,6 +28,7 @@ describe("getStoredFinance", () => {
     // Đọc trả về bản đã qua schema (field lạ bị bỏ) — field nào thiếu khỏi schema sẽ âm thầm rụng ở lần
     // ghi kế tiếp. Required<...>: thêm 1 field vào kiểu thì fixture này buộc phải đổi theo.
     const fund: Required<SavingsFund> = {
+      id: "legacy:Quỹ khẩn cấp",
       name: "Quỹ khẩn cấp",
       amount: 5_000_000,
       target: 20_000_000,
@@ -75,13 +76,15 @@ describe("getStoredFinance", () => {
       FINANCE_STORAGE_KEY,
       JSON.stringify({
         ...DEFAULT_FINANCE_STATE,
-        savings: [{ name: "Quỹ hợp lệ", amount: 1_000_000, target: 2_000_000 }],
+        savings: [{ id: "legacy:Quỹ hợp lệ", name: "Quỹ hợp lệ", amount: 1_000_000, target: 2_000_000 }],
         gold: "corrupted",
       })
     )
 
     const state = getStoredFinance()
-    expect(state.savings).toEqual([{ name: "Quỹ hợp lệ", amount: 1_000_000, target: 2_000_000 }])
+    expect(state.savings).toEqual([
+      { id: "legacy:Quỹ hợp lệ", name: "Quỹ hợp lệ", amount: 1_000_000, target: 2_000_000 },
+    ])
     expect(state.gold).toEqual([])
   })
 
@@ -160,7 +163,7 @@ describe("applySavingsFundDelta", () => {
     window.localStorage.clear()
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
-      savings: [{ name: "Quỹ A", amount: 100_000, target: 500_000 }],
+      savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 100_000, target: 500_000 }],
     })
   })
 
@@ -202,7 +205,7 @@ describe("applySavingsFundDelta", () => {
     // Mô phỏng 1 tab khác đã ghi đè quỹ trước khi lệnh này chạy.
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
-      savings: [{ name: "Quỹ A", amount: 9_000, target: 500_000 }],
+      savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 9_000, target: 500_000 }],
     })
 
     const result = applySavingsFundDelta("Quỹ A", "deposit", 1_000)
@@ -330,6 +333,8 @@ describe("parseFinanceState — tên quỹ/thẻ trùng đã lưu", () => {
       ["Quỹ A (3)", 5_000],
       ["Quỹ A (2)", 7],
     ])
+    // id dựng từ tên SAU khi khử trùng: 3 quỹ cũ cùng tên vẫn có 3 id khác nhau.
+    expect(state.savings.map((f) => f.id)).toEqual(["legacy:Quỹ A", "legacy:Quỹ A (3)", "legacy:Quỹ A (2)"])
     expect(state.cards.map((c) => [c.name, c.balance])).toEqual([
       ["Visa", 1],
       ["Visa (2)", 2],
@@ -519,5 +524,47 @@ describe("getStoredFinance — lần bán vàng/bạc", () => {
     setStoredFinance({ ...DEFAULT_FINANCE_STATE, goldSales: [big] })
 
     expect(getStoredFinance().goldSales).toEqual([big])
+  })
+})
+
+describe("getStoredFinance — id của quỹ tiết kiệm", () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
+  it("gives a fund saved before ids existed the id derived from its name, and keeps a stored id as it is", () => {
+    window.localStorage.setItem(
+      FINANCE_STORAGE_KEY,
+      JSON.stringify({
+        ...DEFAULT_FINANCE_STATE,
+        savings: [
+          { name: "Quỹ A", amount: 100, target: 1_000 },
+          { id: "8f0c2a", name: "Quỹ B", amount: 200, target: 2_000 },
+        ],
+      })
+    )
+
+    expect(getStoredFinance().savings).toEqual([
+      { id: "legacy:Quỹ A", name: "Quỹ A", amount: 100, target: 1_000 },
+      { id: "8f0c2a", name: "Quỹ B", amount: 200, target: 2_000 },
+    ])
+  })
+
+  it("reads the same id on every read until the fund is saved, so other keys can point at it meanwhile", () => {
+    window.localStorage.setItem(
+      FINANCE_STORAGE_KEY,
+      JSON.stringify({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ A", amount: 100, target: 1_000 }] })
+    )
+
+    expect(getStoredFinance().savings[0].id).toBe(getStoredFinance().savings[0].id)
+  })
+
+  it("keeps a fund whose stored id is malformed, giving it the id derived from its name", () => {
+    window.localStorage.setItem(
+      FINANCE_STORAGE_KEY,
+      JSON.stringify({ ...DEFAULT_FINANCE_STATE, savings: [{ id: 42, name: "Quỹ A", amount: 100, target: 1_000 }] })
+    )
+
+    expect(getStoredFinance().savings).toEqual([{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 100, target: 1_000 }])
   })
 })

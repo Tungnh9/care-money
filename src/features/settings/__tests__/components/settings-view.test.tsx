@@ -43,7 +43,10 @@ describe("SettingsView", () => {
 
   it("shows the real content counts before wiping, then clears storage and shows the done state", async () => {
     setStoredJournal({ entries: [{ id: 1, text: "Bài 1", time: "09:00", date: "13/08", words: 2, mood: null }] })
-    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ A", amount: 1, target: 2 }] })
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 1, target: 2 }],
+    })
 
     render(<SettingsView />)
     await waitFor(() => expect(screen.getByText("Module hiển thị")).toBeInTheDocument())

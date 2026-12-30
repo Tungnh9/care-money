@@ -4,7 +4,13 @@ import { render, screen, fireEvent } from "@testing-library/react"
 import { EditSavingsFundModal } from "../../components/edit-savings-fund-modal"
 import type { SavingsFund } from "@/lib/finance/types"
 
-const FUND: SavingsFund = { name: "Quỹ du lịch", amount: 2_000_000, target: 10_000_000, note: "Đi Đà Lạt cuối năm" }
+const FUND: SavingsFund = {
+  id: "legacy:Quỹ du lịch",
+  name: "Quỹ du lịch",
+  amount: 2_000_000,
+  target: 10_000_000,
+  note: "Đi Đà Lạt cuối năm",
+}
 
 describe("EditSavingsFundModal", () => {
   it("renders nothing when fund is null", () => {
@@ -54,7 +60,10 @@ describe("EditSavingsFundModal", () => {
     fireEvent.change(screen.getByLabelText("Mục tiêu", { exact: false }), { target: { value: "12000000" } })
     fireEvent.click(screen.getByRole("button", { name: "Lưu" }))
 
-    expect(onSave).toHaveBeenCalledWith({ ...FUND, target: 12_000_000 }, false)
+    expect(onSave).toHaveBeenCalledWith(
+      { name: "Quỹ du lịch", amount: 2_000_000, target: 12_000_000, note: "Đi Đà Lạt cuối năm" },
+      false
+    )
   })
 
   it("closes without saving on Huỷ", () => {
@@ -90,7 +99,12 @@ describe("EditSavingsFundModal", () => {
   })
 
   it("reseeds fields when switching to a different fund while already open", () => {
-    const OTHER: SavingsFund = { name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 }
+    const OTHER: SavingsFund = {
+      id: "legacy:Quỹ khẩn cấp",
+      name: "Quỹ khẩn cấp",
+      amount: 5_000_000,
+      target: 20_000_000,
+    }
     const { rerender } = render(<EditSavingsFundModal fund={FUND} onOpenChange={vi.fn()} onSave={vi.fn()} />)
 
     rerender(<EditSavingsFundModal fund={OTHER} onOpenChange={vi.fn()} onSave={vi.fn()} />)

@@ -9,7 +9,7 @@ import { Progress } from "@/components/ui/progress"
 import { useMoneyVisibility } from "@/components/money-visibility-provider"
 import { ActionTooltip } from "@/components/ob/action-tooltip"
 import { formatMoney } from "@/lib/format"
-import type { MetalSale, SavingsFund } from "@/lib/finance/types"
+import type { MetalSale, SavingsFund, SavingsFundInput } from "@/lib/finance/types"
 import { AddSavingsFundForm } from "./add-savings-fund-form"
 import { AdjustSavingsFundModal } from "./adjust-savings-fund-modal"
 import { EditSavingsFundModal } from "./edit-savings-fund-modal"
@@ -18,8 +18,8 @@ interface SavingsTabProps {
   savings: SavingsFund[]
   // Mọi lần bán vàng/bạc: xoá 1 quỹ đã nhận tiền bán thì các lần bán đó không huỷ được nữa — hộp xác nhận báo trước.
   sales?: Pick<MetalSale, "fundName" | "fundRemoved">[]
-  onAddSavingsFund: (fund: SavingsFund) => void
-  onUpdateSavingsFund: (originalName: string, fund: SavingsFund, amountEdited?: boolean) => void
+  onAddSavingsFund: (fund: SavingsFundInput) => void
+  onUpdateSavingsFund: (originalName: string, fund: SavingsFundInput, amountEdited?: boolean) => void
   // "Điều chỉnh số dư": nạp/rút 1 khoản trên số dư đang lưu. true = đã lưu (hộp chỉ đóng khi đó).
   onAdjustSavingsFund: (name: string, direction: "deposit" | "withdraw", amount: number) => boolean
   onRemoveSavingsFund: (name: string) => void

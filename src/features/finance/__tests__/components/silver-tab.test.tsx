@@ -286,7 +286,7 @@ describe("SilverTab", () => {
         silver={[PURCHASE]}
         {...noopHandlers}
         silverSales={[sale]}
-        savings={[{ name: "Quỹ A", amount: 2_000_000, target: 0 }]}
+        savings={[{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 2_000_000, target: 0 }]}
         onAddSilverSale={onAddSilverSale}
       />
     )

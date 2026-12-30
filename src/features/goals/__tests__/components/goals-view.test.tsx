@@ -20,7 +20,7 @@ describe("GoalsView", () => {
   it("computes goal progress from real Tài chính data via useFinance(), not mock data", async () => {
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
-      savings: [{ name: "Quỹ dự phòng", amount: 50_000_000, target: 100_000_000 }],
+      savings: [{ id: "legacy:Quỹ dự phòng", name: "Quỹ dự phòng", amount: 50_000_000, target: 100_000_000 }],
       gold: [{ id: 1, date: "10/08/2026", phan: 30, buy: 900_000, store: "SJC" }],
       goldStores: [{ name: "SJC", price: "950000" }],
     })
@@ -37,7 +37,7 @@ describe("GoalsView", () => {
   it("computes the car goal from the fund selected via the car fund picker", async () => {
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
-      savings: [{ name: "Quỹ mua xe", amount: 30_000_000, target: 200_000_000 }],
+      savings: [{ id: "legacy:Quỹ mua xe", name: "Quỹ mua xe", amount: 30_000_000, target: 200_000_000 }],
     })
 
     render(<GoalsView />)
@@ -54,7 +54,7 @@ describe("GoalsView", () => {
   it("shows the fund's compact balance on the car fund picker", async () => {
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
-      savings: [{ name: "Quỹ mua xe", amount: 30_000_000, target: 200_000_000 }],
+      savings: [{ id: "legacy:Quỹ mua xe", name: "Quỹ mua xe", amount: 30_000_000, target: 200_000_000 }],
     })
 
     render(<GoalsView />)

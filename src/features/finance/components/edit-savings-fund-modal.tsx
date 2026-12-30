@@ -5,7 +5,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Field } from "@/components/ui/field"
 import { Modal } from "@/components/ui/modal"
-import type { SavingsFund } from "@/lib/finance/types"
+import type { SavingsFund, SavingsFundInput } from "@/lib/finance/types"
 
 interface EditSavingsFundModalProps {
   fund: SavingsFund | null
@@ -14,7 +14,7 @@ interface EditSavingsFundModalProps {
   onOpenChange: (open: boolean) => void
   // `amountEdited`: ô "Số tiền hiện có" khác số đã chép lúc mở hộp. false thì updateSavingsFund giữ số dư đang
   // lưu, vì trong lúc hộp mở có thể đã có tiền bán vàng/bạc hay tất toán ghi vào quỹ (tab khác).
-  onSave: (fund: SavingsFund, amountEdited: boolean) => void
+  onSave: (fund: SavingsFundInput, amountEdited: boolean) => void
 }
 
 function EditSavingsFundModal({ fund, existingNames = [], onOpenChange, onSave }: EditSavingsFundModalProps) {
@@ -46,7 +46,7 @@ function EditSavingsFundModal({ fund, existingNames = [], onOpenChange, onSave }
   const disabled = duplicate || !trimmedName || !amount.trim() || !target.trim()
 
   function handleSave() {
-    const updated: SavingsFund = {
+    const updated: SavingsFundInput = {
       name: name.trim(),
       amount: Number(amount) || 0,
       target: Number(target) || 0,

@@ -1,9 +1,17 @@
+import type { EntityId } from "@/lib/entity-id"
+
+// `id`: lần tất toán, lần bán vàng/bạc và mục tiêu mua xe trỏ tới quỹ bằng id này (không bằng tên) — đổi tên quỹ
+// không phải ghi lại chúng, xoá quỹ rồi tạo quỹ mới trùng tên thì quỹ mới không nhận lịch sử của quỹ đã xoá.
 interface SavingsFund {
+  id: EntityId
   name: string
   amount: number
   target: number
   note?: string
 }
+
+// Nội dung 1 quỹ ở form thêm / hộp sửa — id do hook cấp (thêm) hoặc giữ nguyên (sửa).
+type SavingsFundInput = Omit<SavingsFund, "id">
 
 interface CreditCard {
   name: string
@@ -87,6 +95,7 @@ interface Investment {
 
 export type {
   SavingsFund,
+  SavingsFundInput,
   CreditCard,
   MetalStore,
   MetalPurchaseBase,

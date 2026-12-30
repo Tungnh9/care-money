@@ -52,7 +52,10 @@ describe("useFinance", () => {
     // Cần cho các consumer (vd. OverviewView's net-worth-snapshot effect) biết được lúc nào
     // dữ liệu tài chính đã tải xong THẬT, để không lỡ dùng giá trị mặc định (0đ) trước khi kịp
     // hydrate — đúng mẫu `hydrated` đã có ở useStudy().
-    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ ABC", amount: 1, target: 2 }] })
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [{ id: "legacy:Quỹ ABC", name: "Quỹ ABC", amount: 1, target: 2 }],
+    })
     const { result } = renderHook(() => useFinance())
 
     await waitFor(() => expect(result.current.hydrated).toBe(true))
@@ -70,6 +73,30 @@ describe("useFinance", () => {
     expect(result.current.savings).toHaveLength(1)
     expect(result.current.savings[0].name).toBe("Quỹ dự phòng")
     expect(getStoredFinance().savings).toHaveLength(1)
+    // Quỹ mới nhận 1 id mới (không dựng từ tên), lưu cùng quỹ.
+    const { id } = result.current.savings[0]
+    expect(id).toEqual(expect.any(String))
+    expect(id.startsWith("legacy:")).toBe(false)
+    expect(getStoredFinance().savings[0].id).toBe(id)
+  })
+
+  it("addSavingsFund never reuses the id of a fund deleted before, even under the same name", async () => {
+    const { result } = renderHook(() => useFinance())
+    await waitFor(() => expect(result.current.savings).toEqual([]))
+
+    act(() => {
+      result.current.addSavingsFund({ name: "Quỹ A", amount: 1, target: 2 })
+    })
+    const firstId = result.current.savings[0].id
+    act(() => {
+      result.current.removeSavingsFund(result.current.savings[0].name)
+    })
+    act(() => {
+      result.current.addSavingsFund({ name: "Quỹ A", amount: 3, target: 4 })
+    })
+
+    expect(result.current.savings).toHaveLength(1)
+    expect(result.current.savings[0].id).not.toBe(firstId)
   })
 
   it("updateSavingsFund replaces the matching fund's fields, keyed by its original name", async () => {
@@ -79,6 +106,7 @@ describe("useFinance", () => {
     act(() => {
       result.current.addSavingsFund({ name: "Quỹ dự phòng", amount: 5_000_000, target: 20_000_000 })
     })
+    const { id } = result.current.savings[0]
     act(() => {
       result.current.updateSavingsFund("Quỹ dự phòng", {
         name: "Quỹ khẩn cấp",
@@ -87,8 +115,10 @@ describe("useFinance", () => {
       })
     })
 
+    // Đổi tên giữ nguyên id: lịch sử trỏ tới quỹ bằng id vẫn khớp.
     expect(result.current.savings).toHaveLength(1)
     expect(result.current.savings[0]).toEqual({
+      id,
       name: "Quỹ khẩn cấp",
       amount: 8_000_000,
       target: 25_000_000,
@@ -99,7 +129,7 @@ describe("useFinance", () => {
   it("updateSavingsFund keeps the car-goal link pointed at the fund when it's renamed", async () => {
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
-      savings: [{ name: "Quỹ dự phòng", amount: 5_000_000, target: 20_000_000 }],
+      savings: [{ id: "legacy:Quỹ dự phòng", name: "Quỹ dự phòng", amount: 5_000_000, target: 20_000_000 }],
     })
     setCarGoalFundName("Quỹ dự phòng")
     const { result } = renderHook(() => useFinance())
@@ -154,7 +184,7 @@ describe("useFinance", () => {
     // Quỹ có sẵn từ trước — thêm mới 1 quỹ mang tên này lúc này sẽ gắn cờ lần tất toán cũ là của quỹ đã xoá.
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
-      savings: [{ name: "Quỹ dự phòng", amount: 5_000_000, target: 20_000_000 }],
+      savings: [{ id: "legacy:Quỹ dự phòng", name: "Quỹ dự phòng", amount: 5_000_000, target: 20_000_000 }],
     })
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.savings).toHaveLength(1))
@@ -552,7 +582,7 @@ describe("useFinance", () => {
 
     const restored = {
       ...DEFAULT_FINANCE_STATE,
-      savings: [{ name: "Quỹ mới", amount: 1, target: 2 }],
+      savings: [{ id: "legacy:Quỹ mới", name: "Quỹ mới", amount: 1, target: 2 }],
       goldStores: [{ name: "SJC", price: "935.000" }],
     }
     act(() => {
@@ -1298,7 +1328,7 @@ describe("useFinance — dữ liệu do nơi khác ghi", () => {
   it("shows a fund deposit made by a budget settlement and keeps it when a card is paid afterwards", async () => {
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
-      savings: [{ name: "Quỹ A", amount: 10_000_000, target: 50_000_000 }],
+      savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 10_000_000, target: 50_000_000 }],
       cards: [{ name: "Thẻ A", balance: 2_000_000, min: 200_000, limit: 10_000_000, due: "15" }],
     })
     const { result } = renderHook(() => useFinance())
@@ -1325,13 +1355,18 @@ describe("useFinance — dữ liệu do nơi khác ghi", () => {
     // Ghi thẳng, KHÔNG bắn sự kiện — mô phỏng khoảng hở trước khi hook kịp đọc lại.
     window.localStorage.setItem(
       FINANCE_STORAGE_KEY,
-      JSON.stringify({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ tab khác", amount: 1, target: 2 }] })
+      JSON.stringify({
+        ...DEFAULT_FINANCE_STATE,
+        savings: [{ id: "legacy:Quỹ tab khác", name: "Quỹ tab khác", amount: 1, target: 2 }],
+      })
     )
     act(() => {
       result.current.addCard({ name: "Thẻ A", balance: 1, min: 1, limit: 1, due: "1" })
     })
 
-    expect(getStoredFinance().savings).toEqual([{ name: "Quỹ tab khác", amount: 1, target: 2 }])
+    expect(getStoredFinance().savings).toEqual([
+      { id: "legacy:Quỹ tab khác", name: "Quỹ tab khác", amount: 1, target: 2 },
+    ])
     expect(getStoredFinance().cards).toHaveLength(1)
   })
 })
@@ -1354,7 +1389,7 @@ describe("useFinance — tên quỹ và thẻ không được trùng", () => {
     act(() => result.current.addSavingsFund({ name: "Quỹ A", amount: 100, target: 1_000 }))
     act(() => result.current.addSavingsFund({ name: "Quỹ A", amount: 999, target: 9_999 }))
 
-    expect(result.current.savings).toEqual([{ name: "Quỹ A", amount: 100, target: 1_000 }])
+    expect(result.current.savings).toEqual([{ id: expect.any(String), name: "Quỹ A", amount: 100, target: 1_000 }])
     expect(getStoredFinance().savings).toHaveLength(1)
     expect(toast.error).toHaveBeenCalledWith('Đã có quỹ tiết kiệm tên "Quỹ A". Vui lòng chọn tên khác.')
   })
@@ -1363,8 +1398,8 @@ describe("useFinance — tên quỹ và thẻ không được trùng", () => {
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
       savings: [
-        { name: "Quỹ A", amount: 100, target: 1_000 },
-        { name: "Quỹ B", amount: 200, target: 2_000 },
+        { id: "legacy:Quỹ A", name: "Quỹ A", amount: 100, target: 1_000 },
+        { id: "legacy:Quỹ B", name: "Quỹ B", amount: 200, target: 2_000 },
       ],
     })
     setCarGoalFundName("Quỹ B")
@@ -1402,7 +1437,7 @@ describe("useFinance — tên quỹ và thẻ không được trùng", () => {
     act(() => result.current.addSavingsFund({ name: "Quỹ A", amount: 100, target: 1_000 }))
     act(() => result.current.updateSavingsFund("Quỹ A", { name: "Quỹ A", amount: 150, target: 1_000 }))
 
-    expect(result.current.savings).toEqual([{ name: "Quỹ A", amount: 150, target: 1_000 }])
+    expect(result.current.savings).toEqual([{ id: expect.any(String), name: "Quỹ A", amount: 150, target: 1_000 }])
   })
 
   it("addCard and updateCard refuse a name another card already has", async () => {
@@ -1433,7 +1468,10 @@ describe("useFinance — liên kết mục tiêu mua xe khi xoá/tạo quỹ", (
   })
 
   it("removeSavingsFund unlinks the car goal from the deleted fund", async () => {
-    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ mua xe", amount: 1, target: 2 }] })
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [{ id: "legacy:Quỹ mua xe", name: "Quỹ mua xe", amount: 1, target: 2 }],
+    })
     setCarGoalFundName("Quỹ mua xe")
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.savings).toHaveLength(1))
@@ -1447,8 +1485,8 @@ describe("useFinance — liên kết mục tiêu mua xe khi xoá/tạo quỹ", (
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
       savings: [
-        { name: "Quỹ mua xe", amount: 1, target: 2 },
-        { name: "Quỹ khác", amount: 1, target: 2 },
+        { id: "legacy:Quỹ mua xe", name: "Quỹ mua xe", amount: 1, target: 2 },
+        { id: "legacy:Quỹ khác", name: "Quỹ khác", amount: 1, target: 2 },
       ],
     })
     setCarGoalFundName("Quỹ mua xe")
@@ -1474,20 +1512,26 @@ describe("useFinance — liên kết mục tiêu mua xe khi xoá/tạo quỹ", (
   it("addSavingsFund refuses a name the linked fund already has and leaves the car-goal link alone", async () => {
     // Bị chặn vì trùng tên quỹ ĐANG tồn tại — khác liên kết mồ côi ở trên: việc gỡ liên kết chỉ được
     // chạy sau khi qua chốt chặn trùng tên, không thì 1 lần thêm bị từ chối vẫn làm mất liên kết thật.
-    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ mua xe", amount: 1, target: 2 }] })
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [{ id: "legacy:Quỹ mua xe", name: "Quỹ mua xe", amount: 1, target: 2 }],
+    })
     setCarGoalFundName("Quỹ mua xe")
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.savings).toHaveLength(1))
 
     act(() => result.current.addSavingsFund({ name: "Quỹ mua xe", amount: 9, target: 9 }))
 
-    expect(result.current.savings).toEqual([{ name: "Quỹ mua xe", amount: 1, target: 2 }])
-    expect(getStoredFinance().savings).toEqual([{ name: "Quỹ mua xe", amount: 1, target: 2 }])
+    expect(result.current.savings).toEqual([{ id: "legacy:Quỹ mua xe", name: "Quỹ mua xe", amount: 1, target: 2 }])
+    expect(getStoredFinance().savings).toEqual([{ id: "legacy:Quỹ mua xe", name: "Quỹ mua xe", amount: 1, target: 2 }])
     expect(getCarGoalFundName()).toBe("Quỹ mua xe")
   })
 
   it("updateSavingsFund does not let a renamed fund inherit a car-goal link left over from a deleted fund", async () => {
-    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ khác", amount: 1, target: 2 }] })
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [{ id: "legacy:Quỹ khác", name: "Quỹ khác", amount: 1, target: 2 }],
+    })
     setCarGoalFundName("Quỹ mua xe")
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.savings).toHaveLength(1))
@@ -1501,8 +1545,8 @@ describe("useFinance — liên kết mục tiêu mua xe khi xoá/tạo quỹ", (
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
       savings: [
-        { name: "Quỹ mua xe", amount: 1, target: 2 },
-        { name: "Quỹ khác", amount: 3, target: 4 },
+        { id: "legacy:Quỹ mua xe", name: "Quỹ mua xe", amount: 1, target: 2 },
+        { id: "legacy:Quỹ khác", name: "Quỹ khác", amount: 3, target: 4 },
       ],
     })
     setCarGoalFundName("Quỹ mua xe")
@@ -1517,7 +1561,10 @@ describe("useFinance — liên kết mục tiêu mua xe khi xoá/tạo quỹ", (
   })
 
   it("addSavingsFund keeps a car-goal link that points at an existing fund", async () => {
-    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ mua xe", amount: 1, target: 2 }] })
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [{ id: "legacy:Quỹ mua xe", name: "Quỹ mua xe", amount: 1, target: 2 }],
+    })
     setCarGoalFundName("Quỹ mua xe")
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.savings).toHaveLength(1))
@@ -1529,7 +1576,10 @@ describe("useFinance — liên kết mục tiêu mua xe khi xoá/tạo quỹ", (
 
   it("updateSavingsFund keeps the car-goal link when the linked fund is updated without being renamed", async () => {
     // Điều chỉnh số dư (modal giữ nguyên tên) là lần cập nhật quỹ thường gặp nhất — không được gỡ liên kết.
-    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ mua xe", amount: 1, target: 2 }] })
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [{ id: "legacy:Quỹ mua xe", name: "Quỹ mua xe", amount: 1, target: 2 }],
+    })
     setCarGoalFundName("Quỹ mua xe")
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.savings).toHaveLength(1))
@@ -2226,7 +2276,7 @@ describe("useFinance — tặng vàng/bạc", () => {
 describe("useFinance — bán vàng/bạc", () => {
   const PURCHASE = { id: 1, date: "10/08/2026", phan: 10, buy: 900_000, store: "SJC" }
   const SJC = { name: "SJC", price: "1.000.000" }
-  const FUND = { name: "Quỹ A", amount: 5_000_000, target: 20_000_000 }
+  const FUND = { id: "legacy:Quỹ A", name: "Quỹ A", amount: 5_000_000, target: 20_000_000 }
   const GIFT = { id: 1, purchaseId: 1, date: "12/10/2026", qty: 1, store: "SJC", buy: 900_000 }
   const SALE = {
     id: 1,
@@ -2504,7 +2554,7 @@ describe("useFinance — bán vàng/bạc", () => {
     })
 
     expect(getStoredFinance().goldSales).toEqual([{ ...SALE, fundRemoved: true }, otherSale])
-    expect(getStoredFinance().savings).toEqual([{ ...FUND, amount: 3_000_000 }])
+    expect(getStoredFinance().savings).toEqual([{ ...FUND, id: expect.any(String), amount: 3_000_000 }])
     expect(toast.error).toHaveBeenCalledWith('Sổ "Quỹ A" đã bị xoá — không huỷ được lần bán này.')
 
     // Đổi tên sổ mới không kéo theo lần bán đã gắn cờ của sổ cũ trùng tên.
@@ -2650,7 +2700,7 @@ describe("useFinance — bán vàng/bạc", () => {
 })
 
 describe("useFinance — Sửa quỹ giữ số dư vừa đổi ở nơi khác", () => {
-  const FUND = { name: "Quỹ A", amount: 1_000_000, target: 5_000_000 }
+  const FUND = { id: "legacy:Quỹ A", name: "Quỹ A", amount: 1_000_000, target: 5_000_000 }
 
   beforeEach(() => {
     window.localStorage.clear()
@@ -2679,7 +2729,9 @@ describe("useFinance — Sửa quỹ giữ số dư vừa đổi ở nơi khác"
       result.current.updateSavingsFund("Quỹ A", { ...FUND, name: "Quỹ A mới", target: 8_000_000 }, false)
     })
 
-    expect(getStoredFinance().savings).toEqual([{ name: "Quỹ A mới", amount: 2_900_000, target: 8_000_000 }])
+    expect(getStoredFinance().savings).toEqual([
+      { id: "legacy:Quỹ A", name: "Quỹ A mới", amount: 2_900_000, target: 8_000_000 },
+    ])
     expect(result.current.savings[0].amount).toBe(2_900_000)
   })
 
@@ -2755,7 +2807,7 @@ describe("useFinance — trả nợ thẻ", () => {
 })
 
 describe("useFinance — điều chỉnh số dư quỹ", () => {
-  const FUND = { name: "Quỹ A", amount: 1_000_000, target: 5_000_000, note: "Cũ" }
+  const FUND = { id: "legacy:Quỹ A", name: "Quỹ A", amount: 1_000_000, target: 5_000_000, note: "Cũ" }
 
   function run<T>(fn: () => T): T {
     let out: T | undefined
@@ -2812,7 +2864,7 @@ describe("useFinance — điều chỉnh số dư quỹ", () => {
 })
 
 describe("useFinance — sửa quỹ đã đổi ở nơi khác", () => {
-  const FUND = { name: "Quỹ A", amount: 1_000_000, target: 5_000_000 }
+  const FUND = { id: "legacy:Quỹ A", name: "Quỹ A", amount: 1_000_000, target: 5_000_000 }
   const SETTLED = {
     id: 1,
     month: "2026-09",
@@ -2931,8 +2983,8 @@ describe("useFinance — lịch sử tất toán của quỹ đã xoá", () => {
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
       savings: [
-        { name: "Quỹ A", amount: 1_000_000, target: 0 },
-        { name: "Quỹ B", amount: 0, target: 0 },
+        { id: "legacy:Quỹ A", name: "Quỹ A", amount: 1_000_000, target: 0 },
+        { id: "legacy:Quỹ B", name: "Quỹ B", amount: 0, target: 0 },
       ],
     })
     setStoredBudget({ ...DEFAULT_BUDGET_STATE, settlements: [SETTLED] })

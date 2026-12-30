@@ -6,8 +6,8 @@ import { FundPicker } from "@/components/ob/fund-picker"
 import type { SavingsFund } from "@/lib/finance/types"
 
 const SAVINGS: SavingsFund[] = [
-  { name: "Quỹ dự phòng", amount: 50_000_000, target: 100_000_000 },
-  { name: "Quỹ mua xe", amount: 20_000_000, target: 300_000_000 },
+  { id: "legacy:Quỹ dự phòng", name: "Quỹ dự phòng", amount: 50_000_000, target: 100_000_000 },
+  { id: "legacy:Quỹ mua xe", name: "Quỹ mua xe", amount: 20_000_000, target: 300_000_000 },
 ]
 
 describe("FundPicker", () => {
@@ -88,8 +88,8 @@ describe("FundPicker", () => {
 
   it("gives each chip its own description even when fund names contain spaces or quotes", () => {
     const savings: SavingsFund[] = [
-      { name: 'Quỹ "A" mới', amount: 50_000, target: 1 },
-      { name: "Quỹ B b", amount: 500_000, target: 1 },
+      { id: 'legacy:Quỹ "A" mới', name: 'Quỹ "A" mới', amount: 50_000, target: 1 },
+      { id: "legacy:Quỹ B b", name: "Quỹ B b", amount: 500_000, target: 1 },
     ]
     render(<FundPicker savings={savings} selected={null} onSelect={vi.fn()} />)
 

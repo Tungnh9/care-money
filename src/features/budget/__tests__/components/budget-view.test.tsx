@@ -290,7 +290,7 @@ describe("BudgetView", () => {
   it("enables the settle button and completes a deposit settlement into a chosen fund", async () => {
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
-      savings: [{ name: "Quỹ A", amount: 100_000, target: 500_000 }],
+      savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 100_000, target: 500_000 }],
     })
     setStoredBudget({
       ...DEFAULT_BUDGET_STATE,
@@ -389,7 +389,7 @@ describe("BudgetView", () => {
   it("previews a second settlement from the balance the first one left, without reloading the page", async () => {
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
-      savings: [{ name: "Quỹ A", amount: 100_000, target: 5_000_000 }],
+      savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 100_000, target: 5_000_000 }],
     })
     setStoredBudget({
       ...DEFAULT_BUDGET_STATE,
@@ -419,7 +419,7 @@ describe("BudgetView", () => {
   it("keeps the settle modal open when the fund turns out to be short at confirm time", async () => {
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
-      savings: [{ name: "Quỹ B", amount: 3_000_000, target: 5_000_000 }],
+      savings: [{ id: "legacy:Quỹ B", name: "Quỹ B", amount: 3_000_000, target: 5_000_000 }],
     })
     setStoredBudget({
       ...DEFAULT_BUDGET_STATE,
@@ -433,7 +433,10 @@ describe("BudgetView", () => {
     // Tab khác vừa rút hết quỹ mà trang này chưa kịp đọc lại (ghi thẳng, KHÔNG bắn sự kiện).
     window.localStorage.setItem(
       FINANCE_STORAGE_KEY,
-      JSON.stringify({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ B", amount: 0, target: 5_000_000 }] })
+      JSON.stringify({
+        ...DEFAULT_FINANCE_STATE,
+        savings: [{ id: "legacy:Quỹ B", name: "Quỹ B", amount: 0, target: 5_000_000 }],
+      })
     )
 
     fireEvent.click(screen.getByRole("button", { name: "Tất toán tháng" }))
@@ -449,7 +452,7 @@ describe("BudgetView", () => {
   it("offers to settle last month's leftover and records it against that month", async () => {
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
-      savings: [{ name: "Quỹ A", amount: 100_000, target: 500_000 }],
+      savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 100_000, target: 500_000 }],
     })
     setStoredBudget({
       ...DEFAULT_BUDGET_STATE,
@@ -525,7 +528,10 @@ describe("BudgetView", () => {
   })
 
   it("settles a month several months back and removes only its row", async () => {
-    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ A", amount: 100_000, target: 500_000 }] })
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 100_000, target: 500_000 }],
+    })
     setStoredBudget({
       ...DEFAULT_BUDGET_STATE,
       salaries: [
@@ -612,7 +618,10 @@ describe("BudgetView", () => {
   })
 
   it("shows a settlement in the 'Chốt sổ' block right after confirming it, without counting it as spent", async () => {
-    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ A", amount: 100_000, target: 500_000 }] })
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 100_000, target: 500_000 }],
+    })
     setStoredBudget({
       ...DEFAULT_BUDGET_STATE,
       salaries: [{ month: "2026-09", amount: 1_000_000 }],
@@ -636,7 +645,10 @@ describe("BudgetView", () => {
   })
 
   it("lists only the settlements made this month, by the local day they were made", async () => {
-    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ A", amount: 100_000, target: 500_000 }] })
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 100_000, target: 500_000 }],
+    })
     setStoredBudget({
       ...DEFAULT_BUDGET_STATE,
       settlements: [
@@ -653,7 +665,10 @@ describe("BudgetView", () => {
   })
 
   it("marks the fund of a settlement as deleted when it is no longer among the savings funds", async () => {
-    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ A", amount: 100_000, target: 500_000 }] })
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 100_000, target: 500_000 }],
+    })
     setStoredBudget({
       ...DEFAULT_BUDGET_STATE,
       settlements: [settlement({ fundName: "Quỹ cũ", at: new Date(2026, 8, 10, 9).toISOString() })],
@@ -665,7 +680,10 @@ describe("BudgetView", () => {
   })
 
   it("keeps marking a settlement of a deleted fund as deleted after a new fund took its name", async () => {
-    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ cũ", amount: 0, target: 500_000 }] })
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [{ id: "legacy:Quỹ cũ", name: "Quỹ cũ", amount: 0, target: 500_000 }],
+    })
     setStoredBudget({
       ...DEFAULT_BUDGET_STATE,
       settlements: [settlement({ fundName: "Quỹ cũ", fundRemoved: true, at: new Date(2026, 8, 10, 9).toISOString() })],
@@ -741,7 +759,10 @@ describe("BudgetView", () => {
   })
 
   it("moves focus to the next past month's button after a past month is settled in full", async () => {
-    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ A", amount: 100_000, target: 500_000 }] })
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 100_000, target: 500_000 }],
+    })
     setStoredBudget({
       ...DEFAULT_BUDGET_STATE,
       salaries: [
@@ -766,7 +787,10 @@ describe("BudgetView", () => {
   })
 
   it("moves focus to this month's settle button when the last past month is settled and this month can be settled", async () => {
-    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ A", amount: 100_000, target: 500_000 }] })
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 100_000, target: 500_000 }],
+    })
     setStoredBudget({
       ...DEFAULT_BUDGET_STATE,
       salaries: [
@@ -794,7 +818,10 @@ describe("BudgetView", () => {
   })
 
   it("moves focus to the settle card when nothing is left to settle", async () => {
-    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ A", amount: 100_000, target: 500_000 }] })
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 100_000, target: 500_000 }],
+    })
     setStoredBudget({
       ...DEFAULT_BUDGET_STATE,
       salaries: [{ month: "2026-08", amount: 1_000_000 }],
@@ -838,7 +865,10 @@ describe("BudgetView", () => {
   })
 
   it("leaves focus on a past month's button when that month is only partly settled", async () => {
-    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ A", amount: 100_000, target: 500_000 }] })
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 100_000, target: 500_000 }],
+    })
     setStoredBudget({
       ...DEFAULT_BUDGET_STATE,
       salaries: [
@@ -868,7 +898,10 @@ describe("BudgetView", () => {
   })
 
   it("leaves focus on this month's settle button after settling this month, even with a past month listed", async () => {
-    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ A", amount: 100_000, target: 500_000 }] })
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 100_000, target: 500_000 }],
+    })
     setStoredBudget({
       ...DEFAULT_BUDGET_STATE,
       salaries: [
@@ -903,7 +936,10 @@ describe("BudgetView", () => {
   })
 
   it("moves focus to the settle card when this month is settled in full", async () => {
-    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ A", amount: 100_000, target: 500_000 }] })
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 100_000, target: 500_000 }],
+    })
     setStoredBudget({
       ...DEFAULT_BUDGET_STATE,
       salaries: [{ month: "2026-09", amount: 1_000_000 }],
@@ -932,7 +968,10 @@ describe("BudgetView", () => {
   })
 
   it("does not pull focus back to the settle card on later renders", async () => {
-    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ A", amount: 100_000, target: 500_000 }] })
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 100_000, target: 500_000 }],
+    })
     setStoredBudget({
       ...DEFAULT_BUDGET_STATE,
       salaries: [{ month: "2026-08", amount: 1_000_000 }],
@@ -1051,7 +1090,7 @@ describe("BudgetView", () => {
   it("lists this month's gold and silver sales with the gifts, without counting them as spending", async () => {
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
-      savings: [{ name: "Quỹ dự phòng", amount: 5_000_000, target: 0 }],
+      savings: [{ id: "legacy:Quỹ dự phòng", name: "Quỹ dự phòng", amount: 5_000_000, target: 0 }],
       gold: [{ id: 1, date: "10/08/2026", phan: 10, buy: 900_000, store: "SJC" }],
       goldGifts: [{ id: 1, purchaseId: 1, date: "05/09/2026", qty: 1, store: "SJC", buy: 900_000 }],
       goldSales: [
@@ -1135,7 +1174,10 @@ describe("BudgetView — thu nhập ngoài lương", () => {
   })
 
   it("counts a past month's other income in its leftover", async () => {
-    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ A", amount: 100_000, target: 500_000 }] })
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 100_000, target: 500_000 }],
+    })
     setStoredBudget({
       ...DEFAULT_BUDGET_STATE,
       salaries: [{ month: "2026-08", amount: 1_000_000 }],

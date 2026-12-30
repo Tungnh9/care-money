@@ -5,7 +5,7 @@ import { formatMoney } from "@/lib/format"
 import { AdjustSavingsFundModal } from "../../components/adjust-savings-fund-modal"
 import type { SavingsFund } from "@/lib/finance/types"
 
-const FUND: SavingsFund = { name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 }
+const FUND: SavingsFund = { id: "legacy:Quỹ khẩn cấp", name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 }
 
 describe("AdjustSavingsFundModal", () => {
   it("renders nothing when closed", () => {

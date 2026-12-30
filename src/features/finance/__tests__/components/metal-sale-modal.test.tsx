@@ -9,8 +9,8 @@ import { GOLD_METAL, SILVER_METAL } from "../../metal-config"
 
 const TARGET = { purchaseDate: "10/08/2026", store: "SJC", buy: 900_000, available: 7 }
 const SAVINGS: SavingsFund[] = [
-  { name: "Quỹ A", amount: 1_000_000, target: 0 },
-  { name: "Quỹ B", amount: 0, target: 0 },
+  { id: "legacy:Quỹ A", name: "Quỹ A", amount: 1_000_000, target: 0 },
+  { id: "legacy:Quỹ B", name: "Quỹ B", amount: 0, target: 0 },
 ]
 
 function quantityBox() {

@@ -405,7 +405,7 @@ describe("FinanceView", () => {
       FINANCE_STORAGE_KEY,
       JSON.stringify({
         ...DEFAULT_FINANCE_STATE,
-        savings: [{ name: "Quỹ A", amount: 1_000_000, target: 0 }],
+        savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 1_000_000, target: 0 }],
         gold: [{ id: 1, date: "10/08/2026", phan: 10, buy: 800_000, store: "SJC" }],
         goldStores: [{ name: "SJC", price: "900000" }],
       })

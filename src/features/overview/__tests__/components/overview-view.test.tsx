@@ -177,7 +177,7 @@ describe("OverviewView", () => {
   it("reflects a real savings fund consistently in both the Tài chính and Mục tiêu sections", async () => {
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
-      savings: [{ name: "Quỹ dự phòng", amount: 5_000_000, target: 20_000_000 }],
+      savings: [{ id: "legacy:Quỹ dự phòng", name: "Quỹ dự phòng", amount: 5_000_000, target: 20_000_000 }],
     })
 
     render(<OverviewView vocab={VOCAB} grammar={GRAMMAR} />)
@@ -202,8 +202,8 @@ describe("OverviewView", () => {
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
       savings: [
-        { name: "Quỹ mua xe", amount: 30_000_000, target: 100_000_000 },
-        { name: "Quỹ khác", amount: 10_000_000, target: 50_000_000 },
+        { id: "legacy:Quỹ mua xe", name: "Quỹ mua xe", amount: 30_000_000, target: 100_000_000 },
+        { id: "legacy:Quỹ khác", name: "Quỹ khác", amount: 10_000_000, target: 50_000_000 },
       ],
     })
     setCarGoalFundName("Quỹ mua xe")
@@ -257,7 +257,7 @@ describe("OverviewView", () => {
       await import("@/lib/net-worth/net-worth-history-storage")
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
-      savings: [{ name: "Quỹ ABC", amount: 60_000_000, target: 100_000_000 }],
+      savings: [{ id: "legacy:Quỹ ABC", name: "Quỹ ABC", amount: 60_000_000, target: 100_000_000 }],
     })
     const setItemSpy = vi.spyOn(window.localStorage.__proto__, "setItem")
 
@@ -286,7 +286,7 @@ describe("OverviewView", () => {
     // 1.000.000 tiết kiệm + 2 lượng bạc × 2.000.000 giá hôm nay = 5.000.000.
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
-      savings: [{ name: "Quỹ ABC", amount: 1_000_000, target: 10_000_000 }],
+      savings: [{ id: "legacy:Quỹ ABC", name: "Quỹ ABC", amount: 1_000_000, target: 10_000_000 }],
       silver: [{ id: 1, date: "10/08/2026", luong: 2, buy: 1_800_000, store: "Phú Quý" }],
       silverStores: [{ name: "Phú Quý", price: "2.000.000" }],
     })

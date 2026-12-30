@@ -306,7 +306,9 @@ describe("parseImportPayload", () => {
     const raw = JSON.stringify({
       version: EXPORT_VERSION,
       journal: { entries: [{ id: 1, text: "Bài 1", time: "09:00", date: "10/08", words: 2, mood: null }] },
-      finance: { savings: [{ name: "Quỹ dự phòng", amount: 5_000_000, target: 20_000_000 }] },
+      finance: {
+        savings: [{ id: "legacy:Quỹ dự phòng", name: "Quỹ dự phòng", amount: 5_000_000, target: 20_000_000 }],
+      },
     })
 
     const result = parseImportPayload(raw)
@@ -493,8 +495,8 @@ describe("parseImportPayload", () => {
       version: EXPORT_VERSION,
       finance: {
         savings: [
-          { name: "Quỹ A", amount: 100, target: 1_000 },
-          { name: "Quỹ A", amount: 5_000, target: 9_000 },
+          { id: "legacy:Quỹ A", name: "Quỹ A", amount: 100, target: 1_000 },
+          { id: "legacy:Quỹ A", name: "Quỹ A", amount: 5_000, target: 9_000 },
         ],
         cards: [
           { name: "Visa", balance: 1, min: 1, limit: 10, due: "5" },
@@ -763,7 +765,7 @@ describe("restoreCounts", () => {
             { id: 2, dayKey: "2026-09-02", amount: 10_000, tag: null },
           ],
         },
-        finance: { savings: [{ name: "Quỹ A", amount: 1, target: 2 }] },
+        finance: { savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 1, target: 2 }] },
         study: { ...DEFAULT_STUDY_STATE, learned: ["v-1", "v-2", "v-3"] },
       })
     )

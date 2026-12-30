@@ -168,7 +168,7 @@ describe("useBudget", () => {
     beforeEach(() => {
       setStoredFinance({
         ...DEFAULT_FINANCE_STATE,
-        savings: [{ name: "Quỹ A", amount: 100_000, target: 500_000 }],
+        savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 100_000, target: 500_000 }],
       })
     })
 
@@ -371,7 +371,10 @@ describe("useBudget", () => {
     })
 
     it("keeps the settlement after a reload when the fund balance had a fraction of a đồng", async () => {
-      setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ A", amount: 150_000.5, target: 500_000 }] })
+      setStoredFinance({
+        ...DEFAULT_FINANCE_STATE,
+        savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 150_000.5, target: 500_000 }],
+      })
       const { result } = renderHook(() => useBudget())
       await waitFor(() => expect(result.current.settlements).toEqual([]))
 
@@ -427,7 +430,7 @@ describe("useBudget — dữ liệu do nơi khác ghi", () => {
   it("keeps the expense and settlement another tab saved when confirming a settlement here, with a fresh id", async () => {
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
-      savings: [{ name: "Quỹ A", amount: 100_000, target: 500_000 }],
+      savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 100_000, target: 500_000 }],
     })
     const { result } = renderHook(() => useBudget())
     await waitFor(() => expect(result.current.settlements).toEqual([]))
@@ -1138,7 +1141,10 @@ describe("useBudget — số tiền tất toán không hợp lệ", () => {
   beforeEach(() => {
     window.localStorage.clear()
     vi.clearAllMocks()
-    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ A", amount: 100_000, target: 0 }] })
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 100_000, target: 0 }],
+    })
   })
 
   it("refuses NaN without touching the fund or writing a settlement", async () => {
@@ -1152,7 +1158,7 @@ describe("useBudget — số tiền tất toán không hợp lệ", () => {
 
     expect(ok).toBe(false)
     expect(toast.error).toHaveBeenCalledWith("Số tiền tất toán không hợp lệ.")
-    expect(getStoredFinance().savings).toEqual([{ name: "Quỹ A", amount: 100_000, target: 0 }])
+    expect(getStoredFinance().savings).toEqual([{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 100_000, target: 0 }])
     expect(getStoredBudget().settlements).toEqual([])
   })
 })
@@ -1191,7 +1197,10 @@ describe("useBudget — khoản thu ngoài lương", () => {
   })
 
   it("addIncome puts the new income first with a fresh id, keeping what another tab saved and leaving funds alone", async () => {
-    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ A", amount: 100_000, target: 0 }] })
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 100_000, target: 0 }],
+    })
     const result = await renderBudget()
     // Ghi thẳng, KHÔNG bắn sự kiện — khoảng hở trước khi hook kịp đọc lại.
     window.localStorage.setItem(
@@ -1209,7 +1218,7 @@ describe("useBudget — khoản thu ngoài lương", () => {
     expect(getStoredBudget().incomes).toEqual([SIDE_JOB, BONUS])
     expect(getStoredBudget().salaries).toEqual([{ month: "2026-09", amount: 20_000_000 }])
     expect(result.current.incomes).toEqual([SIDE_JOB, BONUS])
-    expect(getStoredFinance().savings).toEqual([{ name: "Quỹ A", amount: 100_000, target: 0 }])
+    expect(getStoredFinance().savings).toEqual([{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 100_000, target: 0 }])
     expect(toast.success).toHaveBeenCalledWith("Đã ghi khoản thu")
   })
 

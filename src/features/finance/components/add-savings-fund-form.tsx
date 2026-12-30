@@ -4,10 +4,10 @@ import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Field } from "@/components/ui/field"
-import type { SavingsFund } from "@/lib/finance/types"
+import type { SavingsFundInput } from "@/lib/finance/types"
 
 interface AddSavingsFundFormProps {
-  onAdd: (fund: SavingsFund) => void
+  onAdd: (fund: SavingsFundInput) => void
   // Tên các quỹ đang có — quỹ được định danh bằng tên (sửa, xoá, tất toán, mục tiêu mua xe), nên
   // chặn trùng ngay ở form: nếu để hook từ chối, form vẫn reset và mất chữ người dùng đã gõ.
   existingNames?: string[]
@@ -90,7 +90,7 @@ function AddSavingsFundForm({ onAdd, existingNames = [] }: AddSavingsFundFormPro
           type="button"
           disabled={duplicate || !name.trim() || !amount.trim() || !target.trim()}
           onClick={() => {
-            const fund: SavingsFund = {
+            const fund: SavingsFundInput = {
               name: name.trim(),
               amount: Number(amount) || 0,
               target: Number(target) || 0,

@@ -79,8 +79,8 @@ describe("summarizeFinance", () => {
     const state: FinanceState = {
       ...DEFAULT_FINANCE_STATE,
       savings: [
-        { name: "Quỹ dự phòng", amount: 5_000_000, target: 20_000_000 },
-        { name: "Quỹ du lịch", amount: 2_000_000, target: 10_000_000 },
+        { id: "legacy:Quỹ dự phòng", name: "Quỹ dự phòng", amount: 5_000_000, target: 20_000_000 },
+        { id: "legacy:Quỹ du lịch", name: "Quỹ du lịch", amount: 2_000_000, target: 10_000_000 },
       ],
       cards: [{ name: "Thẻ A", balance: 1_500_000, min: 200_000, limit: 10_000_000, due: "15" }],
     }
@@ -133,7 +133,7 @@ describe("summarizeFinance", () => {
   it("computes investment P&L and rolls everything into net worth", () => {
     const state: FinanceState = {
       ...DEFAULT_FINANCE_STATE,
-      savings: [{ name: "Quỹ dự phòng", amount: 5_000_000, target: 20_000_000 }],
+      savings: [{ id: "legacy:Quỹ dự phòng", name: "Quỹ dự phòng", amount: 5_000_000, target: 20_000_000 }],
       cards: [{ name: "Thẻ A", balance: 1_000_000, min: 100_000, limit: 5_000_000, due: "10" }],
       gold: [{ id: 1, date: "01/01/2026", phan: 10, buy: 900_000, store: "SJC" }],
       goldStores: [{ name: "SJC", price: "950.000" }],
@@ -276,7 +276,7 @@ describe("summarizeFinance — tích lũy bạc", () => {
   it("counts silver into net worth and into the overall % next to gold and investments", () => {
     const summary = summarizeFinance({
       ...DEFAULT_FINANCE_STATE,
-      savings: [{ name: "Quỹ", amount: 1_000_000, target: 0 }],
+      savings: [{ id: "legacy:Quỹ", name: "Quỹ", amount: 1_000_000, target: 0 }],
       gold: [{ id: 1, date: "10/08/2026", phan: 10, buy: 900_000, store: "SJC" }],
       goldStores: [{ name: "SJC", price: "1.000.000" }],
       silver,

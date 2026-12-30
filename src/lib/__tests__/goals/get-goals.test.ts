@@ -87,7 +87,7 @@ describe("getGoals", () => {
   it("computes the car goal from the linked savings fund when carFundName matches", () => {
     const { goals } = getGoals({
       ...GOALS_INPUT,
-      savings: [{ name: "Quỹ mua xe", amount: 30_000_000, target: 200_000_000 }],
+      savings: [{ id: "legacy:Quỹ mua xe", name: "Quỹ mua xe", amount: 30_000_000, target: 200_000_000 }],
       carFundName: "Quỹ mua xe",
     })
 
@@ -103,7 +103,7 @@ describe("getGoals", () => {
   it("falls back to the unlinked placeholder when carFundName points to a deleted fund", () => {
     const { goals } = getGoals({
       ...GOALS_INPUT,
-      savings: [{ name: "Quỹ mua xe", amount: 30_000_000, target: 200_000_000 }],
+      savings: [{ id: "legacy:Quỹ mua xe", name: "Quỹ mua xe", amount: 30_000_000, target: 200_000_000 }],
       carFundName: "Quỹ đã xóa",
     })
 
@@ -114,7 +114,7 @@ describe("getGoals", () => {
   it("shows 0% and not done for a linked car fund with no target, without turning the average into NaN", () => {
     const { goals, avg } = getGoals({
       ...GOALS_INPUT,
-      savings: [{ name: "Quỹ mua xe", amount: 0, target: 0 }],
+      savings: [{ id: "legacy:Quỹ mua xe", name: "Quỹ mua xe", amount: 0, target: 0 }],
       carFundName: "Quỹ mua xe",
     })
 
@@ -129,7 +129,7 @@ describe("getGoals", () => {
   it("does not mark a car fund that holds money but has no target as done", () => {
     const { goals } = getGoals({
       ...GOALS_INPUT,
-      savings: [{ name: "Quỹ mua xe", amount: 5_000_000, target: 0 }],
+      savings: [{ id: "legacy:Quỹ mua xe", name: "Quỹ mua xe", amount: 5_000_000, target: 0 }],
       carFundName: "Quỹ mua xe",
     })
 

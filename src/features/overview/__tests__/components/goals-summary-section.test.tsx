@@ -56,7 +56,10 @@ describe("GoalsSummarySection", () => {
 
   it("lists real savings funds with their progress toward target", () => {
     render(
-      <GoalsSummarySection goals={GOALS} savings={[{ name: "Quỹ dự phòng", amount: 5_000_000, target: 20_000_000 }]} />
+      <GoalsSummarySection
+        goals={GOALS}
+        savings={[{ id: "legacy:Quỹ dự phòng", name: "Quỹ dự phòng", amount: 5_000_000, target: 20_000_000 }]}
+      />
     )
 
     expect(screen.getByText("Quỹ dự phòng")).toBeInTheDocument()

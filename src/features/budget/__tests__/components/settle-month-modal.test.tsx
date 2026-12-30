@@ -6,8 +6,8 @@ import { SettleMonthModal } from "../../components/settle-month-modal"
 import type { SavingsFund } from "@/lib/finance/types"
 
 const SAVINGS: SavingsFund[] = [
-  { name: "Quỹ A", amount: 100_000, target: 500_000 },
-  { name: "Quỹ B", amount: 20_000, target: 500_000 },
+  { id: "legacy:Quỹ A", name: "Quỹ A", amount: 100_000, target: 500_000 },
+  { id: "legacy:Quỹ B", name: "Quỹ B", amount: 20_000, target: 500_000 },
 ]
 
 describe("SettleMonthModal", () => {

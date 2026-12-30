@@ -221,7 +221,7 @@ describe("useDataManagement", () => {
     const journal = {
       entries: [{ id: 1, text: "Bài 1", time: "09:00", date: "10/08", words: 2, mood: null }],
     }
-    const finance = { ...DEFAULT_FINANCE_STATE, savings: [{ name: "Quỹ A", amount: 1, target: 2 }] }
+    const finance = { ...DEFAULT_FINANCE_STATE, savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 1, target: 2 }] }
     const settings = { ...DEFAULT_SETTINGS, profile: { ...DEFAULT_SETTINGS.profile, displayName: "Khôi phục" } }
     const budget = { ...DEFAULT_BUDGET_STATE, salaries: [{ month: "2026-09", amount: 20_000_000 }] }
     const netWorthHistory = [{ date: "2026-09-01", net: 1_000_000, savingsTotal: 500_000 }]

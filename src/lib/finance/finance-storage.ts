@@ -1,6 +1,7 @@
 import { z } from "zod"
 
 import { notifyDataChanged } from "@/lib/data-change-bus"
+import { withEntityIds } from "@/lib/entity-id"
 import { safeArray } from "@/lib/safe-array"
 import type {
   CreditCard,
@@ -46,7 +47,9 @@ const DEFAULT_FINANCE_STATE: FinanceState = {
   invests: [],
 }
 
-const savingsFundSchema: z.ZodType<SavingsFund> = z.object({
+// `id` thiếu (dữ liệu lưu trước khi quỹ có id) hay hỏng thì parseFinanceState dựng id từ tên — không bỏ cả quỹ.
+const savingsFundSchema: z.ZodType<Omit<SavingsFund, "id"> & { id?: string }> = z.object({
+  id: z.string().optional().catch(undefined),
   name: z.string(),
   amount: z.number(),
   target: z.number(),
@@ -172,7 +175,8 @@ function parseFinanceState(value: unknown): FinanceState {
   // mảng rơi về [] và lần ghi kế tiếp (vd. gõ 1 phím giá vàng) biến mất mát đó thành vĩnh viễn.
   // Lọc trước, khử trùng tên sau — bản hỏng bị bỏ thì không chiếm tên của bản hợp lệ.
   return {
-    savings: dedupeNames(safeArray(savingsFundSchema, parsed.savings)),
+    // Khử trùng tên TRƯỚC khi dựng id từ tên cho quỹ cũ chưa có id — 2 quỹ cũ cùng tên vẫn có 2 id khác nhau.
+    savings: withEntityIds(dedupeNames(safeArray(savingsFundSchema, parsed.savings))),
     cards: dedupeNames(safeArray(creditCardSchema, parsed.cards)),
     gold: safeArray(goldPurchaseSchema, migrated.gold),
     goldStores: safeArray(metalStoreSchema, migrated.goldStores),

@@ -67,7 +67,7 @@ describe("FinanceSummarySection", () => {
 
     render(
       <FinanceSummarySection
-        savings={[{ name: "Quỹ dự phòng", amount: 10_000_000, target: 20_000_000 }]}
+        savings={[{ id: "legacy:Quỹ dự phòng", name: "Quỹ dự phòng", amount: 10_000_000, target: 20_000_000 }]}
         cards={[{ name: "Thẻ A", balance: 2_000_000, min: 200_000, limit: 10_000_000, due: "15/08" }]}
         invests={[{ id: 1, name: "Quỹ cổ phiếu", cost: 4_000_000, value: 5_000_000 }]}
         summary={summary}
@@ -94,7 +94,7 @@ describe("FinanceSummarySection", () => {
   })
 
   it("colours the savings total green like the Tài chính page, and leaves 0 ₫ in the plain text colour", () => {
-    const fund = { name: "Quỹ dự phòng", amount: 3_000_000, target: 20_000_000 }
+    const fund = { id: "legacy:Quỹ dự phòng", name: "Quỹ dự phòng", amount: 3_000_000, target: 20_000_000 }
     const { unmount } = render(
       <FinanceSummarySection
         savings={[fund]}

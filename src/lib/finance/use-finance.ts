@@ -30,6 +30,7 @@ import type {
   MetalSaleInput,
   MetalStore,
   SavingsFund,
+  SavingsFundInput,
   SilverPurchase,
 } from "@/lib/finance/types"
 import { toast } from "sonner"
@@ -43,6 +44,7 @@ import {
   renameFundInSettlements,
 } from "@/lib/budget/budget-storage"
 import { MAX_BUDGET_AMOUNT } from "@/lib/budget/budget-calculations"
+import { newEntityId } from "@/lib/entity-id"
 import { nextId } from "@/lib/next-id"
 import { useStorageSync } from "@/lib/use-storage-sync"
 
@@ -536,7 +538,7 @@ function useFinance() {
   // hay 1 lần tất toán ngân sách có thể vừa ghi finance-data — dựng từ bản cũ sẽ ghi đè mất nó.
 
   const addSavingsFund = useCallback(
-    (fund: SavingsFund) => {
+    (fund: SavingsFundInput) => {
       const current = getStoredFinance()
       // Quỹ định danh bằng tên ở mọi nơi — trùng tên thì sửa/xoá/tất toán 1 quỹ sẽ đè luôn quỹ kia.
       if (current.savings.some((f) => f.name === fund.name)) {
@@ -549,7 +551,9 @@ function useFinance() {
         markFundRemovedInSettlements(fund.name)
         // Chưa sổ nào mang tên này nên lần bán còn trỏ đúng tên này (chưa gắn cờ — chỉ có từ file sửa tay) là
         // lần bán mồ côi của 1 sổ đã xoá: gắn cờ luôn, không để huỷ nó rút tiền từ sổ mới.
-        persist(updateSalesOfFund({ ...current, savings: [...current.savings, fund] }, fund.name, markFundRemoved))
+        // Quỹ mới luôn nhận 1 id mới — không bao giờ là id của 1 quỹ đã xoá.
+        const added: SavingsFund = { ...fund, id: newEntityId() }
+        persist(updateSalesOfFund({ ...current, savings: [...current.savings, added] }, fund.name, markFundRemoved))
         // Chưa quỹ nào mang tên này (vừa chặn ở trên) nên liên kết mục tiêu "mua xe" đang trỏ đúng
         // tên này chỉ có thể là liên kết mồ côi của 1 quỹ đã xoá — gỡ đi, không để quỹ mới âm thầm
         // bị gắn vào mục tiêu mà người dùng không hề chọn.
@@ -587,7 +591,7 @@ function useFinance() {
   // lúc hộp mở có thể đã có tiền bán vàng/bạc hay tất toán ghi vào quỹ (tab khác), số chép lúc mở đã cũ (như
   // `balanceEdited` của updateCard).
   const updateSavingsFund = useCallback(
-    (originalName: string, fund: SavingsFund, amountEdited = true) => {
+    (originalName: string, fund: SavingsFundInput, amountEdited = true) => {
       const current = getStoredFinance()
       const original = current.savings.find((f) => f.name === originalName)
       if (!original) {
@@ -605,7 +609,8 @@ function useFinance() {
         const next = {
           ...current,
           savings: current.savings.map((f) =>
-            f.name === originalName ? { ...fund, amount: amountEdited ? fund.amount : f.amount } : f
+            // Giữ id của quỹ: lịch sử trỏ quỹ bằng id vẫn khớp sau khi đổi tên.
+            f.name === originalName ? { ...fund, id: f.id, amount: amountEdited ? fund.amount : f.amount } : f
           ),
         }
         // Lần bán trỏ sổ nhận tiền theo tên — đổi tên thì đổi theo trong cùng lần ghi, nếu không lúc huỷ sẽ

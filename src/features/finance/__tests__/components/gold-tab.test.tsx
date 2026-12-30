@@ -897,7 +897,7 @@ describe("GoldTab — bán", () => {
     fundName: "Quỹ A",
   }
   const STORES: GoldStore[] = [{ name: "SJC", price: "900.000" }]
-  const FUND: SavingsFund = { name: "Quỹ A", amount: 5_000_000, target: 0 }
+  const FUND: SavingsFund = { id: "legacy:Quỹ A", name: "Quỹ A", amount: 5_000_000, target: 0 }
 
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
