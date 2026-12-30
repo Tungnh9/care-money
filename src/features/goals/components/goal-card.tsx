@@ -5,6 +5,7 @@ import { FundPicker } from "@/components/ob/fund-picker"
 import { Card } from "@/components/ui/card"
 import { Progress } from "@/components/ui/progress"
 import { cn } from "@/lib/utils"
+import type { EntityId } from "@/lib/entity-id"
 import type { SavingsFund } from "@/lib/finance/types"
 import type { Goal } from "@/lib/goals/types"
 
@@ -12,11 +13,11 @@ interface GoalCardProps {
   goal: Goal
   className?: string
   savings?: SavingsFund[]
-  selectedFundName?: string | null
-  onSelectFund?: (name: string | null) => void
+  selectedFundId?: EntityId | null
+  onSelectFund?: (id: EntityId | null) => void
 }
 
-function GoalCard({ goal, className, savings, selectedFundName, onSelectFund }: GoalCardProps) {
+function GoalCard({ goal, className, savings, selectedFundId, onSelectFund }: GoalCardProps) {
   const isCar = goal.key === "car"
   const unlinked = !goal.linked
   const iconName = goal.done ? "check" : goal.icon
@@ -57,7 +58,7 @@ function GoalCard({ goal, className, savings, selectedFundName, onSelectFund }: 
       <Progress value={goal.percent} tone={goal.tone} />
       <p className="mt-[14px] text-[13px] leading-[1.55] text-[var(--ob-color-text-muted)]">{goal.note}</p>
       {isCar && savings && onSelectFund ? (
-        <FundPicker savings={savings} selected={selectedFundName ?? null} onSelect={onSelectFund} />
+        <FundPicker savings={savings} selected={selectedFundId ?? null} onSelect={onSelectFund} />
       ) : null}
     </Card>
   )

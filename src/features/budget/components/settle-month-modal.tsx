@@ -43,7 +43,7 @@ function SettleMonthModal({ open, onOpenChange, month, remaining, savings, onCon
   if (!open) return null
 
   const delta = Number(amount) || 0
-  const fund = savings.find((f) => f.name === selectedFund)
+  const fund = savings.find((f) => f.id === selectedFund)
   const exceedsCap = delta <= 0 || delta > cap
   const exceedsFundBalance = direction === "withdraw" && !!fund && delta > fund.amount
   const disabled = !fund || exceedsCap || exceedsFundBalance

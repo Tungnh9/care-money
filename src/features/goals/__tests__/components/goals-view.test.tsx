@@ -3,6 +3,7 @@ import { render, screen, waitFor, within, fireEvent } from "@testing-library/rea
 
 import { DEFAULT_FINANCE_STATE, setStoredFinance } from "@/lib/finance/finance-storage"
 import { formatMoney } from "@/lib/format"
+import { getCarGoalFundId, setCarGoalFundId } from "@/lib/goals/car-goal-storage"
 import { GoalsView } from "../../components/goals-view"
 
 describe("GoalsView", () => {
@@ -49,6 +50,31 @@ describe("GoalsView", () => {
 
     await waitFor(() => expect(within(carCard).getByText(formatMoney(30_000_000))).toBeInTheDocument())
     expect(within(carCard).getByText("15%")).toBeInTheDocument()
+  })
+
+  it("links the car goal by fund id and still shows a link saved by name before funds had ids as chosen", async () => {
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [
+        { id: "legacy:Quỹ mua xe", name: "Quỹ mua xe", amount: 30_000_000, target: 200_000_000 },
+        { id: "f2", name: "Quỹ khác", amount: 10_000_000, target: 100_000_000 },
+      ],
+    })
+    setCarGoalFundId("Quỹ mua xe")
+
+    render(<GoalsView />)
+
+    await waitFor(() => expect(screen.getByText("Mua xe ô tô")).toBeInTheDocument())
+    const carCard = screen.getByText("Mua xe ô tô").closest("section") as HTMLElement
+    await waitFor(() => expect(within(carCard).getByText("15%")).toBeInTheDocument())
+
+    fireEvent.click(within(carCard).getByRole("button", { name: "Quỹ khác" }))
+    expect(getCarGoalFundId()).toBe("f2")
+    await waitFor(() => expect(within(carCard).getByText("10%")).toBeInTheDocument())
+
+    // Bấm lại quỹ đang chọn là bỏ chọn — đúng cả khi liên kết cũ lưu bằng tên.
+    fireEvent.click(within(carCard).getByRole("button", { name: "Quỹ khác" }))
+    expect(getCarGoalFundId()).toBeNull()
   })
 
   it("shows the fund's compact balance on the car fund picker", async () => {

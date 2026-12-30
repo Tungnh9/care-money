@@ -33,7 +33,7 @@ function snapshot(entries: JournalEntry[], notes: LifeNote[] = [], plans: LifePl
     netWorthHistory: DEFAULT_NET_WORTH_HISTORY,
     work: DEFAULT_WORK_STATE,
     lifePlan: { notes, plans },
-    goals: { carFundName: null },
+    goals: { carFundId: null },
   }
 }
 

@@ -5,12 +5,14 @@ import { useId } from "react"
 import { useMoneyVisibility } from "@/components/money-visibility-provider"
 import { formatMoney, formatMoneyCompact } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import type { EntityId } from "@/lib/entity-id"
 import type { SavingsFund } from "@/lib/finance/types"
 
 interface FundPickerProps {
   savings: SavingsFund[]
-  selected: string | null
-  onSelect: (name: string | null) => void
+  // id của quỹ đang chọn
+  selected: EntityId | null
+  onSelect: (id: EntityId | null) => void
 }
 
 function FundPicker({ savings, selected, onSelect }: FundPickerProps) {
@@ -28,15 +30,15 @@ function FundPicker({ savings, selected, onSelect }: FundPickerProps) {
   return (
     <div className="mt-3 flex flex-wrap gap-[6px]">
       {savings.map((fund, index) => {
-        const active = fund.name === selected
+        const active = fund.id === selected
         // id dựng từ useId + thứ tự, không từ tên quỹ: aria-describedby tách danh sách id theo dấu cách, tên quỹ có dấu cách sẽ vỡ.
         const balanceId = `${idPrefix}-balance-${index}`
         return (
           <button
-            key={fund.name}
+            key={fund.id}
             type="button"
             aria-describedby={balanceId}
-            onClick={() => onSelect(active ? null : fund.name)}
+            onClick={() => onSelect(active ? null : fund.id)}
             className={cn(
               "rounded-[var(--ob-radius-pill)] border-[1.5px] px-[13px] py-[7px] text-[12.5px] font-semibold transition-colors duration-[var(--ob-dur-fast)] ease-[var(--ob-ease-out)]",
               active

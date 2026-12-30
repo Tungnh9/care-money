@@ -11,7 +11,7 @@ import {
   NET_WORTH_HISTORY_KEY,
   type NetWorthHistory,
 } from "@/lib/net-worth/net-worth-history-storage"
-import { setCarGoalFundName } from "@/lib/goals/car-goal-storage"
+import { setCarGoalFundId } from "@/lib/goals/car-goal-storage"
 import { notifyDataChanged, onDataChanged } from "@/lib/data-change-bus"
 import type { AppSettings } from "@/lib/settings/settings-storage"
 import { DEFAULT_WORK_STATE, type WorkState } from "@/lib/work/work-storage"
@@ -214,7 +214,7 @@ function useDataManagement({
         onReplaceWork(data.work)
         onReplaceLifePlan(data.lifePlan)
         onReplaceNetWorthHistory(data.netWorthHistory)
-        if (data.goals) setCarGoalFundName(data.goals.carFundName)
+        if (data.goals) setCarGoalFundId(data.goals.carFundId)
       } catch (error) {
         restoreRawBackup(backup)
         throw error
@@ -417,7 +417,7 @@ function useDataManagement({
     // nằm ngoài phạm vi): nạp lại 1 bản sao lưu thì các ghi chép vẫn trỏ đúng ảnh cũ trên cloud. Không chờ:
     // clearImageCache không bao giờ lỗi.
     void clearImageCache()
-    setCarGoalFundName(null)
+    setCarGoalFundId(null)
     // "Làm lại từ đầu" trên máy này — không giữ lại credential đồng bộ, bản nháp nhật ký đang viết dở, hay những gì
     // máy này biết về các bản sao lưu (kể cả ETag đám mây: lần tải lên kế tiếp sẽ được hỏi lại trước khi ghi đè).
     clearSyncSecret()

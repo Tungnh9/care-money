@@ -36,7 +36,6 @@ import type {
 import { toast } from "sonner"
 import { useMoneyVisibility } from "@/components/money-visibility-provider"
 import { formatMoney } from "@/lib/format"
-import { getCarGoalFundName, setCarGoalFundName } from "@/lib/goals/car-goal-storage"
 import {
   detachCardFromExpenses,
   markFundRemovedInSettlements,
@@ -554,10 +553,6 @@ function useFinance() {
         // Quỹ mới luôn nhận 1 id mới — không bao giờ là id của 1 quỹ đã xoá.
         const added: SavingsFund = { ...fund, id: newEntityId() }
         persist(updateSalesOfFund({ ...current, savings: [...current.savings, added] }, fund.name, markFundRemoved))
-        // Chưa quỹ nào mang tên này (vừa chặn ở trên) nên liên kết mục tiêu "mua xe" đang trỏ đúng
-        // tên này chỉ có thể là liên kết mồ côi của 1 quỹ đã xoá — gỡ đi, không để quỹ mới âm thầm
-        // bị gắn vào mục tiêu mà người dùng không hề chọn.
-        if (getCarGoalFundName() === fund.name) setCarGoalFundName(null)
         toast.success(`Đã thêm quỹ tiết kiệm "${fund.name}"`)
       } catch {
         toast.error(`Không thể thêm quỹ tiết kiệm "${fund.name}". Vui lòng thử lại.`)
@@ -637,18 +632,6 @@ function useFinance() {
           toast.error(`Không thể cập nhật quỹ tiết kiệm "${fund.name}". Vui lòng thử lại.`)
           return
         }
-        // Mục tiêu "mua xe" link theo tên quỹ (không có id) — đổi theo; tên mới đang bị 1 liên kết mồ côi (quỹ
-        // đã xoá từ trước) trỏ tới thì gỡ, không để quỹ vừa đổi tên âm thầm bị gắn vào mục tiêu.
-        try {
-          const carGoalFund = getCarGoalFundName()
-          if (carGoalFund === originalName) setCarGoalFundName(fund.name)
-          else if (carGoalFund === fund.name) setCarGoalFundName(null)
-        } catch {
-          toast.error(
-            `Đã đổi tên quỹ thành "${fund.name}" nhưng không cập nhật được mục tiêu mua xe. Chọn lại quỹ ở trang Mục tiêu.`
-          )
-          return
-        }
       }
       toast.success(`Đã cập nhật quỹ tiết kiệm "${fund.name}"`)
     },
@@ -696,10 +679,8 @@ function useFinance() {
             markFundRemoved
           )
         )
-        // Mục tiêu "mua xe" đang gắn đúng quỹ này thì gỡ luôn — nếu không, 1 quỹ tạo sau trùng tên
-        // sẽ âm thầm bị gắn vào mục tiêu (đổi tên đã cascade tương tự ở updateSavingsFund).
-        // Settlement giữ nguyên tên cũ: chỉ là lịch sử đã đóng băng (xem budget-storage.ts).
-        if (getCarGoalFundName() === name) setCarGoalFundName(null)
+        // Settlement giữ nguyên tên cũ: chỉ là lịch sử đã đóng băng (xem budget-storage.ts). Mục tiêu mua xe trỏ quỹ
+        // bằng id nên tự thành "chưa gắn" — quỹ tạo sau trùng tên có id mới, không bao giờ nhận liên kết cũ.
         toast.success(`Đã xoá quỹ tiết kiệm "${name}"`)
       } catch {
         toast.error(`Không thể xoá quỹ tiết kiệm "${name}". Vui lòng thử lại.`)

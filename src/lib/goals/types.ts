@@ -19,7 +19,8 @@ interface GoalsInput {
   goldPhan: number
   goldPricePerPhan: number
   savings: SavingsFund[]
-  carFundName: string | null
+  // Giá trị lưu của liên kết mục tiêu mua xe (id quỹ, hay tên quỹ lưu từ trước khi quỹ có id) — xem findCarGoalFund.
+  carFundId: string | null
 }
 
 export type { Goal, GoalsInput }

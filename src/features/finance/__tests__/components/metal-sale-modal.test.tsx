@@ -180,14 +180,17 @@ describe("MetalSaleModal", () => {
     expect(saveButton()).not.toBeDisabled()
   })
 
-  it("forgets a picked fund that was deleted or renamed while the form is open", () => {
+  it("keeps a picked fund renamed while the form is open, and forgets one that was deleted", () => {
     const { rerender, props } = renderModal()
     fillSale("1", "1000000")
     fireEvent.click(screen.getByRole("button", { name: "Quỹ A" }))
     expect(saveButton()).not.toBeDisabled()
 
+    // Đổi tên giữ id: vẫn là sổ đã chọn.
     rerender(<MetalSaleModal {...props} savings={[{ ...SAVINGS[0], name: "Quỹ A mới" }, SAVINGS[1]]} />)
+    expect(saveButton()).not.toBeDisabled()
 
+    rerender(<MetalSaleModal {...props} savings={[SAVINGS[1]]} />)
     expect(saveButton()).toBeDisabled()
   })
 

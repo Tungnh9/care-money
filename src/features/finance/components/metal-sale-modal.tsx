@@ -44,7 +44,7 @@ function MetalSaleModal({ metal, target, savings, onOpenChange, onSave }: MetalS
   const [date, setDate] = useState("")
   const [quantity, setQuantity] = useState("")
   const [received, setReceived] = useState("")
-  const [fundName, setFundName] = useState<string | null>(null)
+  const [fundId, setFundId] = useState<string | null>(null)
   const [note, setNote] = useState("")
 
   // Điền ô đúng 1 lần mỗi lần mở (đóng → mở), như MetalGiftModal: MetalTab dựng lại `target` mỗi lần render.
@@ -53,7 +53,7 @@ function MetalSaleModal({ metal, target, savings, onOpenChange, onSave }: MetalS
     setDate(toPurchaseDate(new Date()))
     setQuantity("")
     setReceived("")
-    setFundName(null)
+    setFundId(null)
     setNote("")
     setSeeded(true)
   }
@@ -75,9 +75,9 @@ function MetalSaleModal({ metal, target, savings, onOpenChange, onSave }: MetalS
   const receivedTooLarge = exceedsBudgetAmountLimit(received)
   const receivedValid = received !== "" && receivedValue >= 1 && !receivedTooLarge
   const receivedInvalid = received !== "" && !receivedValid
-  // Sổ đang chọn có thể vừa bị đổi tên/xoá ở nơi khác trong lúc modal còn mở — chỉ coi là đã chọn khi tên đó
-  // vẫn còn, như cửa hàng ở EditMetalPurchaseModal; nếu không hook sẽ từ chối vì không tìm thấy sổ.
-  const selectedFund = fundName !== null && savings.some((fund) => fund.name === fundName) ? fundName : null
+  // Sổ đang chọn có thể vừa bị xoá ở nơi khác trong lúc modal còn mở — chỉ coi là đã chọn khi sổ đó vẫn còn,
+  // như cửa hàng ở EditMetalPurchaseModal; nếu không hook sẽ từ chối vì không tìm thấy sổ.
+  const selectedFund = savings.find((fund) => fund.id === fundId) ?? null
   const disabled = !normalizedDate || beforePurchase || !quantityValid || !receivedValid || !selectedFund
   const pl =
     quantityValid && receivedValid
@@ -91,7 +91,7 @@ function MetalSaleModal({ metal, target, savings, onOpenChange, onSave }: MetalS
       date: normalizedDate,
       qty: quantityValue,
       received: receivedValue,
-      fundName: selectedFund,
+      fundName: selectedFund.name,
       ...(trimmedNote ? { note: trimmedNote } : {}),
     })
     if (saved) onOpenChange(false)
@@ -156,7 +156,7 @@ function MetalSaleModal({ metal, target, savings, onOpenChange, onSave }: MetalS
         >
           Sổ nhận tiền
         </span>
-        <FundPicker savings={savings} selected={selectedFund} onSelect={setFundName} />
+        <FundPicker savings={savings} selected={selectedFund?.id ?? null} onSelect={setFundId} />
       </div>
 
       <Field

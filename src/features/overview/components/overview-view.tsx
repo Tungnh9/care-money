@@ -67,7 +67,7 @@ function OverviewView({ vocab, grammar }: OverviewViewProps) {
   const { entries } = useJournal()
   const { salaries, expenses, settlements, incomes } = useBudget()
   const { tasks, toggleTask, learned, wordReviews } = useStudy()
-  const { fundName } = useCarGoalFund()
+  const { fundId } = useCarGoalFund()
   const { tasks: workTasks, toggleTask: toggleWorkTask } = useWork()
 
   function enabled(key: string): boolean {
@@ -105,7 +105,7 @@ function OverviewView({ vocab, grammar }: OverviewViewProps) {
       goldPhan: summary.goldPhan,
       goldPricePerPhan,
       savings,
-      carFundName: fundName,
+      carFundId: fundId,
     },
     hidden
   )

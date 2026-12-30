@@ -24,7 +24,7 @@ import {
 } from "@/lib/data-transfer"
 import { setStoredJournal } from "@/lib/journal/journal-storage"
 import { setStoredBudget } from "@/lib/budget/budget-storage"
-import { setCarGoalFundName } from "@/lib/goals/car-goal-storage"
+import { setCarGoalFundId } from "@/lib/goals/car-goal-storage"
 
 describe("buildExportPayload", () => {
   it("wraps a snapshot with the version and export timestamp", () => {
@@ -38,7 +38,7 @@ describe("buildExportPayload", () => {
         netWorthHistory: DEFAULT_NET_WORTH_HISTORY,
         work: DEFAULT_WORK_STATE,
         lifePlan: DEFAULT_LIFE_PLAN_STATE,
-        goals: { carFundName: "Quỹ mua xe" },
+        goals: { carFundId: "Quỹ mua xe" },
       },
       "2026-08-14T09:00:00.000Z"
     )
@@ -94,21 +94,28 @@ describe("parseImportPayload", () => {
   })
 
   it("restores the car-goal fund link from the goals section", () => {
+    const result = parseImportPayload(JSON.stringify({ version: EXPORT_VERSION, goals: { carFundId: "Quỹ mua xe" } }))
+
+    expect(result.ok).toBe(true)
+    if (result.ok) expect(result.data.goals).toEqual({ carFundId: "Quỹ mua xe" })
+  })
+
+  it("reads the car-goal link of a backup made before funds had ids (saved by fund name)", () => {
     const result = parseImportPayload(JSON.stringify({ version: EXPORT_VERSION, goals: { carFundName: "Quỹ mua xe" } }))
 
     expect(result.ok).toBe(true)
-    if (result.ok) expect(result.data.goals).toEqual({ carFundName: "Quỹ mua xe" })
+    if (result.ok) expect(result.data.goals).toEqual({ carFundId: "Quỹ mua xe" })
   })
 
   it("keeps an explicit null link (no fund chosen) distinct from a missing goals section", () => {
-    const result = parseImportPayload(JSON.stringify({ version: EXPORT_VERSION, goals: { carFundName: null } }))
+    const result = parseImportPayload(JSON.stringify({ version: EXPORT_VERSION, goals: { carFundId: null } }))
 
     expect(result.ok).toBe(true)
-    if (result.ok) expect(result.data.goals).toEqual({ carFundName: null })
+    if (result.ok) expect(result.data.goals).toEqual({ carFundId: null })
   })
 
   it("treats a wrong-typed goals section as missing rather than guessing a link", () => {
-    for (const goals of ["x", { carFundName: 123 }, { carFundName: ["a"] }, {}]) {
+    for (const goals of ["x", { carFundId: 123 }, { carFundId: ["a"] }, {}]) {
       const result = parseImportPayload(JSON.stringify({ version: EXPORT_VERSION, goals }))
 
       expect(result.ok).toBe(true)
@@ -697,7 +704,7 @@ describe("parseImportPayload — Plan", () => {
       netWorthHistory: DEFAULT_NET_WORTH_HISTORY,
       work: DEFAULT_WORK_STATE,
       lifePlan,
-      goals: { carFundName: null },
+      goals: { carFundId: null },
     }
     return { ...buildExportPayload(snapshot, "2026-10-30T02:00:00.000Z") }
   }
@@ -864,12 +871,12 @@ describe("readLocalSnapshot", () => {
   it("reads every section this device holds, including the car-goal link", () => {
     window.localStorage.clear()
     setStoredJournal({ entries: [{ id: 1, text: "Bài", time: "09:00", date: "07/11", words: 1, mood: null }] })
-    setCarGoalFundName("Quỹ mua xe")
+    setCarGoalFundId("Quỹ mua xe")
 
     const snapshot = readLocalSnapshot()
 
     expect(snapshot.journal.entries).toHaveLength(1)
-    expect(snapshot.goals).toEqual({ carFundName: "Quỹ mua xe" })
+    expect(snapshot.goals).toEqual({ carFundId: "Quỹ mua xe" })
     expect(snapshot.lifePlan).toEqual(DEFAULT_LIFE_PLAN_STATE)
     window.localStorage.clear()
   })
@@ -891,7 +898,7 @@ describe("isSnapshotEmpty", () => {
     netWorthHistory: DEFAULT_NET_WORTH_HISTORY,
     work: DEFAULT_WORK_STATE,
     lifePlan: DEFAULT_LIFE_PLAN_STATE,
-    goals: { carFundName: null },
+    goals: { carFundId: null },
   }
 
   it("is empty with only defaults, settings or recorded net-worth history", () => {

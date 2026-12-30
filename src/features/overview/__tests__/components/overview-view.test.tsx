@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 
 import { DEFAULT_SETTINGS, setStoredSettings } from "@/lib/settings/settings-storage"
 import { DEFAULT_FINANCE_STATE, setStoredFinance } from "@/lib/finance/finance-storage"
-import { setCarGoalFundName } from "@/lib/goals/car-goal-storage"
+import { setCarGoalFundId } from "@/lib/goals/car-goal-storage"
 import { DEFAULT_BUDGET_STATE, setStoredBudget } from "@/lib/budget/budget-storage"
 import { DEFAULT_WORK_STATE, getStoredWork, setStoredWork } from "@/lib/work/work-storage"
 import { formatMoney } from "@/lib/format"
@@ -206,7 +206,7 @@ describe("OverviewView", () => {
         { id: "legacy:Quỹ khác", name: "Quỹ khác", amount: 10_000_000, target: 50_000_000 },
       ],
     })
-    setCarGoalFundName("Quỹ mua xe")
+    setCarGoalFundId("Quỹ mua xe")
 
     render(<OverviewView vocab={VOCAB} grammar={GRAMMAR} />)
 

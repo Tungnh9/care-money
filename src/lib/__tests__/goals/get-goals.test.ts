@@ -9,7 +9,7 @@ const GOALS_INPUT: GoalsInput = {
   goldPhan: 60,
   goldPricePerPhan: 935_000,
   savings: [],
-  carFundName: null,
+  carFundId: null,
 }
 
 describe("getGoals", () => {
@@ -84,11 +84,11 @@ describe("getGoals", () => {
     expect(carGoal).toMatchObject({ now: 0, target: 1, percent: 0, linked: false })
   })
 
-  it("computes the car goal from the linked savings fund when carFundName matches", () => {
+  it("computes the car goal from the linked savings fund when carFundId matches", () => {
     const { goals } = getGoals({
       ...GOALS_INPUT,
       savings: [{ id: "legacy:Quỹ mua xe", name: "Quỹ mua xe", amount: 30_000_000, target: 200_000_000 }],
-      carFundName: "Quỹ mua xe",
+      carFundId: "Quỹ mua xe",
     })
 
     const carGoal = goals.find((g) => g.key === "car")
@@ -100,11 +100,11 @@ describe("getGoals", () => {
     })
   })
 
-  it("falls back to the unlinked placeholder when carFundName points to a deleted fund", () => {
+  it("falls back to the unlinked placeholder when carFundId points to a deleted fund", () => {
     const { goals } = getGoals({
       ...GOALS_INPUT,
       savings: [{ id: "legacy:Quỹ mua xe", name: "Quỹ mua xe", amount: 30_000_000, target: 200_000_000 }],
-      carFundName: "Quỹ đã xóa",
+      carFundId: "Quỹ đã xóa",
     })
 
     const carGoal = goals.find((g) => g.key === "car")
@@ -115,7 +115,7 @@ describe("getGoals", () => {
     const { goals, avg } = getGoals({
       ...GOALS_INPUT,
       savings: [{ id: "legacy:Quỹ mua xe", name: "Quỹ mua xe", amount: 0, target: 0 }],
-      carFundName: "Quỹ mua xe",
+      carFundId: "Quỹ mua xe",
     })
 
     const carGoal = goals.find((g) => g.key === "car")
@@ -126,11 +126,26 @@ describe("getGoals", () => {
     expect(avg).toBe(26)
   })
 
+  it("links the car goal by fund id, so a newer fund sharing a deleted fund's name is not linked", () => {
+    const savings = [
+      { id: "f1", name: "Quỹ mua xe", amount: 30_000_000, target: 200_000_000 },
+      { id: "f2", name: "Quỹ xe 2", amount: 10_000_000, target: 100_000_000 },
+    ]
+
+    expect(getGoals({ ...GOALS_INPUT, savings, carFundId: "f2" }).goals.find((g) => g.key === "car")).toMatchObject({
+      percent: 10,
+      linked: true,
+    })
+    expect(
+      getGoals({ ...GOALS_INPUT, savings, carFundId: "Quỹ mua xe" }).goals.find((g) => g.key === "car")
+    ).toMatchObject({ linked: false })
+  })
+
   it("does not mark a car fund that holds money but has no target as done", () => {
     const { goals } = getGoals({
       ...GOALS_INPUT,
       savings: [{ id: "legacy:Quỹ mua xe", name: "Quỹ mua xe", amount: 5_000_000, target: 0 }],
-      carFundName: "Quỹ mua xe",
+      carFundId: "Quỹ mua xe",
     })
 
     expect(goals.find((g) => g.key === "car")).toMatchObject({ percent: 0, done: false })

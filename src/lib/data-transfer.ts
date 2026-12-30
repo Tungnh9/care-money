@@ -31,7 +31,7 @@ import {
   parseLifePlanState,
   type LifePlanState,
 } from "@/lib/life-plan/life-plan-storage"
-import { CAR_GOAL_FUND_KEY, getCarGoalFundName } from "@/lib/goals/car-goal-storage"
+import { CAR_GOAL_FUND_KEY, getCarGoalFundId } from "@/lib/goals/car-goal-storage"
 import { dayKey } from "@/lib/date"
 
 const EXPORT_VERSION = 1
@@ -49,11 +49,12 @@ interface ExportSnapshot {
 }
 
 interface GoalsSnapshot {
-  carFundName: string | null
+  // Giá trị lưu của liên kết mục tiêu mua xe — id quỹ, hay tên quỹ ở bản sao làm trước khi quỹ có id.
+  carFundId: string | null
 }
 
 // Bản nhập vào (file hoặc cloud) có thể thiếu `goals` nếu được tạo trước khi có mục này — lúc đó
-// `goals` là undefined, nghĩa là "giữ nguyên liên kết đang có trên máy", khác với carFundName null
+// `goals` là undefined, nghĩa là "giữ nguyên liên kết đang có trên máy", khác với carFundId null
 // ("không gắn quỹ nào").
 type ImportedSnapshot = Omit<ExportSnapshot, "goals"> & { goals?: GoalsSnapshot }
 
@@ -83,7 +84,7 @@ function readLocalSnapshot(): ExportSnapshot {
     netWorthHistory: getStoredNetWorthHistory(),
     work: getStoredWork(),
     lifePlan: getStoredLifePlan(),
-    goals: { carFundName: getCarGoalFundName() },
+    goals: { carFundId: getCarGoalFundId() },
   }
 }
 
@@ -148,8 +149,9 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 function parseGoalsSnapshot(value: unknown): GoalsSnapshot | undefined {
   if (!isObject(value)) return undefined
-  const { carFundName } = value
-  if (carFundName === null || typeof carFundName === "string") return { carFundName }
+  // Bản sao làm trước khi quỹ có id ghi `carFundName` (tên quỹ) — đọc như liên kết cũ trên máy (findCarGoalFund).
+  const carFundId = "carFundId" in value ? value.carFundId : value.carFundName
+  if (carFundId === null || typeof carFundId === "string") return { carFundId }
   return undefined
 }
 

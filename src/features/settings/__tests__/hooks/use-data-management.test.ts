@@ -23,7 +23,7 @@ import {
 import { notifyDataChanged, onDataChanged } from "@/lib/data-change-bus"
 import { DEFAULT_SETTINGS, SETTINGS_STORAGE_KEY } from "@/lib/settings/settings-storage"
 import { setSyncSecret } from "@/lib/sync-secret-storage"
-import { CAR_GOAL_FUND_KEY, getCarGoalFundName, setCarGoalFundName } from "@/lib/goals/car-goal-storage"
+import { CAR_GOAL_FUND_KEY, getCarGoalFundId, setCarGoalFundId } from "@/lib/goals/car-goal-storage"
 import { EXPORT_VERSION } from "@/lib/data-transfer"
 import {
   BACKUP_STATUS_KEY,
@@ -438,7 +438,7 @@ describe("useDataManagement", () => {
         netWorthHistory: DEFAULT_NET_WORTH_HISTORY,
         work: DEFAULT_WORK_STATE,
         lifePlan: DEFAULT_LIFE_PLAN_STATE,
-        goals: { carFundName: null },
+        goals: { carFundId: null },
       }),
       { baseEtag: null, force: false }
     )
@@ -811,7 +811,7 @@ describe("useDataManagement", () => {
 
   describe("car-goal fund link", () => {
     it("exportData writes the current car-goal link into the exported file", async () => {
-      setCarGoalFundName("Quỹ mua xe")
+      setCarGoalFundId("Quỹ mua xe")
       const { result } = renderDataManagement()
 
       act(() => {
@@ -825,11 +825,11 @@ describe("useDataManagement", () => {
         reader.readAsText(blob)
       })
       const exported = JSON.parse(text)
-      expect(exported.goals).toEqual({ carFundName: "Quỹ mua xe" })
+      expect(exported.goals).toEqual({ carFundId: "Quỹ mua xe" })
     })
 
     it("pushToCloud sends the current car-goal link", async () => {
-      setCarGoalFundName("Quỹ mua xe")
+      setCarGoalFundId("Quỹ mua xe")
       vi.mocked(pushSnapshot).mockResolvedValue({ ok: true, summary: "ok", etag: null })
       const { result } = renderDataManagement()
 
@@ -839,40 +839,40 @@ describe("useDataManagement", () => {
 
       expect(pushSnapshot).toHaveBeenCalledWith(
         "my-secret",
-        expect.objectContaining({ goals: { carFundName: "Quỹ mua xe" } }),
+        expect.objectContaining({ goals: { carFundId: "Quỹ mua xe" } }),
         expect.anything()
       )
     })
 
     it("importData restores the link from a backup that has a goals section", async () => {
-      setCarGoalFundName("Quỹ cũ")
+      setCarGoalFundId("Quỹ cũ")
       const { result } = renderDataManagement()
 
-      await importAndConfirm(result, backupFile({ goals: { carFundName: "Quỹ mua xe" } }))
+      await importAndConfirm(result, backupFile({ goals: { carFundId: "Quỹ mua xe" } }))
 
-      expect(getCarGoalFundName()).toBe("Quỹ mua xe")
+      expect(getCarGoalFundId()).toBe("Quỹ mua xe")
     })
 
     it("importData clears the link when the backup explicitly has no fund chosen", async () => {
-      setCarGoalFundName("Quỹ cũ")
+      setCarGoalFundId("Quỹ cũ")
       const { result } = renderDataManagement()
 
-      await importAndConfirm(result, backupFile({ goals: { carFundName: null } }))
+      await importAndConfirm(result, backupFile({ goals: { carFundId: null } }))
 
-      expect(getCarGoalFundName()).toBeNull()
+      expect(getCarGoalFundId()).toBeNull()
     })
 
     it("importData keeps this device's link when the backup predates the goals section", async () => {
-      setCarGoalFundName("Quỹ mua xe")
+      setCarGoalFundId("Quỹ mua xe")
       const { result } = renderDataManagement()
 
       await importAndConfirm(result, backupFile({}))
 
-      expect(getCarGoalFundName()).toBe("Quỹ mua xe")
+      expect(getCarGoalFundId()).toBe("Quỹ mua xe")
     })
 
     it("pullFromCloud restores the link from the cloud snapshot", async () => {
-      setCarGoalFundName("Quỹ cũ")
+      setCarGoalFundId("Quỹ cũ")
       vi.mocked(pullSnapshot).mockResolvedValue({
         ok: true,
         data: {
@@ -884,7 +884,7 @@ describe("useDataManagement", () => {
           netWorthHistory: DEFAULT_NET_WORTH_HISTORY,
           work: DEFAULT_WORK_STATE,
           lifePlan: DEFAULT_LIFE_PLAN_STATE,
-          goals: { carFundName: "Quỹ mua xe" },
+          goals: { carFundId: "Quỹ mua xe" },
         },
         summary: "ok",
         exportedAt: null,
@@ -894,11 +894,11 @@ describe("useDataManagement", () => {
 
       await pullAndConfirm(result, "my-secret")
 
-      expect(getCarGoalFundName()).toBe("Quỹ mua xe")
+      expect(getCarGoalFundId()).toBe("Quỹ mua xe")
     })
 
     it("pullFromCloud clears the link when the cloud snapshot explicitly has no fund chosen", async () => {
-      setCarGoalFundName("Quỹ cũ")
+      setCarGoalFundId("Quỹ cũ")
       vi.mocked(pullSnapshot).mockResolvedValue({
         ok: true,
         data: {
@@ -910,7 +910,7 @@ describe("useDataManagement", () => {
           netWorthHistory: DEFAULT_NET_WORTH_HISTORY,
           work: DEFAULT_WORK_STATE,
           lifePlan: DEFAULT_LIFE_PLAN_STATE,
-          goals: { carFundName: null },
+          goals: { carFundId: null },
         },
         summary: "ok",
         exportedAt: null,
@@ -920,11 +920,11 @@ describe("useDataManagement", () => {
 
       await pullAndConfirm(result, "my-secret")
 
-      expect(getCarGoalFundName()).toBeNull()
+      expect(getCarGoalFundId()).toBeNull()
     })
 
     it("pullFromCloud keeps this device's link when the cloud snapshot predates the goals section", async () => {
-      setCarGoalFundName("Quỹ mua xe")
+      setCarGoalFundId("Quỹ mua xe")
       vi.mocked(pullSnapshot).mockResolvedValue({
         ok: true,
         data: {
@@ -945,11 +945,11 @@ describe("useDataManagement", () => {
 
       await pullAndConfirm(result, "my-secret")
 
-      expect(getCarGoalFundName()).toBe("Quỹ mua xe")
+      expect(getCarGoalFundId()).toBe("Quỹ mua xe")
     })
 
     it("pullFromCloud leaves the link untouched when the pull fails", async () => {
-      setCarGoalFundName("Quỹ mua xe")
+      setCarGoalFundId("Quỹ mua xe")
       vi.mocked(pullSnapshot).mockResolvedValue({ ok: false, error: "Sai secret đồng bộ." })
       const { result } = renderDataManagement()
 
@@ -957,18 +957,18 @@ describe("useDataManagement", () => {
         await result.current.pullFromCloud("wrong-secret")
       })
 
-      expect(getCarGoalFundName()).toBe("Quỹ mua xe")
+      expect(getCarGoalFundId()).toBe("Quỹ mua xe")
     })
 
     it("wipeData removes the link along with the savings funds it pointed to", () => {
-      setCarGoalFundName("Quỹ mua xe")
+      setCarGoalFundId("Quỹ mua xe")
       const { result } = renderDataManagement()
 
       act(() => {
         result.current.wipeData()
       })
 
-      expect(getCarGoalFundName()).toBeNull()
+      expect(getCarGoalFundId()).toBeNull()
     })
   })
 

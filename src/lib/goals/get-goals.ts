@@ -2,6 +2,7 @@ import { formatPhan } from "@/lib/finance/finance-calculations"
 import type { SavingsFund } from "@/lib/finance/types"
 import { formatMoney } from "@/lib/format"
 
+import { findCarGoalFund } from "@/lib/goals/car-goal-storage"
 import type { Goal, GoalsInput } from "@/lib/goals/types"
 
 const GOLD_TARGET_PHAN = 180 // 18 chỉ
@@ -48,7 +49,7 @@ function withPercent(now: number, target: number) {
 function getGoals(data: GoalsInput, hidden = false): { goals: Goal[]; avg: number } {
   const { savingsTotal, goldPhan, goldPricePerPhan } = data
 
-  const carFund = data.carFundName ? data.savings.find((f) => f.name === data.carFundName) : undefined
+  const carFund = findCarGoalFund(data.savings, data.carFundId)
 
   const defs = [
     {

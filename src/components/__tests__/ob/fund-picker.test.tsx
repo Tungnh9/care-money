@@ -35,19 +35,19 @@ describe("FundPicker", () => {
     })
   })
 
-  it("selects a fund by name when clicking an unselected pill", () => {
+  it("selects a fund by id when clicking an unselected pill", () => {
     const onSelect = vi.fn()
     render(<FundPicker savings={SAVINGS} selected={null} onSelect={onSelect} />)
 
     fireEvent.click(screen.getByRole("button", { name: "Quỹ mua xe" }))
 
     expect(onSelect).toHaveBeenCalledTimes(1)
-    expect(onSelect).toHaveBeenCalledWith("Quỹ mua xe")
+    expect(onSelect).toHaveBeenCalledWith("legacy:Quỹ mua xe")
   })
 
   it("deselects the fund (calls onSelect with null) when clicking the already-selected pill", () => {
     const onSelect = vi.fn()
-    render(<FundPicker savings={SAVINGS} selected="Quỹ mua xe" onSelect={onSelect} />)
+    render(<FundPicker savings={SAVINGS} selected="legacy:Quỹ mua xe" onSelect={onSelect} />)
 
     const activeButton = screen.getByRole("button", { name: "Quỹ mua xe" })
     expect(activeButton).toHaveClass("border-[var(--ob-color-action)]")

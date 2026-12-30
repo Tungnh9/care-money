@@ -12,7 +12,7 @@ import {
   type FinanceState,
 } from "@/lib/finance/finance-storage"
 import type { CreditCard } from "@/lib/finance/types"
-import { CAR_GOAL_FUND_KEY, getCarGoalFundName, setCarGoalFundName } from "@/lib/goals/car-goal-storage"
+import { CAR_GOAL_FUND_KEY, findCarGoalFund, getCarGoalFundId, setCarGoalFundId } from "@/lib/goals/car-goal-storage"
 import { BUDGET_STORAGE_KEY, DEFAULT_BUDGET_STATE, getStoredBudget, setStoredBudget } from "@/lib/budget/budget-storage"
 import { totalExpensesForMonth } from "@/lib/budget/budget-calculations"
 import type { Expense } from "@/lib/budget/types"
@@ -20,6 +20,11 @@ import { useBudget } from "@/lib/budget/use-budget"
 import { toast } from "sonner"
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+
+// Quỹ mà mục tiêu mua xe đang gắn — tìm đúng như trang Mục tiêu.
+function carGoalFundName(): string | null {
+  return findCarGoalFund(getStoredFinance().savings, getCarGoalFundId())?.name ?? null
+}
 
 // Hộp xác nhận xoá luôn mở trên bản khoản chi đang lưu — test lấy đúng bản đó như UI.
 function openedExpense(id: number): Expense {
@@ -126,12 +131,12 @@ describe("useFinance", () => {
     expect(getStoredFinance().savings[0].amount).toBe(8_000_000)
   })
 
-  it("updateSavingsFund keeps the car-goal link pointed at the fund when it's renamed", async () => {
+  it("updateSavingsFund keeps the car goal on the fund when it's renamed, without rewriting the link", async () => {
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
       savings: [{ id: "legacy:Quỹ dự phòng", name: "Quỹ dự phòng", amount: 5_000_000, target: 20_000_000 }],
     })
-    setCarGoalFundName("Quỹ dự phòng")
+    setCarGoalFundId("Quỹ dự phòng")
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.savings).toHaveLength(1))
 
@@ -143,11 +148,12 @@ describe("useFinance", () => {
       })
     })
 
-    expect(getCarGoalFundName()).toBe("Quỹ khẩn cấp")
+    expect(carGoalFundName()).toBe("Quỹ khẩn cấp")
+    expect(getCarGoalFundId()).toBe("Quỹ dự phòng")
   })
 
   it("updateSavingsFund does not touch the car-goal link when renaming an unrelated fund", async () => {
-    setCarGoalFundName("Quỹ mua xe")
+    setCarGoalFundId("Quỹ mua xe")
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.savings).toEqual([]))
 
@@ -162,7 +168,7 @@ describe("useFinance", () => {
       })
     })
 
-    expect(getCarGoalFundName()).toBe("Quỹ mua xe")
+    expect(getCarGoalFundId()).toBe("Quỹ mua xe")
   })
 
   it("updateSavingsFund cascades a rename into historical budget settlements", async () => {
@@ -1402,7 +1408,7 @@ describe("useFinance — tên quỹ và thẻ không được trùng", () => {
         { id: "legacy:Quỹ B", name: "Quỹ B", amount: 200, target: 2_000 },
       ],
     })
-    setCarGoalFundName("Quỹ B")
+    setCarGoalFundId("Quỹ B")
     setStoredBudget({
       ...DEFAULT_BUDGET_STATE,
       settlements: [
@@ -1425,7 +1431,7 @@ describe("useFinance — tên quỹ và thẻ không được trùng", () => {
 
     expect(result.current.savings.map((f) => f.name)).toEqual(["Quỹ A", "Quỹ B"])
     expect(getStoredFinance().savings.map((f) => f.amount)).toEqual([100, 200])
-    expect(getCarGoalFundName()).toBe("Quỹ B")
+    expect(getCarGoalFundId()).toBe("Quỹ B")
     expect(getStoredBudget().settlements[0].fundName).toBe("Quỹ B")
     expect(toast.error).toHaveBeenCalledWith('Đã có quỹ tiết kiệm tên "Quỹ A". Vui lòng chọn tên khác.')
   })
@@ -1472,13 +1478,32 @@ describe("useFinance — liên kết mục tiêu mua xe khi xoá/tạo quỹ", (
       ...DEFAULT_FINANCE_STATE,
       savings: [{ id: "legacy:Quỹ mua xe", name: "Quỹ mua xe", amount: 1, target: 2 }],
     })
-    setCarGoalFundName("Quỹ mua xe")
+    setCarGoalFundId("Quỹ mua xe")
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.savings).toHaveLength(1))
 
     act(() => result.current.removeSavingsFund("Quỹ mua xe"))
 
-    expect(getCarGoalFundName()).toBeNull()
+    expect(carGoalFundName()).toBeNull()
+  })
+
+  it("never writes the car-goal link: a renamed fund stays linked, a new fund under the same name does not", async () => {
+    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [{ id: "f1", name: "Quỹ mua xe", amount: 1, target: 2 }] })
+    setCarGoalFundId("f1")
+    const { result } = renderHook(() => useFinance())
+    await waitFor(() => expect(result.current.savings).toHaveLength(1))
+    const spy = vi.spyOn(Storage.prototype, "setItem")
+
+    act(() => result.current.updateSavingsFund("Quỹ mua xe", { name: "Quỹ xe mới", amount: 1, target: 2 }))
+    expect(carGoalFundName()).toBe("Quỹ xe mới")
+
+    act(() => result.current.removeSavingsFund("Quỹ xe mới"))
+    act(() => result.current.addSavingsFund({ name: "Quỹ xe mới", amount: 5, target: 9 }))
+    expect(carGoalFundName()).toBeNull()
+
+    const carGoalWrites = spy.mock.calls.filter(([key]) => key === CAR_GOAL_FUND_KEY)
+    spy.mockRestore()
+    expect(carGoalWrites).toHaveLength(0)
   })
 
   it("removeSavingsFund leaves the car-goal link alone when deleting another fund", async () => {
@@ -1489,24 +1514,24 @@ describe("useFinance — liên kết mục tiêu mua xe khi xoá/tạo quỹ", (
         { id: "legacy:Quỹ khác", name: "Quỹ khác", amount: 1, target: 2 },
       ],
     })
-    setCarGoalFundName("Quỹ mua xe")
+    setCarGoalFundId("Quỹ mua xe")
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.savings).toHaveLength(2))
 
     act(() => result.current.removeSavingsFund("Quỹ khác"))
 
-    expect(getCarGoalFundName()).toBe("Quỹ mua xe")
+    expect(getCarGoalFundId()).toBe("Quỹ mua xe")
   })
 
   it("addSavingsFund does not let a new fund inherit a car-goal link left over from a deleted fund", async () => {
     // Liên kết mồ côi: quỹ "Quỹ mua xe" đã bị xoá từ trước bản sửa này (hay đến từ 1 file sao lưu cũ).
-    setCarGoalFundName("Quỹ mua xe")
+    setCarGoalFundId("Quỹ mua xe")
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.hydrated).toBe(true))
 
     act(() => result.current.addSavingsFund({ name: "Quỹ mua xe", amount: 1, target: 2 }))
 
-    expect(getCarGoalFundName()).toBeNull()
+    expect(carGoalFundName()).toBeNull()
   })
 
   it("addSavingsFund refuses a name the linked fund already has and leaves the car-goal link alone", async () => {
@@ -1516,7 +1541,7 @@ describe("useFinance — liên kết mục tiêu mua xe khi xoá/tạo quỹ", (
       ...DEFAULT_FINANCE_STATE,
       savings: [{ id: "legacy:Quỹ mua xe", name: "Quỹ mua xe", amount: 1, target: 2 }],
     })
-    setCarGoalFundName("Quỹ mua xe")
+    setCarGoalFundId("Quỹ mua xe")
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.savings).toHaveLength(1))
 
@@ -1524,7 +1549,7 @@ describe("useFinance — liên kết mục tiêu mua xe khi xoá/tạo quỹ", (
 
     expect(result.current.savings).toEqual([{ id: "legacy:Quỹ mua xe", name: "Quỹ mua xe", amount: 1, target: 2 }])
     expect(getStoredFinance().savings).toEqual([{ id: "legacy:Quỹ mua xe", name: "Quỹ mua xe", amount: 1, target: 2 }])
-    expect(getCarGoalFundName()).toBe("Quỹ mua xe")
+    expect(getCarGoalFundId()).toBe("Quỹ mua xe")
   })
 
   it("updateSavingsFund does not let a renamed fund inherit a car-goal link left over from a deleted fund", async () => {
@@ -1532,13 +1557,13 @@ describe("useFinance — liên kết mục tiêu mua xe khi xoá/tạo quỹ", (
       ...DEFAULT_FINANCE_STATE,
       savings: [{ id: "legacy:Quỹ khác", name: "Quỹ khác", amount: 1, target: 2 }],
     })
-    setCarGoalFundName("Quỹ mua xe")
+    setCarGoalFundId("Quỹ mua xe")
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.savings).toHaveLength(1))
 
     act(() => result.current.updateSavingsFund("Quỹ khác", { name: "Quỹ mua xe", amount: 1, target: 2 }))
 
-    expect(getCarGoalFundName()).toBeNull()
+    expect(carGoalFundName()).toBeNull()
   })
 
   it("updateSavingsFund refuses to rename onto the linked fund's name and leaves the car-goal link alone", async () => {
@@ -1549,7 +1574,7 @@ describe("useFinance — liên kết mục tiêu mua xe khi xoá/tạo quỹ", (
         { id: "legacy:Quỹ khác", name: "Quỹ khác", amount: 3, target: 4 },
       ],
     })
-    setCarGoalFundName("Quỹ mua xe")
+    setCarGoalFundId("Quỹ mua xe")
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.savings).toHaveLength(2))
 
@@ -1557,7 +1582,7 @@ describe("useFinance — liên kết mục tiêu mua xe khi xoá/tạo quỹ", (
 
     expect(result.current.savings.map((f) => f.name)).toEqual(["Quỹ mua xe", "Quỹ khác"])
     expect(getStoredFinance().savings.map((f) => f.name)).toEqual(["Quỹ mua xe", "Quỹ khác"])
-    expect(getCarGoalFundName()).toBe("Quỹ mua xe")
+    expect(getCarGoalFundId()).toBe("Quỹ mua xe")
   })
 
   it("addSavingsFund keeps a car-goal link that points at an existing fund", async () => {
@@ -1565,13 +1590,13 @@ describe("useFinance — liên kết mục tiêu mua xe khi xoá/tạo quỹ", (
       ...DEFAULT_FINANCE_STATE,
       savings: [{ id: "legacy:Quỹ mua xe", name: "Quỹ mua xe", amount: 1, target: 2 }],
     })
-    setCarGoalFundName("Quỹ mua xe")
+    setCarGoalFundId("Quỹ mua xe")
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.savings).toHaveLength(1))
 
     act(() => result.current.addSavingsFund({ name: "Quỹ khác", amount: 1, target: 2 }))
 
-    expect(getCarGoalFundName()).toBe("Quỹ mua xe")
+    expect(getCarGoalFundId()).toBe("Quỹ mua xe")
   })
 
   it("updateSavingsFund keeps the car-goal link when the linked fund is updated without being renamed", async () => {
@@ -1580,14 +1605,14 @@ describe("useFinance — liên kết mục tiêu mua xe khi xoá/tạo quỹ", (
       ...DEFAULT_FINANCE_STATE,
       savings: [{ id: "legacy:Quỹ mua xe", name: "Quỹ mua xe", amount: 1, target: 2 }],
     })
-    setCarGoalFundName("Quỹ mua xe")
+    setCarGoalFundId("Quỹ mua xe")
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.savings).toHaveLength(1))
 
     act(() => result.current.updateSavingsFund("Quỹ mua xe", { name: "Quỹ mua xe", amount: 5, target: 2 }))
 
     expect(result.current.savings[0].amount).toBe(5)
-    expect(getCarGoalFundName()).toBe("Quỹ mua xe")
+    expect(getCarGoalFundId()).toBe("Quỹ mua xe")
   })
 })
 
@@ -2922,8 +2947,7 @@ describe("useFinance — sửa quỹ đã đổi ở nơi khác", () => {
     expect(toast.success).not.toHaveBeenCalled()
   })
 
-  it("puts the fund, its sales and the car goal back when the settlement history cannot follow a rename", async () => {
-    setCarGoalFundName("Quỹ A")
+  it("puts the fund and its sales back when the settlement history cannot follow a rename", async () => {
     const result = await renderFinance()
 
     const spy = breakWritesOf(BUDGET_STORAGE_KEY)
@@ -2934,27 +2958,8 @@ describe("useFinance — sửa quỹ đã đổi ở nơi khác", () => {
 
     expect(getStoredFinance().savings).toEqual([FUND])
     expect(getStoredFinance().goldSales[0].fundName).toBe("Quỹ A")
-    expect(getCarGoalFundName()).toBe("Quỹ A")
     expect(getStoredBudget().settlements[0].fundName).toBe("Quỹ A")
     expect(toast.error).toHaveBeenCalledWith('Không thể cập nhật quỹ tiết kiệm "Quỹ B". Vui lòng thử lại.')
-    expect(toast.success).not.toHaveBeenCalled()
-  })
-
-  it("keeps the rename but says to pick the fund again when the car goal link cannot follow", async () => {
-    setCarGoalFundName("Quỹ A")
-    const result = await renderFinance()
-
-    const spy = breakWritesOf(CAR_GOAL_FUND_KEY)
-    act(() => {
-      result.current.updateSavingsFund("Quỹ A", { ...FUND, name: "Quỹ B" })
-    })
-    spy.mockRestore()
-
-    expect(getStoredFinance().savings.map((f) => f.name)).toEqual(["Quỹ B"])
-    expect(getStoredBudget().settlements[0].fundName).toBe("Quỹ B")
-    expect(toast.error).toHaveBeenCalledWith(
-      'Đã đổi tên quỹ thành "Quỹ B" nhưng không cập nhật được mục tiêu mua xe. Chọn lại quỹ ở trang Mục tiêu.'
-    )
     expect(toast.success).not.toHaveBeenCalled()
   })
 })

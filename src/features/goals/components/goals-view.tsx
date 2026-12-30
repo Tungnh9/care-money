@@ -3,6 +3,7 @@
 import { useMoneyVisibility } from "@/components/money-visibility-provider"
 import { goldReferencePricePerPhan, summarizeFinance } from "@/lib/finance/finance-calculations"
 import { useFinance } from "@/lib/finance/use-finance"
+import { findCarGoalFund } from "@/lib/goals/car-goal-storage"
 import { useCarGoalFund } from "@/lib/goals/use-car-goal-fund"
 import { getGoals } from "@/lib/goals/get-goals"
 import { GoalCard } from "./goal-card"
@@ -23,7 +24,7 @@ function GoalsView() {
     silverSales,
     invests,
   } = useFinance()
-  const { fundName, selectFund } = useCarGoalFund()
+  const { fundId, selectFund } = useCarGoalFund()
   const summary = summarizeFinance({
     savings,
     cards,
@@ -44,10 +45,12 @@ function GoalsView() {
       goldPhan: summary.goldPhan,
       goldPricePerPhan,
       savings,
-      carFundName: fundName,
+      carFundId: fundId,
     },
     hidden
   )
+  // Liên kết lưu từ trước khi quỹ có id là tên quỹ — dò ra quỹ để nút của nó hiện đã chọn (bấm lại là bỏ chọn).
+  const carFundId = findCarGoalFund(savings, fundId)?.id ?? null
 
   return (
     <div>
@@ -62,7 +65,7 @@ function GoalsView() {
             key={goal.key}
             goal={goal}
             className="min-w-0 flex-[1_1_300px]"
-            {...(goal.key === "car" ? { savings, selectedFundName: fundName, onSelectFund: selectFund } : {})}
+            {...(goal.key === "car" ? { savings, selectedFundId: carFundId, onSelectFund: selectFund } : {})}
           />
         ))}
       </div>
