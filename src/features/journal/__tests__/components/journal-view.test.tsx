@@ -595,6 +595,10 @@ describe("JournalView — bản nháp trên máy", () => {
   })
 
   it("leaves the kept draft alone while an old entry is being edited", async () => {
+    // Ghim "hôm nay" cùng năm với ENTRY_A (như khối "sửa, xoá và giữ nội dung đang viết"): sang năm khác thì nhãn ngày
+    // thêm năm ("28/09/2026") và nút "Sửa bài 28/09 20:00" không còn.
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    vi.setSystemTime(new Date(2026, 8, 30, 9, 0))
     seedEntries(ENTRY_A)
     const { unmount } = render(<JournalView />)
     typeInto(await screen.findByRole("textbox"), "Nháp bài mới")
