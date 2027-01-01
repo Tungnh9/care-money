@@ -21,6 +21,7 @@ import {
 import { GOLD_NAMING, SILVER_NAMING, formatTakenOut, type MetalNaming } from "@/lib/finance/metal-naming"
 import type {
   CreditCard,
+  CreditCardInput,
   GoldPurchase,
   Investment,
   MetalGift,
@@ -639,7 +640,7 @@ function useFinance() {
   )
 
   const addCard = useCallback(
-    (card: CreditCard) => {
+    (card: CreditCardInput) => {
       const current = getStoredFinance()
       // Thẻ định danh bằng tên (trả thẻ, sửa, xoá) — trùng tên thì trả 1 thẻ sẽ trừ nợ cả 2.
       if (current.cards.some((c) => c.name === card.name)) {
@@ -647,7 +648,9 @@ function useFinance() {
         return
       }
       try {
-        persist({ ...current, cards: [...current.cards, card] })
+        // Thẻ mới luôn nhận 1 id mới — khoản chi của 1 thẻ cũ đã xoá (dù trùng tên) không bao giờ bám vào nó.
+        const added: CreditCard = { ...card, id: newEntityId() }
+        persist({ ...current, cards: [...current.cards, added] })
         toast.success(`Đã thêm thẻ tín dụng "${card.name}"`)
       } catch {
         toast.error(`Không thể thêm thẻ tín dụng "${card.name}". Vui lòng thử lại.`)
@@ -706,7 +709,7 @@ function useFinance() {
   // `balanceEdited` false: người dùng không sửa ô Dư nợ của "Sửa thẻ" — giữ dư nợ đọc tươi, vì trong
   // lúc hộp mở có thể đã có khoản quẹt/trả ghi vào thẻ (tab khác), số chép lúc mở hộp đã cũ.
   const updateCard = useCallback(
-    (originalName: string, card: CreditCard, balanceEdited = true) => {
+    (originalName: string, card: CreditCardInput, balanceEdited = true) => {
       const current = getStoredFinance()
       if (card.name !== originalName && current.cards.some((c) => c.name === card.name)) {
         toast.error(`Đã có thẻ tín dụng tên "${card.name}". Vui lòng chọn tên khác.`)
@@ -718,7 +721,7 @@ function useFinance() {
         toast.error(`Không thể cập nhật thẻ tín dụng "${card.name}". Vui lòng thử lại.`)
         return
       }
-      const saved: CreditCard = { ...card, balance: balanceEdited ? card.balance : original.balance }
+      const saved: CreditCard = { ...card, id: original.id, balance: balanceEdited ? card.balance : original.balance }
       try {
         persist({
           ...current,

@@ -68,7 +68,9 @@ describe("FinanceSummarySection", () => {
     render(
       <FinanceSummarySection
         savings={[{ id: "legacy:Quỹ dự phòng", name: "Quỹ dự phòng", amount: 10_000_000, target: 20_000_000 }]}
-        cards={[{ name: "Thẻ A", balance: 2_000_000, min: 200_000, limit: 10_000_000, due: "15/08" }]}
+        cards={[
+          { id: "legacy:Thẻ A", name: "Thẻ A", balance: 2_000_000, min: 200_000, limit: 10_000_000, due: "15/08" },
+        ]}
         invests={[{ id: 1, name: "Quỹ cổ phiếu", cost: 4_000_000, value: 5_000_000 }]}
         summary={summary}
       />
@@ -140,8 +142,15 @@ describe("FinanceSummarySection", () => {
       <FinanceSummarySection
         savings={[]}
         cards={[
-          { name: "Thẻ A", balance: 0, min: 0, limit: 10_000_000, due: "15" },
-          { name: "Thẻ B", balance: 2_000_000, min: 200_000, limit: 10_000_000, due: "20 hàng tháng" },
+          { id: "legacy:Thẻ A", name: "Thẻ A", balance: 0, min: 0, limit: 10_000_000, due: "15" },
+          {
+            id: "legacy:Thẻ B",
+            name: "Thẻ B",
+            balance: 2_000_000,
+            min: 200_000,
+            limit: 10_000_000,
+            due: "20 hàng tháng",
+          },
         ]}
         invests={[]}
         summary={{ ...ZERO_SUMMARY, debtTotal: 2_000_000 }}
@@ -155,7 +164,7 @@ describe("FinanceSummarySection", () => {
     render(
       <FinanceSummarySection
         savings={[]}
-        cards={[{ name: "Thẻ A", balance: 0, min: 0, limit: 10_000_000, due: "15" }]}
+        cards={[{ id: "legacy:Thẻ A", name: "Thẻ A", balance: 0, min: 0, limit: 10_000_000, due: "15" }]}
         invests={[]}
         summary={ZERO_SUMMARY}
       />

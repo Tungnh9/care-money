@@ -82,7 +82,7 @@ describe("summarizeFinance", () => {
         { id: "legacy:Quỹ dự phòng", name: "Quỹ dự phòng", amount: 5_000_000, target: 20_000_000 },
         { id: "legacy:Quỹ du lịch", name: "Quỹ du lịch", amount: 2_000_000, target: 10_000_000 },
       ],
-      cards: [{ name: "Thẻ A", balance: 1_500_000, min: 200_000, limit: 10_000_000, due: "15" }],
+      cards: [{ id: "legacy:Thẻ A", name: "Thẻ A", balance: 1_500_000, min: 200_000, limit: 10_000_000, due: "15" }],
     }
 
     const summary = summarizeFinance(state)
@@ -134,7 +134,7 @@ describe("summarizeFinance", () => {
     const state: FinanceState = {
       ...DEFAULT_FINANCE_STATE,
       savings: [{ id: "legacy:Quỹ dự phòng", name: "Quỹ dự phòng", amount: 5_000_000, target: 20_000_000 }],
-      cards: [{ name: "Thẻ A", balance: 1_000_000, min: 100_000, limit: 5_000_000, due: "10" }],
+      cards: [{ id: "legacy:Thẻ A", name: "Thẻ A", balance: 1_000_000, min: 100_000, limit: 5_000_000, due: "10" }],
       gold: [{ id: 1, date: "01/01/2026", phan: 10, buy: 900_000, store: "SJC" }],
       goldStores: [{ name: "SJC", price: "950.000" }],
       invests: [{ id: 1, name: "Quỹ cổ phiếu", cost: 10_000_000, value: 12_000_000 }],
@@ -218,7 +218,7 @@ describe("nearestDueCard", () => {
   const TODAY = new Date(2026, 8, 30)
 
   function card(name: string, due: string, balance: number) {
-    return { name, balance, min: 0, limit: 10_000_000, due }
+    return { id: `legacy:${name}`, name, balance, min: 0, limit: 10_000_000, due }
   }
 
   it("picks the card whose next due date comes first, not the first card added", () => {

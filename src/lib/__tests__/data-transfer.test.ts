@@ -454,7 +454,14 @@ describe("parseImportPayload", () => {
   })
 
   it("drops only the finance elements missing required fields, keeping their valid siblings", () => {
-    const validCard = { name: "Thẻ tốt", balance: 1_000_000, min: 100_000, limit: 10_000_000, due: "15" }
+    const validCard = {
+      id: "legacy:Thẻ tốt",
+      name: "Thẻ tốt",
+      balance: 1_000_000,
+      min: 100_000,
+      limit: 10_000_000,
+      due: "15",
+    }
     const raw = JSON.stringify({
       version: EXPORT_VERSION,
       finance: { cards: [{ name: "Thẻ lỗi" }, validCard] },
@@ -506,8 +513,8 @@ describe("parseImportPayload", () => {
           { id: "legacy:Quỹ A", name: "Quỹ A", amount: 5_000, target: 9_000 },
         ],
         cards: [
-          { name: "Visa", balance: 1, min: 1, limit: 10, due: "5" },
-          { name: "Visa", balance: 2, min: 2, limit: 20, due: "6" },
+          { id: "legacy:Visa", name: "Visa", balance: 1, min: 1, limit: 10, due: "5" },
+          { id: "legacy:Visa", name: "Visa", balance: 2, min: 2, limit: 20, due: "6" },
         ],
       },
     })

@@ -13,7 +13,10 @@ interface SavingsFund {
 // Nội dung 1 quỹ ở form thêm / hộp sửa — id do hook cấp (thêm) hoặc giữ nguyên (sửa).
 type SavingsFundInput = Omit<SavingsFund, "id">
 
+// `id`: khoản chi quẹt thẻ / trả nợ thẻ (budget-data) trỏ tới thẻ bằng id này — đổi tên thẻ không phải ghi lại chúng,
+// xoá thẻ rồi tạo thẻ mới trùng tên thì thẻ mới không nhận khoản chi của thẻ đã xoá.
 interface CreditCard {
+  id: EntityId
   name: string
   balance: number
   min: number
@@ -21,6 +24,9 @@ interface CreditCard {
   due: string
   color?: string
 }
+
+// Nội dung 1 thẻ ở form thêm / hộp sửa — id do hook cấp (thêm) hoặc giữ nguyên (sửa).
+type CreditCardInput = Omit<CreditCard, "id">
 
 // Cửa hàng vàng/bạc: giá hôm nay là chuỗi chữ số (ô nhập có nhóm nghìn), tính theo đơn vị của chính
 // kim loại đó — vàng theo phân, bạc theo lượng.
@@ -97,6 +103,7 @@ export type {
   SavingsFund,
   SavingsFundInput,
   CreditCard,
+  CreditCardInput,
   MetalStore,
   MetalPurchaseBase,
   GoldStore,

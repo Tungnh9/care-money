@@ -870,7 +870,7 @@ describe("BudgetView", () => {
   it("does not flash the no-card hint or lock Quẹt thẻ before the stored cards have been read", () => {
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
-      cards: [{ name: "Visa", balance: 0, min: 0, limit: 10_000_000, due: "15" }],
+      cards: [{ id: "legacy:Visa", name: "Visa", balance: 0, min: 0, limit: 10_000_000, due: "15" }],
     })
 
     // Như lời nhắc lương: lần vẽ đầu (phía server, trước khi đọc localStorage) chưa biết có thẻ nào.
@@ -1024,7 +1024,7 @@ describe("BudgetView", () => {
   it("keeps a swipe out of đã chi and the settle card, and raises the card debt", async () => {
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
-      cards: [{ name: "Visa", balance: 0, min: 0, limit: 10_000_000, due: "" }],
+      cards: [{ id: "legacy:Visa", name: "Visa", balance: 0, min: 0, limit: 10_000_000, due: "" }],
     })
     setStoredBudget({
       ...DEFAULT_BUDGET_STATE,
@@ -1053,7 +1053,7 @@ describe("BudgetView", () => {
   it("lowers the card debt when a Trả nợ thẻ is recorded and counts it as spending", async () => {
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
-      cards: [{ name: "Visa", balance: 800_000, min: 0, limit: 10_000_000, due: "" }],
+      cards: [{ id: "legacy:Visa", name: "Visa", balance: 800_000, min: 0, limit: 10_000_000, due: "" }],
     })
     setStoredBudget({
       ...DEFAULT_BUDGET_STATE,

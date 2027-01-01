@@ -4,10 +4,10 @@ import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Field } from "@/components/ui/field"
-import type { CreditCard } from "@/lib/finance/types"
+import type { CreditCardInput } from "@/lib/finance/types"
 
 interface AddCreditCardFormProps {
-  onAdd: (card: CreditCard) => void
+  onAdd: (card: CreditCardInput) => void
   // Tên các thẻ đang có — thẻ được định danh bằng tên (trả thẻ, sửa, xoá), nên chặn trùng ngay ở form.
   existingNames?: string[]
 }

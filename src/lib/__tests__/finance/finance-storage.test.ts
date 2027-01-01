@@ -35,6 +35,7 @@ describe("getStoredFinance", () => {
       note: "Giữ đủ 6 tháng chi tiêu",
     }
     const card: Required<CreditCard> = {
+      id: "legacy:Thẻ Visa",
       name: "Thẻ Visa",
       balance: 2_000_000,
       min: 200_000,
@@ -50,7 +51,14 @@ describe("getStoredFinance", () => {
   })
 
   it("drops only the malformed element of a list field, keeping its valid siblings", () => {
-    const validCard = { name: "Thẻ tốt", balance: 1_000_000, min: 100_000, limit: 10_000_000, due: "15" }
+    const validCard = {
+      id: "legacy:Thẻ tốt",
+      name: "Thẻ tốt",
+      balance: 1_000_000,
+      min: 100_000,
+      limit: 10_000_000,
+      due: "15",
+    }
     window.localStorage.setItem(
       FINANCE_STORAGE_KEY,
       JSON.stringify({ ...DEFAULT_FINANCE_STATE, cards: [{ name: "Thẻ lỗi" }, validCard] })
@@ -241,8 +249,8 @@ describe("applySavingsFundDelta", () => {
 })
 
 describe("applyCardBalanceDelta", () => {
-  const visa = { name: "Visa", balance: 1_000_000, min: 100_000, limit: 10_000_000, due: "15" }
-  const master = { name: "Master", balance: 300_000, min: 50_000, limit: 5_000_000, due: "20" }
+  const visa = { id: "legacy:Visa", name: "Visa", balance: 1_000_000, min: 100_000, limit: 10_000_000, due: "15" }
+  const master = { id: "legacy:Master", name: "Master", balance: 300_000, min: 50_000, limit: 5_000_000, due: "20" }
 
   beforeEach(() => {
     window.localStorage.clear()
@@ -353,6 +361,7 @@ describe("parseFinanceState — tên quỹ/thẻ trùng đã lưu", () => {
       ["Visa", 1],
       ["Visa (2)", 2],
     ])
+    expect(state.cards.map((c) => c.id)).toEqual(["legacy:Visa", "legacy:Visa (2)"])
   })
 
   it("deposits a settlement into one fund only, even when the stored data had two funds with that name", () => {
@@ -590,6 +599,44 @@ describe("getStoredFinance — lần bán vàng/bạc", () => {
     setStoredFinance({ ...DEFAULT_FINANCE_STATE, goldSales: [big] })
 
     expect(getStoredFinance().goldSales).toEqual([big])
+  })
+})
+
+describe("getStoredFinance — id của thẻ tín dụng", () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
+  it("gives a card saved before ids existed the id derived from its name, and keeps a stored id as it is", () => {
+    window.localStorage.setItem(
+      FINANCE_STORAGE_KEY,
+      JSON.stringify({
+        ...DEFAULT_FINANCE_STATE,
+        cards: [
+          { name: "Visa", balance: 1, min: 1, limit: 10, due: "5" },
+          { id: "c-7a1", name: "Master", balance: 2, min: 2, limit: 20, due: "6", color: "#ff0000" },
+        ],
+      })
+    )
+
+    expect(getStoredFinance().cards).toEqual([
+      { id: "legacy:Visa", name: "Visa", balance: 1, min: 1, limit: 10, due: "5" },
+      { id: "c-7a1", name: "Master", balance: 2, min: 2, limit: 20, due: "6", color: "#ff0000" },
+    ])
+  })
+
+  it("keeps a card whose stored id is malformed, giving it the id derived from its name", () => {
+    window.localStorage.setItem(
+      FINANCE_STORAGE_KEY,
+      JSON.stringify({
+        ...DEFAULT_FINANCE_STATE,
+        cards: [{ id: null, name: "Visa", balance: 1, min: 1, limit: 10, due: "5" }],
+      })
+    )
+
+    expect(getStoredFinance().cards).toEqual([
+      { id: "legacy:Visa", name: "Visa", balance: 1, min: 1, limit: 10, due: "5" },
+    ])
   })
 })
 

@@ -6,8 +6,8 @@ import { CardPicker } from "../../components/card-picker"
 import type { CreditCard } from "@/lib/finance/types"
 
 const CARDS: CreditCard[] = [
-  { name: "Visa", balance: 2_000_000, min: 0, limit: 50_000_000, due: "15" },
-  { name: "Master card", balance: 0, min: 0, limit: 20_000_000, due: "20" },
+  { id: "legacy:Visa", name: "Visa", balance: 2_000_000, min: 0, limit: 50_000_000, due: "15" },
+  { id: "legacy:Master card", name: "Master card", balance: 0, min: 0, limit: 20_000_000, due: "20" },
 ]
 
 describe("CardPicker", () => {

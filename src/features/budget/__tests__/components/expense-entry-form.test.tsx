@@ -14,8 +14,8 @@ const TAGS: BudgetTag[] = [
   { label: "Quẹt thẻ", emoji: "🧾", desc: "", tint: "#F0ECFE", on: true },
   { label: "Trả nợ thẻ", emoji: "🏦", desc: "", tint: "#FFE0C7", on: true },
 ]
-const VISA: CreditCard = { name: "Visa", balance: 2_000_000, min: 0, limit: 50_000_000, due: "15" }
-const MASTER: CreditCard = { name: "Master", balance: 0, min: 0, limit: 20_000_000, due: "20" }
+const VISA: CreditCard = { id: "legacy:Visa", name: "Visa", balance: 2_000_000, min: 0, limit: 50_000_000, due: "15" }
+const MASTER: CreditCard = { id: "legacy:Master", name: "Master", balance: 0, min: 0, limit: 20_000_000, due: "20" }
 const SWIPE_TAG = { label: "Quẹt thẻ", emoji: "🧾", tint: "#F0ECFE" }
 const PAY_TAG = { label: "Trả nợ thẻ", emoji: "🏦", tint: "#FFE0C7" }
 const amountField = () => screen.getByLabelText("Số tiền", { exact: false })

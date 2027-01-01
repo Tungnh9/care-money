@@ -525,8 +525,8 @@ describe("useBudget — nợ thẻ", () => {
   const TAG_PAYMENT = { label: "Trả nợ thẻ", emoji: "🏦", tint: "#FFE0C7" }
   const TAG_FOOD = { label: "Ăn uống", emoji: "🍜", tint: "#FFF4D6" }
   const CARDS = [
-    { name: "Visa", balance: 2_000_000, min: 0, limit: 50_000_000, due: "15" },
-    { name: "Master", balance: 0, min: 0, limit: 10_000_000, due: "5" },
+    { id: "legacy:Visa", name: "Visa", balance: 2_000_000, min: 0, limit: 50_000_000, due: "15" },
+    { id: "legacy:Master", name: "Master", balance: 0, min: 0, limit: 10_000_000, due: "5" },
   ]
 
   const debt = (name: string) => getStoredFinance().cards.find((c) => c.name === name)?.balance
@@ -1057,7 +1057,7 @@ describe("useBudget — nợ thẻ", () => {
 })
 
 describe("useBudget — sửa/xoá khoản chi đã đổi ở nơi khác", () => {
-  const VISA = { name: "Visa", balance: 2_500_000, min: 0, limit: 50_000_000, due: "15" }
+  const VISA = { id: "legacy:Visa", name: "Visa", balance: 2_500_000, min: 0, limit: 50_000_000, due: "15" }
   const OLDER: Expense = { id: 1, dayKey: "2026-11-02", amount: 30_000, tag: null }
   const LUNCH: Expense = { id: 2, dayKey: "2026-11-03", amount: 50_000, tag: null, note: "Ăn trưa" }
   // Tab khác xoá LUNCH rồi quẹt thẻ 1 khoản mới: nextId = id lớn nhất + 1 nên khoản mới lấy lại id 2.

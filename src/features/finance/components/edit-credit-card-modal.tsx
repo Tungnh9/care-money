@@ -5,7 +5,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Field } from "@/components/ui/field"
 import { Modal } from "@/components/ui/modal"
-import type { CreditCard } from "@/lib/finance/types"
+import type { CreditCard, CreditCardInput } from "@/lib/finance/types"
 
 interface EditCreditCardModalProps {
   card: CreditCard | null
@@ -14,7 +14,7 @@ interface EditCreditCardModalProps {
   onOpenChange: (open: boolean) => void
   // `balanceEdited`: ô Dư nợ khác số đã chép lúc mở hộp. false thì updateCard giữ dư nợ đang lưu, vì
   // trong lúc hộp mở có thể đã có khoản quẹt/trả ghi vào thẻ (tab khác) — số chép lúc mở đã cũ.
-  onSave: (card: CreditCard, balanceEdited: boolean) => void
+  onSave: (card: CreditCardInput, balanceEdited: boolean) => void
 }
 
 function EditCreditCardModal({ card, existingNames = [], onOpenChange, onSave }: EditCreditCardModalProps) {

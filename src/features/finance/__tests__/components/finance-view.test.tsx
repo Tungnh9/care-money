@@ -136,9 +136,9 @@ describe("FinanceView", () => {
       JSON.stringify({
         ...DEFAULT_FINANCE_STATE,
         cards: [
-          { name: "Thẻ A", balance: 1_000_000, min: 100_000, limit: 10_000_000, due: "25/10" },
-          { name: "Thẻ B", balance: 2_000_000, min: 200_000, limit: 10_000_000, due: "05/10" },
-          { name: "Thẻ C", balance: 0, min: 0, limit: 5_000_000, due: "01" },
+          { id: "legacy:Thẻ A", name: "Thẻ A", balance: 1_000_000, min: 100_000, limit: 10_000_000, due: "25/10" },
+          { id: "legacy:Thẻ B", name: "Thẻ B", balance: 2_000_000, min: 200_000, limit: 10_000_000, due: "05/10" },
+          { id: "legacy:Thẻ C", name: "Thẻ C", balance: 0, min: 0, limit: 5_000_000, due: "01" },
         ],
       })
     )
@@ -153,7 +153,7 @@ describe("FinanceView", () => {
       FINANCE_STORAGE_KEY,
       JSON.stringify({
         ...DEFAULT_FINANCE_STATE,
-        cards: [{ name: "Thẻ A", balance: 0, min: 0, limit: 10_000_000, due: "15 hàng tháng" }],
+        cards: [{ id: "legacy:Thẻ A", name: "Thẻ A", balance: 0, min: 0, limit: 10_000_000, due: "15 hàng tháng" }],
       })
     )
 

@@ -151,7 +151,9 @@ describe("EditExpenseModal", () => {
   })
 })
 
-const CARDS: CreditCard[] = [{ name: "Visa", balance: 1_000_000, min: 0, limit: 10_000_000, due: "" }]
+const CARDS: CreditCard[] = [
+  { id: "legacy:Visa", name: "Visa", balance: 1_000_000, min: 0, limit: 10_000_000, due: "" },
+]
 const SWIPE_TAG = { label: "Quẹt thẻ", emoji: "🧾", tint: "#F0ECFE" }
 const PAY_TAG = { label: "Trả nợ thẻ", emoji: "💳", tint: "#EAF1FE" }
 const SWIPE: Expense = {

@@ -6,6 +6,7 @@ import { EditCreditCardModal } from "../../components/edit-credit-card-modal"
 import type { CreditCard } from "@/lib/finance/types"
 
 const CARD: CreditCard = {
+  id: "legacy:Techcombank Visa",
   name: "Techcombank Visa",
   balance: 5_000_000,
   min: 500_000,
@@ -93,6 +94,7 @@ describe("EditCreditCardModal", () => {
 
   it("reseeds fields when switching to a different card while already open", () => {
     const OTHER: CreditCard = {
+      id: "legacy:Vietcombank Visa",
       name: "Vietcombank Visa",
       balance: 1_000_000,
       min: 100_000,

@@ -14,13 +14,13 @@ import { formatMoney } from "@/lib/format"
 import { AddCreditCardForm } from "./add-credit-card-form"
 import { EditCreditCardModal } from "./edit-credit-card-modal"
 import { PayCreditCardModal } from "./pay-credit-card-modal"
-import type { CreditCard } from "@/lib/finance/types"
+import type { CreditCard, CreditCardInput } from "@/lib/finance/types"
 
 interface CreditCardsTabProps {
   cards: CreditCard[]
-  onAddCard: (card: CreditCard) => void
+  onAddCard: (card: CreditCardInput) => void
   onPayCard: (name: string, amount: number) => boolean
-  onUpdateCard: (originalName: string, card: CreditCard, balanceEdited: boolean) => void
+  onUpdateCard: (originalName: string, card: CreditCardInput, balanceEdited: boolean) => void
   onRemoveCard: (name: string) => void
 }
 

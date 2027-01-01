@@ -8,6 +8,7 @@ import { CreditCardsTab } from "../../components/credit-cards-tab"
 import type { CreditCard } from "@/lib/finance/types"
 
 const CARD: CreditCard = {
+  id: "legacy:Techcombank Visa",
   name: "Techcombank Visa",
   balance: 5_000_000,
   min: 500_000,
@@ -52,6 +53,7 @@ describe("CreditCardsTab", () => {
 
   it("shows a warning-tone progress bar when the balance exceeds the limit", () => {
     const overLimitCard: CreditCard = {
+      id: "legacy:Vietcombank Visa",
       name: "Vietcombank Visa",
       balance: 40_000_000,
       min: 1_000_000,
@@ -75,6 +77,7 @@ describe("CreditCardsTab", () => {
 
   it("shows the normal-tone progress bar when the balance is within the limit", () => {
     const withinLimitCard: CreditCard = {
+      id: "legacy:Sacombank Visa",
       name: "Sacombank Visa",
       balance: 7_500_000,
       min: 500_000,

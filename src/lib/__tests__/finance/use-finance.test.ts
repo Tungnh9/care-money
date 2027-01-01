@@ -264,6 +264,27 @@ describe("useFinance", () => {
 
     expect(result.current.cards).toHaveLength(1)
     expect(result.current.cards[0].balance).toBe(2_000_000)
+    expect(result.current.cards[0].id).toEqual(expect.any(String))
+    expect(getStoredFinance().cards[0].id).toBe(result.current.cards[0].id)
+  })
+
+  it("addCard never reuses the id of a card deleted before, even under the same name", async () => {
+    const { result } = renderHook(() => useFinance())
+    await waitFor(() => expect(result.current.cards).toEqual([]))
+
+    act(() => {
+      result.current.addCard({ name: "Thẻ A", balance: 1, min: 1, limit: 1, due: "1" })
+    })
+    const firstId = result.current.cards[0].id
+    act(() => {
+      result.current.removeCard("Thẻ A")
+    })
+    act(() => {
+      result.current.addCard({ name: "Thẻ A", balance: 2, min: 2, limit: 2, due: "2" })
+    })
+
+    expect(result.current.cards).toHaveLength(1)
+    expect(result.current.cards[0].id).not.toBe(firstId)
   })
 
   it("payCard lowers the debt and refuses a payment larger than the debt instead of dropping the rest", async () => {
@@ -295,6 +316,7 @@ describe("useFinance", () => {
     act(() => {
       result.current.addCard({ name: "Thẻ A", balance: 2_000_000, min: 200_000, limit: 10_000_000, due: "15" })
     })
+    const { id } = result.current.cards[0]
     act(() => {
       result.current.updateCard("Thẻ A", {
         name: "Thẻ A Visa",
@@ -307,6 +329,7 @@ describe("useFinance", () => {
 
     expect(result.current.cards).toHaveLength(1)
     expect(result.current.cards[0]).toEqual({
+      id,
       name: "Thẻ A Visa",
       balance: 1_000_000,
       min: 100_000,
@@ -1366,7 +1389,7 @@ describe("useFinance — dữ liệu do nơi khác ghi", () => {
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
       savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 10_000_000, target: 50_000_000 }],
-      cards: [{ name: "Thẻ A", balance: 2_000_000, min: 200_000, limit: 10_000_000, due: "15" }],
+      cards: [{ id: "legacy:Thẻ A", name: "Thẻ A", balance: 2_000_000, min: 200_000, limit: 10_000_000, due: "15" }],
     })
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.savings).toHaveLength(1))
@@ -1865,9 +1888,16 @@ describe("useFinance — thẻ gắn với khoản chi", () => {
   const TAG_SWIPE = { label: "Quẹt thẻ", emoji: "🧾", tint: "#F0ECFE" }
   const TAG_PAYMENT = { label: "Trả nợ thẻ", emoji: "🏦", tint: "#FFE0C7" }
   const TAG_FOOD = { label: "Ăn uống", emoji: "🍜", tint: "#FFF4D6" }
-  const VISA: CreditCard = { name: "Visa", balance: 1_000_000, min: 0, limit: 50_000_000, due: "15" }
-  const MASTER: CreditCard = { name: "Master", balance: 300_000, min: 0, limit: 10_000_000, due: "5" }
-  const AMEX: CreditCard = { name: "Amex", balance: 0, min: 0, limit: 20_000_000, due: "25" }
+  const VISA: CreditCard = { id: "legacy:Visa", name: "Visa", balance: 1_000_000, min: 0, limit: 50_000_000, due: "15" }
+  const MASTER: CreditCard = {
+    id: "legacy:Master",
+    name: "Master",
+    balance: 300_000,
+    min: 0,
+    limit: 10_000_000,
+    due: "5",
+  }
+  const AMEX: CreditCard = { id: "legacy:Amex", name: "Amex", balance: 0, min: 0, limit: 20_000_000, due: "25" }
   const EXPENSES: Expense[] = [
     { id: 4, dayKey: "2026-11-04", amount: 500_000, tag: TAG_SWIPE, card: { kind: "swipe", cardName: "Visa" } },
     { id: 3, dayKey: "2026-11-03", amount: 200_000, tag: TAG_PAYMENT, card: { kind: "payment", cardName: "Visa" } },
@@ -2800,7 +2830,7 @@ describe("useFinance — Sửa quỹ giữ số dư vừa đổi ở nơi khác"
 })
 
 describe("useFinance — trả nợ thẻ", () => {
-  const VISA = { name: "Visa", balance: 2_000_000, min: 0, limit: 50_000_000, due: "15" }
+  const VISA = { id: "legacy:Visa", name: "Visa", balance: 2_000_000, min: 0, limit: 50_000_000, due: "15" }
 
   function run<T>(fn: () => T): T {
     let out: T | undefined

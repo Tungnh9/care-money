@@ -56,7 +56,9 @@ const savingsFundSchema: z.ZodType<Omit<SavingsFund, "id"> & { id?: string }> = 
   note: z.string().optional(),
 })
 
-const creditCardSchema: z.ZodType<CreditCard> = z.object({
+// `id` thiếu hay hỏng: như savingsFundSchema — parseFinanceState dựng id từ tên, không bỏ cả thẻ.
+const creditCardSchema: z.ZodType<Omit<CreditCard, "id"> & { id?: string }> = z.object({
+  id: z.string().optional().catch(undefined),
   name: z.string(),
   balance: z.number(),
   min: z.number(),
@@ -193,11 +195,11 @@ function parseFinanceState(value: unknown): FinanceState {
   // Lọc TỪNG phần tử (giống budget-storage): 1 purchase/thẻ hỏng chỉ mất riêng nó. Trước đây cả
   // mảng rơi về [] và lần ghi kế tiếp (vd. gõ 1 phím giá vàng) biến mất mát đó thành vĩnh viễn.
   // Lọc trước, khử trùng tên sau — bản hỏng bị bỏ thì không chiếm tên của bản hợp lệ.
-  // Khử trùng tên TRƯỚC khi dựng id từ tên cho quỹ cũ chưa có id — 2 quỹ cũ cùng tên vẫn có 2 id khác nhau.
+  // Khử trùng tên TRƯỚC khi dựng id từ tên cho quỹ/thẻ cũ chưa có id — 2 mục cũ cùng tên vẫn có 2 id khác nhau.
   const savings = withEntityIds(dedupeNames(safeArray(savingsFundSchema, parsed.savings)))
   return {
     savings,
-    cards: dedupeNames(safeArray(creditCardSchema, parsed.cards)),
+    cards: withEntityIds(dedupeNames(safeArray(creditCardSchema, parsed.cards))),
     gold: safeArray(goldPurchaseSchema, migrated.gold),
     goldStores: safeArray(metalStoreSchema, migrated.goldStores),
     // Bạc và các lần tặng có sau: dữ liệu/bản sao lưu cũ không có các key này thì safeArray trả [] — không
