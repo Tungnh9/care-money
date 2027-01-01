@@ -1,7 +1,9 @@
-import { describe, it, expect, vi } from "vitest"
-import { render, screen, fireEvent } from "@testing-library/react"
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
+import { render, screen, fireEvent, waitFor } from "@testing-library/react"
 
+import { MoneyVisibilityProvider } from "@/components/money-visibility-provider"
 import { formatMoney } from "@/lib/format"
+import type { SavingsFund } from "@/lib/finance/types"
 import { SavingsTab } from "../../components/savings-tab"
 
 describe("SavingsTab", () => {
@@ -251,10 +253,10 @@ describe("SavingsTab", () => {
     )
 
     fireEvent.click(screen.getByRole("button", { name: "Điều chỉnh số dư Quỹ khẩn cấp" }))
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "1000000" } })
+    fireEvent.change(screen.getByLabelText(/^Số tiền/), { target: { value: "1000000" } })
     fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }))
 
-    expect(onAdjustSavingsFund).toHaveBeenCalledWith("legacy:Quỹ khẩn cấp", "deposit", 1_000_000)
+    expect(onAdjustSavingsFund).toHaveBeenCalledWith("legacy:Quỹ khẩn cấp", "deposit", 1_000_000, undefined)
     expect(onUpdateSavingsFund).not.toHaveBeenCalled()
     expect(screen.queryByText(/Điều chỉnh số tiền quỹ/)).not.toBeInTheDocument()
   })
@@ -275,12 +277,12 @@ describe("SavingsTab", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Điều chỉnh số dư Quỹ khẩn cấp" }))
     fireEvent.click(screen.getByRole("button", { name: "Trừ tiền" }))
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "500000" } })
+    fireEvent.change(screen.getByLabelText(/^Số tiền/), { target: { value: "500000" } })
     fireEvent.click(screen.getByRole("button", { name: "Huỷ" }))
 
     fireEvent.click(screen.getByRole("button", { name: "Điều chỉnh số dư Quỹ du lịch" }))
 
-    expect(screen.getByRole("textbox")).toHaveValue("")
+    expect(screen.getByLabelText(/^Số tiền/)).toHaveValue("")
     expect(screen.getByRole("button", { name: "Cộng tiền" })).toHaveClass("border-[var(--ob-color-income)]")
   })
 
@@ -417,5 +419,128 @@ describe("SavingsTab — quỹ đã nhận tiền bán vàng/bạc", () => {
 
     expect(screen.getByRole("alertdialog")).toHaveTextContent('Xoá "Quỹ mới" sẽ không thể hoàn tác.')
     expect(screen.getByRole("alertdialog")).not.toHaveTextContent("lần bán")
+  })
+})
+
+describe("SavingsTab — ghi chú khi điều chỉnh số dư", () => {
+  it("passes the note typed in the adjust modal along with the amount", () => {
+    const onAdjustSavingsFund = vi.fn(() => true)
+    render(
+      <SavingsTab
+        savings={[{ id: "f1", name: "Quỹ khẩn cấp", amount: 5_000_000, target: 20_000_000 }]}
+        onAddSavingsFund={vi.fn()}
+        onUpdateSavingsFund={vi.fn()}
+        onAdjustSavingsFund={onAdjustSavingsFund}
+        onRemoveSavingsFund={vi.fn()}
+      />
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "Điều chỉnh số dư Quỹ khẩn cấp" }))
+    fireEvent.change(screen.getByLabelText(/^Số tiền/), { target: { value: "300000" } })
+    fireEvent.change(screen.getByLabelText("Ghi chú", { exact: false }), { target: { value: "Thưởng Tết" } })
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }))
+
+    expect(onAdjustSavingsFund).toHaveBeenCalledWith("f1", "deposit", 300_000, "Thưởng Tết")
+  })
+})
+
+describe("SavingsTab — hạn mục tiêu", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date(2026, 11, 15, 9, 0))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  function renderFunds(savings: SavingsFund[], onAddSavingsFund = vi.fn()) {
+    render(
+      <SavingsTab
+        savings={savings}
+        onAddSavingsFund={onAddSavingsFund}
+        onUpdateSavingsFund={vi.fn()}
+        onAdjustSavingsFund={vi.fn()}
+        onRemoveSavingsFund={vi.fn()}
+      />
+    )
+  }
+
+  it("says how much to put in each month to reach the target by the deadline", () => {
+    // Tháng 12/2026 → tháng 6/2027: 7 tháng, còn thiếu 7.000.000.
+    renderFunds([{ id: "f1", name: "Quỹ du lịch", amount: 3_000_000, target: 10_000_000, deadline: "2027-06" }])
+
+    expect(screen.getByText(`Cần gửi thêm ${formatMoney(1_000_000)} mỗi tháng để kịp 06/2027`)).toBeInTheDocument()
+  })
+
+  it("says the deadline has passed when the target was not reached in time", () => {
+    renderFunds([{ id: "f1", name: "Quỹ du lịch", amount: 3_000_000, target: 10_000_000, deadline: "2026-11" }])
+
+    expect(screen.getByText("Đã quá hạn 11/2026")).toHaveClass("text-[var(--ob-color-expense)]")
+    expect(screen.queryByText(/Cần gửi thêm/)).not.toBeInTheDocument()
+  })
+
+  it("adds no deadline line once the target is reached, or when there is no deadline", () => {
+    renderFunds([
+      { id: "f1", name: "Quỹ đạt", amount: 10_000_000, target: 10_000_000, deadline: "2026-11" },
+      { id: "f2", name: "Quỹ không hạn", amount: 0, target: 10_000_000 },
+    ])
+
+    expect(screen.queryByText(/Cần gửi thêm|Đã quá hạn/)).not.toBeInTheDocument()
+  })
+
+  it("masks the monthly amount while money is hidden", async () => {
+    window.localStorage.setItem("hide-money", "1")
+    render(
+      <MoneyVisibilityProvider>
+        <SavingsTab
+          savings={[{ id: "f1", name: "Quỹ du lịch", amount: 3_000_000, target: 10_000_000, deadline: "2027-06" }]}
+          onAddSavingsFund={vi.fn()}
+          onUpdateSavingsFund={vi.fn()}
+          onAdjustSavingsFund={vi.fn()}
+          onRemoveSavingsFund={vi.fn()}
+        />
+      </MoneyVisibilityProvider>
+    )
+
+    await waitFor(() =>
+      expect(
+        screen.getByText(`Cần gửi thêm ${formatMoney(1_000_000, true)} mỗi tháng để kịp 06/2027`)
+      ).toBeInTheDocument()
+    )
+    window.localStorage.removeItem("hide-money")
+  })
+
+  it("adds a fund with a deadline typed in the add form", () => {
+    const onAddSavingsFund = vi.fn()
+    renderFunds([], onAddSavingsFund)
+
+    fireEvent.click(screen.getByRole("button", { name: "Thêm quỹ tiết kiệm" }))
+    fireEvent.change(screen.getByLabelText("Tên quỹ"), { target: { value: "Quỹ cưới" } })
+    fireEvent.change(screen.getByLabelText("Số tiền hiện có", { exact: false }), { target: { value: "0" } })
+    fireEvent.change(screen.getByLabelText("Mục tiêu", { exact: false }), { target: { value: "50000000" } })
+    fireEvent.change(screen.getByLabelText("Hạn chót", { exact: false }), { target: { value: "9/2028" } })
+    fireEvent.click(screen.getByRole("button", { name: "Thêm" }))
+
+    expect(onAddSavingsFund).toHaveBeenCalledWith({
+      name: "Quỹ cưới",
+      amount: 0,
+      target: 50_000_000,
+      deadline: "2028-09",
+    })
+  })
+
+  it("blocks adding while the deadline cannot be read", () => {
+    const onAddSavingsFund = vi.fn()
+    renderFunds([], onAddSavingsFund)
+
+    fireEvent.click(screen.getByRole("button", { name: "Thêm quỹ tiết kiệm" }))
+    fireEvent.change(screen.getByLabelText("Tên quỹ"), { target: { value: "Quỹ cưới" } })
+    fireEvent.change(screen.getByLabelText("Số tiền hiện có", { exact: false }), { target: { value: "0" } })
+    fireEvent.change(screen.getByLabelText("Mục tiêu", { exact: false }), { target: { value: "50000000" } })
+    fireEvent.change(screen.getByLabelText("Hạn chót", { exact: false }), { target: { value: "tháng 9" } })
+
+    expect(screen.getByText("Nhập tháng dạng mm/yyyy, vd: 12/2027")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Thêm" })).toBeDisabled()
   })
 })

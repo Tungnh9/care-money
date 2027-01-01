@@ -4,6 +4,7 @@ import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Field } from "@/components/ui/field"
+import { parseMonthInput } from "@/lib/date"
 import type { SavingsFundInput } from "@/lib/finance/types"
 
 interface AddSavingsFundFormProps {
@@ -19,12 +20,14 @@ function AddSavingsFundForm({ onAdd, existingNames = [] }: AddSavingsFundFormPro
   const [amount, setAmount] = useState("")
   const [target, setTarget] = useState("")
   const [note, setNote] = useState("")
+  const [deadlineText, setDeadlineText] = useState("")
 
   function reset() {
     setName("")
     setAmount("")
     setTarget("")
     setNote("")
+    setDeadlineText("")
     setOpen(false)
   }
 
@@ -39,6 +42,9 @@ function AddSavingsFundForm({ onAdd, existingNames = [] }: AddSavingsFundFormPro
   }
 
   const duplicate = existingNames.includes(name.trim())
+  // Hạn không bắt buộc: ô trống = không hạn; gõ rồi mà không đọc được tháng thì chặn Thêm và nói đúng dạng.
+  const deadline = deadlineText.trim() ? parseMonthInput(deadlineText) : undefined
+  const deadlineInvalid = deadline === null
 
   return (
     <div className="mt-[18px] border-t border-[var(--ob-color-border)] pt-[18px]">
@@ -82,13 +88,22 @@ function AddSavingsFundForm({ onAdd, existingNames = [] }: AddSavingsFundFormPro
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
+        <Field
+          className="min-w-0 flex-[1_1_220px]"
+          label="Hạn chót"
+          placeholder="mm/yyyy — không bắt buộc"
+          value={deadlineText}
+          onChange={(e) => setDeadlineText(e.target.value)}
+          invalid={deadlineInvalid}
+          hint={deadlineInvalid ? "Nhập tháng dạng mm/yyyy, vd: 12/2027" : undefined}
+        />
       </div>
       <div className="mt-4 flex gap-[10px]">
         <Button
           variant="primary"
           size="sm"
           type="button"
-          disabled={duplicate || !name.trim() || !amount.trim() || !target.trim()}
+          disabled={duplicate || deadlineInvalid || !name.trim() || !amount.trim() || !target.trim()}
           onClick={() => {
             const fund: SavingsFundInput = {
               name: name.trim(),
@@ -96,6 +111,7 @@ function AddSavingsFundForm({ onAdd, existingNames = [] }: AddSavingsFundFormPro
               target: Number(target) || 0,
             }
             if (note.trim()) fund.note = note.trim()
+            if (deadline) fund.deadline = deadline
             onAdd(fund)
             reset()
           }}

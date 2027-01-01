@@ -158,3 +158,54 @@ describe("EditSavingsFundModal — tên quỹ trùng", () => {
     expect(screen.queryByText("Đã có quỹ tên này — chọn tên khác")).not.toBeInTheDocument()
   })
 })
+
+describe("EditSavingsFundModal — hạn mục tiêu", () => {
+  it("shows the fund's deadline as mm/yyyy and keeps it on save", () => {
+    const onSave = vi.fn()
+    render(<EditSavingsFundModal fund={{ ...FUND, deadline: "2027-06" }} onOpenChange={vi.fn()} onSave={onSave} />)
+
+    expect(screen.getByLabelText("Hạn chót", { exact: false })).toHaveValue("06/2027")
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }))
+
+    expect(onSave).toHaveBeenCalledWith(
+      { name: "Quỹ du lịch", amount: 2_000_000, target: 10_000_000, note: "Đi Đà Lạt cuối năm", deadline: "2027-06" },
+      false
+    )
+  })
+
+  it("saves a deadline typed as m/yyyy as a month key", () => {
+    const onSave = vi.fn()
+    render(<EditSavingsFundModal fund={FUND} onOpenChange={vi.fn()} onSave={onSave} />)
+
+    expect(screen.getByLabelText("Hạn chót", { exact: false })).toHaveValue("")
+    fireEvent.change(screen.getByLabelText("Hạn chót", { exact: false }), { target: { value: " 12/2027 " } })
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }))
+
+    expect(onSave).toHaveBeenCalledWith(
+      { name: "Quỹ du lịch", amount: 2_000_000, target: 10_000_000, note: "Đi Đà Lạt cuối năm", deadline: "2027-12" },
+      false
+    )
+  })
+
+  it("drops the deadline when the field is cleared", () => {
+    const onSave = vi.fn()
+    render(<EditSavingsFundModal fund={{ ...FUND, deadline: "2027-06" }} onOpenChange={vi.fn()} onSave={onSave} />)
+
+    fireEvent.change(screen.getByLabelText("Hạn chót", { exact: false }), { target: { value: "" } })
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }))
+
+    expect(onSave).toHaveBeenCalledWith(
+      { name: "Quỹ du lịch", amount: 2_000_000, target: 10_000_000, note: "Đi Đà Lạt cuối năm" },
+      false
+    )
+  })
+
+  it("disables Lưu and explains the format while the deadline cannot be read", () => {
+    render(<EditSavingsFundModal fund={FUND} onOpenChange={vi.fn()} onSave={vi.fn()} />)
+
+    fireEvent.change(screen.getByLabelText("Hạn chót", { exact: false }), { target: { value: "13/2027" } })
+
+    expect(screen.getByText("Nhập tháng dạng mm/yyyy, vd: 12/2027")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Lưu" })).toBeDisabled()
+  })
+})

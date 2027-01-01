@@ -17,14 +17,16 @@ interface AdjustSavingsFundModalProps {
   open: boolean
   fund: SavingsFund | null
   onOpenChange: (open: boolean) => void
-  // Gửi phần chênh (nạp/rút bao nhiêu), không gửi số dư mới: hook cộng/trừ trên bản đọc tươi. true = đã lưu.
-  onConfirm: (direction: "deposit" | "withdraw", amount: number) => boolean
+  // Gửi phần chênh (nạp/rút bao nhiêu), không gửi số dư mới: hook cộng/trừ trên bản đọc tươi. `note`: ghi chú đã cắt
+  // khoảng trắng, không có thì undefined — lưu cùng dòng lịch sử quỹ. true = đã lưu.
+  onConfirm: (direction: "deposit" | "withdraw", amount: number, note: string | undefined) => boolean
 }
 
 function AdjustSavingsFundModal({ open, fund, onOpenChange, onConfirm }: AdjustSavingsFundModalProps) {
   const { hidden } = useMoneyVisibility()
   const [direction, setDirection] = useState<AdjustDirection>("add")
   const [amount, setAmount] = useState("")
+  const [note, setNote] = useState("")
 
   if (!open || !fund) return null
 
@@ -35,7 +37,7 @@ function AdjustSavingsFundModal({ open, fund, onOpenChange, onConfirm }: AdjustS
 
   function handleConfirm() {
     if (!fund) return
-    if (onConfirm(direction === "add" ? "deposit" : "withdraw", delta)) onOpenChange(false)
+    if (onConfirm(direction === "add" ? "deposit" : "withdraw", delta, note.trim() || undefined)) onOpenChange(false)
   }
 
   return (
@@ -94,6 +96,14 @@ function AdjustSavingsFundModal({ open, fund, onOpenChange, onConfirm }: AdjustS
         hint={overdrawn ? `Quỹ chỉ còn ${formatMoney(fund.amount, hidden)}` : undefined}
         value={amount}
         onChange={(e) => setAmount(e.target.value)}
+      />
+
+      <Field
+        className="mt-3"
+        label="Ghi chú"
+        placeholder="Không bắt buộc, vd: Thưởng Tết"
+        value={note}
+        onChange={(e) => setNote(e.target.value)}
       />
 
       <p className="mt-3 text-sm text-[var(--ob-color-text-muted)]">

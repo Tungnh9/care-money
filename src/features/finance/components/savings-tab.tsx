@@ -9,11 +9,32 @@ import { Progress } from "@/components/ui/progress"
 import { useMoneyVisibility } from "@/components/money-visibility-provider"
 import { ActionTooltip } from "@/components/ob/action-tooltip"
 import { formatMoney } from "@/lib/format"
+import { formatMonthInput } from "@/lib/date"
 import type { EntityId } from "@/lib/entity-id"
+import { fundDeadlinePlan, type FundDeadlinePlan } from "@/lib/finance/fund-deadline"
 import type { MetalSale, SavingsFund, SavingsFundInput } from "@/lib/finance/types"
 import { AddSavingsFundForm } from "./add-savings-fund-form"
 import { AdjustSavingsFundModal } from "./adjust-savings-fund-modal"
 import { EditSavingsFundModal } from "./edit-savings-fund-modal"
+
+interface DeadlineLineProps {
+  plan: FundDeadlinePlan | null
+  hidden: boolean
+}
+
+// Dòng hạn mục tiêu dưới thanh tiến độ: còn kịp thì mỗi tháng cần gửi thêm bao nhiêu, qua hạn mà chưa đạt thì báo đỏ.
+// Đã đạt hay không đặt hạn thì không có dòng này.
+function DeadlineLine({ plan, hidden }: DeadlineLineProps) {
+  if (!plan) return null
+  const deadline = formatMonthInput(plan.deadline)
+  return plan.status === "overdue" ? (
+    <div className="mt-2 text-[12.5px] font-semibold text-[var(--ob-color-expense)]">{`Đã quá hạn ${deadline}`}</div>
+  ) : (
+    <div className="mt-2 text-[12.5px] text-[var(--ob-color-text-muted)]">
+      {`Cần gửi thêm ${formatMoney(plan.perMonth, hidden)} mỗi tháng để kịp ${deadline}`}
+    </div>
+  )
+}
 
 interface SavingsTabProps {
   savings: SavingsFund[]
@@ -21,8 +42,14 @@ interface SavingsTabProps {
   sales?: Pick<MetalSale, "fundId">[]
   onAddSavingsFund: (fund: SavingsFundInput) => void
   onUpdateSavingsFund: (id: EntityId, fund: SavingsFundInput, amountEdited?: boolean) => void
-  // "Điều chỉnh số dư": nạp/rút 1 khoản trên số dư đang lưu. true = đã lưu (hộp chỉ đóng khi đó).
-  onAdjustSavingsFund: (id: EntityId, direction: "deposit" | "withdraw", amount: number) => boolean
+  // "Điều chỉnh số dư": nạp/rút 1 khoản trên số dư đang lưu, kèm ghi chú (không bắt buộc) cho lịch sử quỹ. true = đã
+  // lưu (hộp chỉ đóng khi đó).
+  onAdjustSavingsFund: (
+    id: EntityId,
+    direction: "deposit" | "withdraw",
+    amount: number,
+    note: string | undefined
+  ) => boolean
   onRemoveSavingsFund: (id: EntityId) => void
 }
 
@@ -41,6 +68,8 @@ function SavingsTab({
   const [adjustingId, setAdjustingId] = useState<EntityId | null>(null)
   const savingsTotal = savings.reduce((sum, fund) => sum + fund.amount, 0)
   const fundNames = savings.map((fund) => fund.name)
+  // Tháng hiện tại cho dòng hạn mục tiêu — đọc mỗi lần vẽ, qua tháng mới thì số cần gửi mỗi tháng tự tính lại.
+  const now = new Date()
   // Lần bán trỏ quỹ bằng id: lần bán của 1 quỹ cũ đã xoá (dù trùng tên) không tính.
   const deletingSales = deleting ? sales.filter((sale) => sale.fundId === deleting.id).length : 0
 
@@ -90,6 +119,7 @@ function SavingsTab({
               label={formatMoney(fund.amount, hidden)}
               hint={`trên ${formatMoney(fund.target, hidden)}`}
             />
+            <DeadlineLine plan={fundDeadlinePlan(fund, now)} hidden={hidden} />
             {fund.note ? (
               <div className="mt-2 text-[12.5px] text-[var(--ob-color-text-subtle)]">{fund.note}</div>
             ) : null}
@@ -106,7 +136,9 @@ function SavingsTab({
         open={!!adjustingId}
         fund={savings.find((f) => f.id === adjustingId) ?? null}
         onOpenChange={(open) => !open && setAdjustingId(null)}
-        onConfirm={(direction, amount) => (adjustingId ? onAdjustSavingsFund(adjustingId, direction, amount) : false)}
+        onConfirm={(direction, amount, note) =>
+          adjustingId ? onAdjustSavingsFund(adjustingId, direction, amount, note) : false
+        }
       />
       <EditSavingsFundModal
         fund={savings.find((f) => f.id === editingId) ?? null}

@@ -5,6 +5,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Field } from "@/components/ui/field"
 import { Modal } from "@/components/ui/modal"
+import { formatMonthInput, parseMonthInput } from "@/lib/date"
 import type { SavingsFund, SavingsFundInput } from "@/lib/finance/types"
 
 interface EditSavingsFundModalProps {
@@ -22,6 +23,7 @@ function EditSavingsFundModal({ fund, existingNames = [], onOpenChange, onSave }
   const [amount, setAmount] = useState("")
   const [target, setTarget] = useState("")
   const [note, setNote] = useState("")
+  const [deadlineText, setDeadlineText] = useState("")
   // Số ở ô "Số tiền hiện có" lúc mở hộp — so với số này, không với prop `fund` đang sống (trang đọc lại
   // finance-data thì `fund.amount` đổi nhưng ô vẫn giữ số cũ, người dùng chưa hề sửa).
   const [openedAmount, setOpenedAmount] = useState("")
@@ -36,6 +38,7 @@ function EditSavingsFundModal({ fund, existingNames = [], onOpenChange, onSave }
     setOpenedAmount(String(fund.amount))
     setTarget(String(fund.target))
     setNote(fund.note ?? "")
+    setDeadlineText(fund.deadline ? formatMonthInput(fund.deadline) : "")
     setPrevFundId(fund.id)
   }
   if (!fund && prevFundId !== null) setPrevFundId(null)
@@ -44,7 +47,10 @@ function EditSavingsFundModal({ fund, existingNames = [], onOpenChange, onSave }
 
   const trimmedName = name.trim()
   const duplicate = trimmedName !== fund.name && existingNames.includes(trimmedName)
-  const disabled = duplicate || !trimmedName || !amount.trim() || !target.trim()
+  // Như form thêm quỹ: ô hạn trống = không hạn (xoá hạn đang có), không đọc được tháng thì chặn Lưu.
+  const deadline = deadlineText.trim() ? parseMonthInput(deadlineText) : undefined
+  const deadlineInvalid = deadline === null
+  const disabled = duplicate || deadlineInvalid || !trimmedName || !amount.trim() || !target.trim()
 
   function handleSave() {
     const updated: SavingsFundInput = {
@@ -53,6 +59,7 @@ function EditSavingsFundModal({ fund, existingNames = [], onOpenChange, onSave }
       target: Number(target) || 0,
     }
     if (note.trim()) updated.note = note.trim()
+    if (deadline) updated.deadline = deadline
     onSave(updated, amount !== openedAmount)
     onOpenChange(false)
   }
@@ -99,6 +106,15 @@ function EditSavingsFundModal({ fund, existingNames = [], onOpenChange, onSave }
           placeholder="vd: Duy trì 3-6 tháng chi tiêu"
           value={note}
           onChange={(e) => setNote(e.target.value)}
+        />
+        <Field
+          className="min-w-0 flex-[1_1_220px]"
+          label="Hạn chót"
+          placeholder="mm/yyyy — không bắt buộc"
+          value={deadlineText}
+          onChange={(e) => setDeadlineText(e.target.value)}
+          invalid={deadlineInvalid}
+          hint={deadlineInvalid ? "Nhập tháng dạng mm/yyyy, vd: 12/2027" : undefined}
         />
       </div>
 
