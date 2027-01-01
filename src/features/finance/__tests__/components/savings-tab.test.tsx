@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
-import { render, screen, fireEvent, waitFor } from "@testing-library/react"
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react"
 
 import { MoneyVisibilityProvider } from "@/components/money-visibility-provider"
 import { formatMoney } from "@/lib/format"
@@ -542,5 +542,84 @@ describe("SavingsTab — hạn mục tiêu", () => {
 
     expect(screen.getByText("Nhập tháng dạng mm/yyyy, vd: 12/2027")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "Thêm" })).toBeDisabled()
+  })
+})
+
+describe("SavingsTab — lịch sử quỹ", () => {
+  const SAVINGS: SavingsFund[] = [
+    { id: "f1", name: "Quỹ khẩn cấp", amount: 700_000, target: 20_000_000 },
+    { id: "f2", name: "Quỹ du lịch", amount: 2_000_000, target: 10_000_000 },
+  ]
+  const HISTORY = {
+    moves: [
+      { id: "m1", fundId: "f1", at: new Date(2026, 11, 1, 9).toISOString(), kind: "open" as const, amount: 500_000 },
+      { id: "m2", fundId: "f2", at: new Date(2026, 11, 2, 9).toISOString(), kind: "open" as const, amount: 2_000_000 },
+    ],
+    settlements: [
+      {
+        id: 1,
+        month: "2026-11",
+        at: new Date(2026, 11, 3, 9).toISOString(),
+        direction: "deposit" as const,
+        amount: 200_000,
+        fundId: "f1",
+      },
+    ],
+    goldSales: [],
+    silverSales: [],
+  }
+
+  function renderTab() {
+    render(
+      <SavingsTab
+        savings={SAVINGS}
+        history={HISTORY}
+        onAddSavingsFund={vi.fn()}
+        onUpdateSavingsFund={vi.fn()}
+        onAdjustSavingsFund={vi.fn()}
+        onRemoveSavingsFund={vi.fn()}
+      />
+    )
+  }
+
+  it("opens the history of the fund whose Lịch sử button was pressed, and only that fund's", () => {
+    renderTab()
+
+    expect(screen.getByRole("button", { name: "Lịch sử Quỹ du lịch" })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "Lịch sử Quỹ khẩn cấp" }))
+
+    const dialog = screen.getByRole("dialog", { name: 'Lịch sử quỹ "Quỹ khẩn cấp"' })
+    expect(
+      within(dialog)
+        .getAllByTestId("fund-history-label")
+        .map((label) => label.textContent)
+    ).toEqual(["Tất toán tháng 11/2026", "Mở quỹ"])
+  })
+
+  it("closes the history with Đóng", () => {
+    renderTab()
+
+    fireEvent.click(screen.getByRole("button", { name: "Lịch sử Quỹ du lịch" }))
+    fireEvent.click(screen.getByRole("button", { name: "Đóng" }))
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+  })
+
+  it("shows a fund without any record as its balance before history", () => {
+    render(
+      <SavingsTab
+        savings={SAVINGS}
+        onAddSavingsFund={vi.fn()}
+        onUpdateSavingsFund={vi.fn()}
+        onAdjustSavingsFund={vi.fn()}
+        onRemoveSavingsFund={vi.fn()}
+      />
+    )
+
+    fireEvent.click(screen.getByRole("button", { name: "Lịch sử Quỹ du lịch" }))
+
+    const row = screen.getByTestId("fund-history-row")
+    expect(within(row).getByText("Số dư trước khi có lịch sử")).toBeInTheDocument()
+    expect(within(row).getByText(formatMoney(2_000_000))).toBeInTheDocument()
   })
 })

@@ -5,6 +5,7 @@ import { formatMoney } from "@/lib/format"
 import { wholeText } from "@/test/whole-text"
 import { FinanceView } from "../../components/finance-view"
 import { DEFAULT_FINANCE_STATE, FINANCE_STORAGE_KEY } from "@/lib/finance/finance-storage"
+import { BUDGET_STORAGE_KEY, DEFAULT_BUDGET_STATE } from "@/lib/budget/budget-storage"
 
 describe("FinanceView", () => {
   beforeEach(() => {
@@ -466,5 +467,79 @@ describe("FinanceView", () => {
     expect(within(savingsPillar).getByText(formatMoney(1_000_000))).toBeInTheDocument()
     expect(within(netSection).getByText(formatMoney(10_000_000))).toBeInTheDocument()
     expect(screen.queryByText(/Lịch sử bán/)).not.toBeInTheDocument()
+  })
+})
+
+describe("FinanceView — lịch sử quỹ", () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date(2026, 9, 1, 9, 0))
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("merges a fund's adjustment, month settlement and gold sale into one history, with what it held before", () => {
+    window.localStorage.setItem(
+      FINANCE_STORAGE_KEY,
+      JSON.stringify({
+        ...DEFAULT_FINANCE_STATE,
+        savings: [{ id: "f1", name: "Quỹ A", amount: 1_000_000, target: 5_000_000 }],
+        goldSales: [
+          {
+            id: 1,
+            purchaseId: 1,
+            date: "10/09/2026",
+            qty: 1,
+            store: "SJC",
+            buy: 250_000,
+            received: 300_000,
+            fundId: "f1",
+            fundName: "Quỹ A",
+          },
+        ],
+      })
+    )
+    window.localStorage.setItem(
+      BUDGET_STORAGE_KEY,
+      JSON.stringify({
+        ...DEFAULT_BUDGET_STATE,
+        settlements: [
+          {
+            id: 1,
+            month: "2026-08",
+            at: new Date(2026, 7, 31, 21).toISOString(),
+            direction: "deposit",
+            amount: 200_000,
+            fundId: "f1",
+            fundName: "Quỹ A",
+            fundAmountBefore: 500_000,
+            fundAmountAfter: 700_000,
+          },
+        ],
+      })
+    )
+    render(<FinanceView />)
+
+    fireEvent.click(screen.getByRole("button", { name: "Điều chỉnh số dư Quỹ A" }))
+    fireEvent.change(screen.getByLabelText(/^Số tiền/), { target: { value: "100000" } })
+    fireEvent.change(screen.getByLabelText("Ghi chú", { exact: false }), { target: { value: "Lì xì" } })
+    fireEvent.click(screen.getByRole("button", { name: "Xác nhận" }))
+    fireEvent.click(screen.getByRole("button", { name: "Lịch sử Quỹ A" }))
+
+    const dialog = screen.getByRole("dialog", { name: 'Lịch sử quỹ "Quỹ A"' })
+    expect(within(dialog).getByText(`Hiện có: ${formatMoney(1_100_000)}`)).toBeInTheDocument()
+    const rows = within(dialog).getAllByTestId("fund-history-row")
+    expect(rows.map((row) => within(row).getByTestId("fund-history-label").textContent)).toEqual([
+      "Nạp thêm",
+      "Bán vàng",
+      "Tất toán tháng 08/2026",
+      "Số dư trước khi có lịch sử",
+    ])
+    expect(within(rows[0]).getByText("01/10/2026 · Lì xì")).toBeInTheDocument()
+    expect(within(rows[1]).getByText(`Số dư ${formatMoney(1_000_000)}`)).toBeInTheDocument()
+    expect(within(rows[3]).getByText(formatMoney(500_000))).toBeInTheDocument()
   })
 })

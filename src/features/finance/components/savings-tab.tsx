@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { Calculator, Pencil, Trash2 } from "lucide-react"
+import { Calculator, History, Pencil, Trash2 } from "lucide-react"
 
 import { AlertDialog } from "@/components/ui/alert-dialog"
 import { Card } from "@/components/ui/card"
@@ -12,10 +12,12 @@ import { formatMoney } from "@/lib/format"
 import { formatMonthInput } from "@/lib/date"
 import type { EntityId } from "@/lib/entity-id"
 import { fundDeadlinePlan, type FundDeadlinePlan } from "@/lib/finance/fund-deadline"
+import type { FundHistorySources } from "@/lib/finance/fund-history"
 import type { MetalSale, SavingsFund, SavingsFundInput } from "@/lib/finance/types"
 import { AddSavingsFundForm } from "./add-savings-fund-form"
 import { AdjustSavingsFundModal } from "./adjust-savings-fund-modal"
 import { EditSavingsFundModal } from "./edit-savings-fund-modal"
+import { FundHistoryModal } from "./fund-history-modal"
 
 interface DeadlineLineProps {
   plan: FundDeadlinePlan | null
@@ -40,6 +42,8 @@ interface SavingsTabProps {
   savings: SavingsFund[]
   // Mọi lần bán vàng/bạc: xoá 1 quỹ đã nhận tiền bán thì các lần bán đó không huỷ được nữa — hộp xác nhận báo trước.
   sales?: Pick<MetalSale, "fundId">[]
+  // Mọi bản ghi đổi số dư quỹ (dòng nạp/rút tự ghi, lần tất toán, lần bán vàng/bạc) — hộp "Lịch sử" lọc theo quỹ.
+  history?: FundHistorySources
   onAddSavingsFund: (fund: SavingsFundInput) => void
   onUpdateSavingsFund: (id: EntityId, fund: SavingsFundInput, amountEdited?: boolean) => void
   // "Điều chỉnh số dư": nạp/rút 1 khoản trên số dư đang lưu, kèm ghi chú (không bắt buộc) cho lịch sử quỹ. true = đã
@@ -53,9 +57,12 @@ interface SavingsTabProps {
   onRemoveSavingsFund: (id: EntityId) => void
 }
 
+const NO_HISTORY: FundHistorySources = { moves: [], settlements: [], goldSales: [], silverSales: [] }
+
 function SavingsTab({
   savings,
   sales = [],
+  history = NO_HISTORY,
   onAddSavingsFund,
   onUpdateSavingsFund,
   onAdjustSavingsFund,
@@ -66,6 +73,7 @@ function SavingsTab({
   // Bản chụp quỹ lúc bấm Xoá — hộp xác nhận vẫn gọi đúng tên dù quỹ vừa đổi ở tab khác.
   const [deleting, setDeleting] = useState<SavingsFund | null>(null)
   const [adjustingId, setAdjustingId] = useState<EntityId | null>(null)
+  const [historyId, setHistoryId] = useState<EntityId | null>(null)
   const savingsTotal = savings.reduce((sum, fund) => sum + fund.amount, 0)
   const fundNames = savings.map((fund) => fund.name)
   // Tháng hiện tại cho dòng hạn mục tiêu — đọc mỗi lần vẽ, qua tháng mới thì số cần gửi mỗi tháng tự tính lại.
@@ -79,8 +87,18 @@ function SavingsTab({
         savings.map((fund) => (
           <div key={fund.id} className="border-b border-[var(--ob-color-border)] py-[14px] last:border-b-0">
             <div className="mb-2 flex items-center justify-between gap-3">
-              <div className="text-[14px] font-bold">{fund.name}</div>
-              <div className="flex items-center gap-1">
+              <div className="min-w-0 text-[14px] font-bold wrap-anywhere">{fund.name}</div>
+              <div className="flex flex-none items-center gap-1">
+                <ActionTooltip label="Lịch sử">
+                  <button
+                    type="button"
+                    aria-label={`Lịch sử ${fund.name}`}
+                    onClick={() => setHistoryId(fund.id)}
+                    className="flex size-11 flex-none items-center justify-center rounded-[var(--ob-radius-sm)] text-[var(--ob-color-text-subtle)] transition-colors duration-[var(--ob-dur-fast)] ease-[var(--ob-ease-out)] hover:text-[var(--ob-color-text)]"
+                  >
+                    <History size={17} />
+                  </button>
+                </ActionTooltip>
                 <ActionTooltip label="Điều chỉnh số dư">
                   <button
                     type="button"
@@ -139,6 +157,11 @@ function SavingsTab({
         onConfirm={(direction, amount, note) =>
           adjustingId ? onAdjustSavingsFund(adjustingId, direction, amount, note) : false
         }
+      />
+      <FundHistoryModal
+        fund={savings.find((f) => f.id === historyId) ?? null}
+        sources={history}
+        onOpenChange={(open) => !open && setHistoryId(null)}
       />
       <EditSavingsFundModal
         fund={savings.find((f) => f.id === editingId) ?? null}

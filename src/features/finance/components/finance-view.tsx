@@ -7,6 +7,7 @@ import { NetWorthCard } from "@/components/ob/net-worth-card"
 import { useMoneyVisibility } from "@/components/money-visibility-provider"
 import { longDate } from "@/lib/date"
 import { formatMoney } from "@/lib/format"
+import { useBudget } from "@/lib/budget/use-budget"
 import { formatLuong, formatPhan, nearestDueCard, pct1, summarizeFinance } from "@/lib/finance/finance-calculations"
 import { metalPLTone } from "@/lib/finance/metal-calculations"
 import { useFinance } from "@/lib/finance/use-finance"
@@ -33,6 +34,7 @@ function FinanceView() {
   const [tab, setTab] = useState(TABS[0])
   const {
     savings,
+    fundMoves,
     cards,
     gold,
     goldStores,
@@ -79,6 +81,8 @@ function FinanceView() {
     updateInvest,
     removeInvest,
   } = useFinance()
+  // Lần tất toán tháng nằm ở budget-data — "Lịch sử" của quỹ gộp chúng vào cùng dòng nạp/rút và lần bán vàng/bạc.
+  const { settlements } = useBudget()
 
   const summary = summarizeFinance({
     savings,
@@ -167,6 +171,7 @@ function FinanceView() {
             savings={savings}
             onAddSavingsFund={addSavingsFund}
             sales={[...goldSales, ...silverSales]}
+            history={{ moves: fundMoves, settlements, goldSales, silverSales }}
             onUpdateSavingsFund={updateSavingsFund}
             onAdjustSavingsFund={adjustSavingsFund}
             onRemoveSavingsFund={removeSavingsFund}
