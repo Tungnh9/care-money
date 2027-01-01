@@ -8,7 +8,7 @@ import { GOLD_METAL } from "../../metal-config"
 import type { GoldPurchase, GoldStore } from "@/lib/finance/types"
 import { TooltipProvider } from "@/components/ui/tooltip"
 
-const STORES: GoldStore[] = [{ name: "SJC", price: "850.000" }]
+const STORES: GoldStore[] = [{ id: "legacy:SJC", name: "SJC", price: "850.000" }]
 
 const PURCHASES: GoldPurchase[] = [
   { id: 1, date: "01/08/2026", phan: 10, buy: 800_000, store: "SJC" },
@@ -121,7 +121,7 @@ describe("MetalTransactionsTable", () => {
   })
 
   it("shows a break-even purchase (store has no price yet) in a neutral tone, not as a gain", () => {
-    const unpriced: GoldStore[] = [{ name: "SJC", price: "" }]
+    const unpriced: GoldStore[] = [{ id: "legacy:SJC", name: "SJC", price: "" }]
     render(
       <MetalTransactionsTable
         metal={GOLD_METAL}
@@ -185,8 +185,8 @@ describe("MetalTransactionsTable", () => {
       { id: 2, date: "02/08/2026", phan: 8, buy: 900_000, store: "PNJ" },
     ]
     const stores: GoldStore[] = [
-      { name: "SJC", price: "1.000.000" },
-      { name: "PNJ", price: "800.000" },
+      { id: "legacy:SJC", name: "SJC", price: "1.000.000" },
+      { id: "legacy:PNJ", name: "PNJ", price: "800.000" },
     ]
 
     render(

@@ -8,8 +8,8 @@ import type { GoldPurchase, GoldStore } from "@/lib/finance/types"
 
 const PURCHASE: GoldPurchase = { id: 1, date: "10/08/2026", phan: 2, buy: 7_500_000, store: "PNJ" }
 const STORES: GoldStore[] = [
-  { name: "PNJ", price: "7.550.000" },
-  { name: "SJC", price: "7.600.000" },
+  { id: "legacy:PNJ", name: "PNJ", price: "7.550.000" },
+  { id: "legacy:SJC", name: "SJC", price: "7.600.000" },
 ]
 
 describe("EditMetalPurchaseModal", () => {

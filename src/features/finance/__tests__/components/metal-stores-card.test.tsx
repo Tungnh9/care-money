@@ -6,8 +6,8 @@ import { GOLD_METAL } from "../../metal-config"
 import type { GoldPurchase, GoldStore } from "@/lib/finance/types"
 
 const STORES: GoldStore[] = [
-  { name: "SJC", price: "935.000" },
-  { name: "PNJ", price: "800.000" },
+  { id: "legacy:SJC", name: "SJC", price: "935.000" },
+  { id: "legacy:PNJ", name: "PNJ", price: "800.000" },
 ]
 
 describe("MetalStoresCard", () => {

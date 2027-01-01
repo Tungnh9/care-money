@@ -9,7 +9,7 @@ import { Field } from "@/components/ui/field"
 import { ActionTooltip } from "@/components/ob/action-tooltip"
 import { AddMetalStoreForm } from "./add-metal-store-form"
 import { EditMetalStoreModal } from "./edit-metal-store-modal"
-import type { MetalPurchaseBase, MetalStore } from "@/lib/finance/types"
+import type { MetalPurchaseBase, MetalStore, MetalStoreInput } from "@/lib/finance/types"
 import type { MetalDisplay } from "../metal-config"
 
 interface MetalStoresCardProps {
@@ -23,8 +23,8 @@ interface MetalStoresCardProps {
   soldPurchases?: Pick<MetalPurchaseBase, "store">[]
   // Các lần mua đã có lần tặng; không truyền thì coi như lần mua đã lấy ra hết là do tặng.
   giftedPurchases?: Pick<MetalPurchaseBase, "store">[]
-  onAdd: (store: MetalStore) => void
-  onUpdate: (originalName: string, store: MetalStore) => void
+  onAdd: (store: MetalStoreInput) => void
+  onUpdate: (originalName: string, store: MetalStoreInput) => void
   onRemove: (name: string) => void
   onSetPrice: (name: string, price: string) => void
 }

@@ -5,14 +5,14 @@ import { useId, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Field } from "@/components/ui/field"
 import { Modal } from "@/components/ui/modal"
-import type { MetalStore } from "@/lib/finance/types"
+import type { MetalStore, MetalStoreInput } from "@/lib/finance/types"
 
 interface EditMetalStoreModalProps {
   store: MetalStore | null
   // Tên mọi cửa hàng đang có (tên hiện tại của chính cửa hàng đang sửa luôn được giữ).
   existingNames?: string[]
   onOpenChange: (open: boolean) => void
-  onSave: (store: MetalStore) => void
+  onSave: (store: MetalStoreInput) => void
 }
 
 function EditMetalStoreModal({ store, existingNames = [], onOpenChange, onSave }: EditMetalStoreModalProps) {
@@ -36,7 +36,7 @@ function EditMetalStoreModal({ store, existingNames = [], onOpenChange, onSave }
   const duplicate = trimmedName !== currentStore.name && existingNames.includes(trimmedName)
 
   function handleSave() {
-    onSave({ ...currentStore, name: name.trim() })
+    onSave({ name: name.trim(), price: currentStore.price })
     onOpenChange(false)
   }
 

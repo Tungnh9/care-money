@@ -173,7 +173,7 @@ describe("FinanceView", () => {
       JSON.stringify({
         ...DEFAULT_FINANCE_STATE,
         gold: [{ id: 1, date: "10/08/2026", phan: 10, buy: 800_000, store: "SJC" }],
-        goldStores: [{ name: "SJC", price: "900000" }],
+        goldStores: [{ id: "legacy:SJC", name: "SJC", price: "900000" }],
       })
     )
 
@@ -189,9 +189,9 @@ describe("FinanceView", () => {
       JSON.stringify({
         ...DEFAULT_FINANCE_STATE,
         gold: [{ id: 1, date: "10/08/2026", phan: 10, buy: 900_000, store: "SJC" }],
-        goldStores: [{ name: "SJC", price: "825000" }],
+        goldStores: [{ id: "legacy:SJC", name: "SJC", price: "825000" }],
         silver: [{ id: 2, date: "10/08/2026", luong: 1, buy: 1_800_000, store: "Phú Quý" }],
-        silverStores: [{ name: "Phú Quý", price: "2000000" }],
+        silverStores: [{ id: "legacy:Phú Quý", name: "Phú Quý", price: "2000000" }],
       })
     )
 
@@ -237,9 +237,9 @@ describe("FinanceView", () => {
       JSON.stringify({
         ...DEFAULT_FINANCE_STATE,
         gold: [{ id: 1, date: "10/08/2026", phan: 10, buy: 900_000, store: "SJC" }],
-        goldStores: [{ name: "SJC", price: "825000" }],
+        goldStores: [{ id: "legacy:SJC", name: "SJC", price: "825000" }],
         silver: [{ id: 1, date: "10/08/2026", luong: 1, buy: 1_800_000, store: "Phú Quý" }],
-        silverStores: [{ name: "Phú Quý", price: "" }],
+        silverStores: [{ id: "legacy:Phú Quý", name: "Phú Quý", price: "" }],
         invests: [{ id: 1, name: "VESAF", cost: 10_000_000, value: 11_000_000 }],
       })
     )
@@ -320,8 +320,8 @@ describe("FinanceView", () => {
       FINANCE_STORAGE_KEY,
       JSON.stringify({
         ...DEFAULT_FINANCE_STATE,
-        goldStores: [{ name: "SJC", price: "900000" }],
-        silverStores: [{ name: "Phú Quý", price: "2000000" }],
+        goldStores: [{ id: "legacy:SJC", name: "SJC", price: "900000" }],
+        silverStores: [{ id: "legacy:Phú Quý", name: "Phú Quý", price: "2000000" }],
       })
     )
     render(<FinanceView />)
@@ -362,7 +362,7 @@ describe("FinanceView", () => {
       JSON.stringify({
         ...DEFAULT_FINANCE_STATE,
         gold: [{ id: 1, date: "10/08/2026", phan: 10, buy: 800_000, store: "SJC" }],
-        goldStores: [{ name: "SJC", price: "900000" }],
+        goldStores: [{ id: "legacy:SJC", name: "SJC", price: "900000" }],
       })
     )
     render(<FinanceView />)
@@ -407,7 +407,7 @@ describe("FinanceView", () => {
         ...DEFAULT_FINANCE_STATE,
         savings: [{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 1_000_000, target: 0 }],
         gold: [{ id: 1, date: "10/08/2026", phan: 10, buy: 800_000, store: "SJC" }],
-        goldStores: [{ name: "SJC", price: "900000" }],
+        goldStores: [{ id: "legacy:SJC", name: "SJC", price: "900000" }],
       })
     )
     render(<FinanceView />)

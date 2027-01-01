@@ -98,7 +98,7 @@ describe("summarizeFinance", () => {
         { id: 1, date: "01/01/2026", phan: 20, buy: 900_000, store: "SJC" },
         { id: 2, date: "02/01/2026", phan: 10, buy: 950_000, store: "SJC" },
       ],
-      goldStores: [{ name: "SJC", price: "1.000.000" }],
+      goldStores: [{ id: "legacy:SJC", name: "SJC", price: "1.000.000" }],
     }
 
     const summary = summarizeFinance(state)
@@ -117,8 +117,8 @@ describe("summarizeFinance", () => {
         { id: 2, date: "02/01/2026", phan: 10, buy: 900_000, store: "PNJ" },
       ],
       goldStores: [
-        { name: "SJC", price: "1.000.000" },
-        { name: "PNJ", price: "800.000" },
+        { id: "legacy:SJC", name: "SJC", price: "1.000.000" },
+        { id: "legacy:PNJ", name: "PNJ", price: "800.000" },
       ],
     }
 
@@ -136,7 +136,7 @@ describe("summarizeFinance", () => {
       savings: [{ id: "legacy:Quỹ dự phòng", name: "Quỹ dự phòng", amount: 5_000_000, target: 20_000_000 }],
       cards: [{ id: "legacy:Thẻ A", name: "Thẻ A", balance: 1_000_000, min: 100_000, limit: 5_000_000, due: "10" }],
       gold: [{ id: 1, date: "01/01/2026", phan: 10, buy: 900_000, store: "SJC" }],
-      goldStores: [{ name: "SJC", price: "950.000" }],
+      goldStores: [{ id: "legacy:SJC", name: "SJC", price: "950.000" }],
       invests: [{ id: 1, name: "Quỹ cổ phiếu", cost: 10_000_000, value: 12_000_000 }],
     }
 
@@ -154,9 +154,9 @@ describe("summarizeFinance", () => {
 
 describe("goldReferencePricePerPhan", () => {
   const STORES = [
-    { name: "SJC", price: "1.000.000" },
-    { name: "PNJ", price: "800.000" },
-    { name: "DOJI", price: "" },
+    { id: "legacy:SJC", name: "SJC", price: "1.000.000" },
+    { id: "legacy:PNJ", name: "PNJ", price: "800.000" },
+    { id: "legacy:DOJI", name: "DOJI", price: "" },
   ]
 
   it("uses the holdings-weighted price while some gold is held", () => {
@@ -168,7 +168,9 @@ describe("goldReferencePricePerPhan", () => {
   })
 
   it("returns 0 when no gold is held and no store has a price", () => {
-    expect(goldReferencePricePerPhan({ goldPhan: 0, goldValue: 0 }, [{ name: "DOJI", price: "" }])).toBe(0)
+    expect(
+      goldReferencePricePerPhan({ goldPhan: 0, goldValue: 0 }, [{ id: "legacy:DOJI", name: "DOJI", price: "" }])
+    ).toBe(0)
     expect(goldReferencePricePerPhan({ goldPhan: 0, goldValue: 0 }, [])).toBe(0)
   })
 })
@@ -178,7 +180,7 @@ describe("summarizeFinance — cửa hàng chưa nhập giá", () => {
     const state: FinanceState = {
       ...DEFAULT_FINANCE_STATE,
       gold: [{ id: 1, date: "10/08/2026", phan: 10, buy: 8_000_000, store: "SJC" }],
-      goldStores: [{ name: "SJC", price: "" }],
+      goldStores: [{ id: "legacy:SJC", name: "SJC", price: "" }],
     }
 
     const summary = summarizeFinance(state)
@@ -259,8 +261,8 @@ describe("summarizeFinance — tích lũy bạc", () => {
   ]
   // Ancarat chưa nhập giá hôm nay → lần mua ở đó tạm tính theo giá mua của chính nó.
   const silverStores = [
-    { name: "Phú Quý", price: "2.000.000" },
-    { name: "Ancarat", price: "" },
+    { id: "legacy:Phú Quý", name: "Phú Quý", price: "2.000.000" },
+    { id: "legacy:Ancarat", name: "Ancarat", price: "" },
   ]
 
   it("values each silver purchase at its own store's price per lượng", () => {
@@ -278,7 +280,7 @@ describe("summarizeFinance — tích lũy bạc", () => {
       ...DEFAULT_FINANCE_STATE,
       savings: [{ id: "legacy:Quỹ", name: "Quỹ", amount: 1_000_000, target: 0 }],
       gold: [{ id: 1, date: "10/08/2026", phan: 10, buy: 900_000, store: "SJC" }],
-      goldStores: [{ name: "SJC", price: "1.000.000" }],
+      goldStores: [{ id: "legacy:SJC", name: "SJC", price: "1.000.000" }],
       silver,
       silverStores,
       invests: [{ id: 1, name: "Quỹ mở", cost: 1_000_000, value: 1_100_000 }],
@@ -294,7 +296,7 @@ describe("summarizeFinance — tích lũy bạc", () => {
     const goldOnly = {
       ...DEFAULT_FINANCE_STATE,
       gold: [{ id: 1, date: "10/08/2026", phan: 10, buy: 900_000, store: "SJC" }],
-      goldStores: [{ name: "SJC", price: "1.000.000" }],
+      goldStores: [{ id: "legacy:SJC", name: "SJC", price: "1.000.000" }],
     }
     const summary = summarizeFinance(goldOnly)
 
@@ -321,10 +323,10 @@ describe("summarizeFinance — đã tặng", () => {
     const summary = summarizeFinance({
       ...DEFAULT_FINANCE_STATE,
       gold: [{ id: 1, date: "10/08/2026", phan: 10, buy: 900_000, store: "SJC" }],
-      goldStores: [{ name: "SJC", price: "1.000.000" }],
+      goldStores: [{ id: "legacy:SJC", name: "SJC", price: "1.000.000" }],
       goldGifts: [{ id: 1, purchaseId: 1, date: "12/10/2026", qty: 1, store: "SJC", buy: 900_000 }],
       silver: [{ id: 1, date: "10/08/2026", luong: 3, buy: 1_800_000, store: "Phú Quý" }],
-      silverStores: [{ name: "Phú Quý", price: "2.000.000" }],
+      silverStores: [{ id: "legacy:Phú Quý", name: "Phú Quý", price: "2.000.000" }],
       silverGifts: [{ id: 1, purchaseId: 1, date: "12/10/2026", qty: 1, store: "Phú Quý", buy: 1_800_000 }],
     })
 
@@ -342,7 +344,7 @@ describe("summarizeFinance — đã bán", () => {
     const summary = summarizeFinance({
       ...DEFAULT_FINANCE_STATE,
       gold: [{ id: 1, date: "10/08/2026", phan: 10, buy: 900_000, store: "SJC" }],
-      goldStores: [{ name: "SJC", price: "1.000.000" }],
+      goldStores: [{ id: "legacy:SJC", name: "SJC", price: "1.000.000" }],
       goldGifts: [{ id: 1, purchaseId: 1, date: "12/10/2026", qty: 1, store: "SJC", buy: 900_000 }],
       goldSales: [
         {

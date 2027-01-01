@@ -7,7 +7,7 @@ import { MetalTransactionsCards } from "../../components/metal-transactions-card
 import { GOLD_METAL } from "../../metal-config"
 import type { GoldPurchase, GoldStore } from "@/lib/finance/types"
 
-const STORES: GoldStore[] = [{ name: "SJC", price: "850.000" }]
+const STORES: GoldStore[] = [{ id: "legacy:SJC", name: "SJC", price: "850.000" }]
 
 const PURCHASES: GoldPurchase[] = [
   { id: 1, date: "01/08/2026", phan: 10, buy: 800_000, store: "SJC" },
@@ -137,8 +137,8 @@ describe("MetalTransactionsCards", () => {
       { id: 2, date: "02/08/2026", phan: 8, buy: 900_000, store: "PNJ" },
     ]
     const stores: GoldStore[] = [
-      { name: "SJC", price: "1.000.000" },
-      { name: "PNJ", price: "800.000" },
+      { id: "legacy:SJC", name: "SJC", price: "1.000.000" },
+      { id: "legacy:PNJ", name: "PNJ", price: "800.000" },
     ]
 
     render(

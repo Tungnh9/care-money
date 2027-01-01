@@ -4,7 +4,7 @@ import { render, screen, fireEvent } from "@testing-library/react"
 import { EditMetalStoreModal } from "../../components/edit-metal-store-modal"
 import type { GoldStore } from "@/lib/finance/types"
 
-const STORE: GoldStore = { name: "PNJ", price: "7.550.000" }
+const STORE: GoldStore = { id: "legacy:PNJ", name: "PNJ", price: "7.550.000" }
 
 describe("EditMetalStoreModal", () => {
   it("renders nothing when store is null", () => {
@@ -49,7 +49,7 @@ describe("EditMetalStoreModal", () => {
   })
 
   it("reseeds the field when switching to a different store while already open", () => {
-    const OTHER: GoldStore = { name: "SJC", price: "7.600.000" }
+    const OTHER: GoldStore = { id: "legacy:SJC", name: "SJC", price: "7.600.000" }
     const { rerender } = render(<EditMetalStoreModal store={STORE} onOpenChange={vi.fn()} onSave={vi.fn()} />)
 
     rerender(<EditMetalStoreModal store={OTHER} onOpenChange={vi.fn()} onSave={vi.fn()} />)

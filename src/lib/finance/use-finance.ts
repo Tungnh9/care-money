@@ -30,6 +30,7 @@ import type {
   MetalSale,
   MetalSaleInput,
   MetalStore,
+  MetalStoreInput,
   SavingsFund,
   SavingsFundInput,
   SilverPurchase,
@@ -152,14 +153,16 @@ function saleRecord(
 // `lens` là hằng cấp module nên các hàm trả ra ổn định như useCallback thường.
 function useMetalActions<P extends MetalPurchaseBase>(lens: MetalLens<P>, persist: (next: FinanceState) => void) {
   const addStore = useCallback(
-    (store: MetalStore) => {
+    (store: MetalStoreInput) => {
       const current = getStoredFinance()
       if (lens.stores(current).some((s) => s.name === store.name)) {
         toast.error(`Đã có cửa hàng tên "${store.name}". Vui lòng chọn tên khác.`)
         return
       }
       try {
-        persist(lens.withStores(current, [...lens.stores(current), store]))
+        // Cửa hàng mới luôn nhận 1 id mới — không bao giờ là id của 1 cửa hàng đã xoá (dù trùng tên).
+        const added: MetalStore = { ...store, id: newEntityId() }
+        persist(lens.withStores(current, [...lens.stores(current), added]))
         toast.success(`Đã thêm cửa hàng "${store.name}"`)
       } catch {
         toast.error(`Không thể thêm cửa hàng "${store.name}". Vui lòng thử lại.`)
@@ -188,7 +191,7 @@ function useMetalActions<P extends MetalPurchaseBase>(lens: MetalLens<P>, persis
   )
 
   const updateStore = useCallback(
-    (originalName: string, store: MetalStore) => {
+    (originalName: string, store: MetalStoreInput) => {
       const current = getStoredFinance()
       const stores = lens.stores(current)
       if (!stores.some((s) => s.name === originalName)) {

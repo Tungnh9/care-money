@@ -6,6 +6,7 @@ import type {
   MetalGiftInput,
   MetalSale,
   MetalSaleInput,
+  MetalStoreInput,
   SavingsFund,
   SilverPurchase,
   SilverStore,
@@ -16,8 +17,8 @@ import { MetalTab } from "./metal-tab"
 interface SilverTabProps {
   summary: FinanceSummary
   stores: SilverStore[]
-  onAddSilverStore: (store: SilverStore) => void
-  onUpdateSilverStore: (originalName: string, store: SilverStore) => void
+  onAddSilverStore: (store: MetalStoreInput) => void
+  onUpdateSilverStore: (originalName: string, store: MetalStoreInput) => void
   onRemoveSilverStore: (name: string) => void
   onSetSilverStorePrice: (name: string, price: string) => void
   silver: SilverPurchase[]

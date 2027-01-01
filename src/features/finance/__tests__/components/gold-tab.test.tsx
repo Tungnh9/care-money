@@ -37,7 +37,7 @@ const HOLDING_SUMMARY: FinanceSummary = {
   goldPct: 10,
 }
 
-const SJC: GoldStore = { name: "SJC", price: "880.000" }
+const SJC: GoldStore = { id: "legacy:SJC", name: "SJC", price: "880.000" }
 
 const noopHandlers = {
   onAddGoldStore: vi.fn(),
@@ -289,7 +289,12 @@ describe("GoldTab", () => {
       { id: 3, date: "03/01/2026", phan: 8, buy: 980_000, store: "SJC" },
     ]
     render(
-      <GoldTab summary={ZERO_SUMMARY} stores={[{ name: "SJC", price: "950.000" }]} gold={purchases} {...noopHandlers} />
+      <GoldTab
+        summary={ZERO_SUMMARY}
+        stores={[{ id: "legacy:SJC", name: "SJC", price: "950.000" }]}
+        gold={purchases}
+        {...noopHandlers}
+      />
     )
 
     expect(screen.getByText("Các lần mua vàng · 3 lần")).toBeInTheDocument()
@@ -314,8 +319,8 @@ describe("GoldTab", () => {
       <GoldTab
         summary={ZERO_SUMMARY}
         stores={[
-          { name: "SJC", price: "1.000.000" },
-          { name: "PNJ", price: "800.000" },
+          { id: "legacy:SJC", name: "SJC", price: "1.000.000" },
+          { id: "legacy:PNJ", name: "PNJ", price: "800.000" },
         ]}
         gold={purchases}
         {...noopHandlers}
@@ -338,7 +343,7 @@ describe("GoldTab", () => {
     render(
       <GoldTab
         summary={ZERO_SUMMARY}
-        stores={[{ name: "SJC", price: "1.500.000" }]}
+        stores={[{ id: "legacy:SJC", name: "SJC", price: "1.500.000" }]}
         gold={purchases}
         {...noopHandlers}
       />
@@ -361,7 +366,7 @@ describe("GoldTab", () => {
     render(
       <GoldTab
         summary={ZERO_SUMMARY}
-        stores={[{ name: "SJC", price: "1.000.000" }]}
+        stores={[{ id: "legacy:SJC", name: "SJC", price: "1.000.000" }]}
         gold={purchases}
         {...noopHandlers}
       />
@@ -383,7 +388,7 @@ describe("GoldTab", () => {
     render(
       <GoldTab
         summary={ZERO_SUMMARY}
-        stores={[{ name: "SJC", price: "1.000.000" }]}
+        stores={[{ id: "legacy:SJC", name: "SJC", price: "1.000.000" }]}
         gold={purchases}
         {...noopHandlers}
       />
@@ -412,7 +417,7 @@ describe("GoldTab", () => {
     render(
       <GoldTab
         summary={ZERO_SUMMARY}
-        stores={[{ name: "SJC", price: "1.000.000" }]}
+        stores={[{ id: "legacy:SJC", name: "SJC", price: "1.000.000" }]}
         gold={purchases}
         {...noopHandlers}
       />
@@ -456,8 +461,8 @@ describe("GoldTab", () => {
       <GoldTab
         summary={summary}
         stores={[
-          { name: "SJC", price: "950.000" },
-          { name: "PNJ", price: "880.000" },
+          { id: "legacy:SJC", name: "SJC", price: "950.000" },
+          { id: "legacy:PNJ", name: "PNJ", price: "880.000" },
         ]}
         gold={purchases}
         {...noopHandlers}
@@ -509,7 +514,7 @@ describe("GoldTab", () => {
   })
 
   it("does not count a break-even purchase as a gain", () => {
-    const stores: GoldStore[] = [{ name: "SJC", price: "" }]
+    const stores: GoldStore[] = [{ id: "legacy:SJC", name: "SJC", price: "" }]
     const gold = [{ id: 1, date: "10/08/2026", phan: 10, buy: 8_000_000, store: "SJC" }]
     const summary = summarizeFinance({ ...DEFAULT_FINANCE_STATE, gold, goldStores: stores })
     render(<GoldTab summary={summary} stores={stores} gold={gold} {...noopHandlers} />)
@@ -518,7 +523,7 @@ describe("GoldTab", () => {
   })
 
   it("values gold from a store with no price yet at its buy price and says so, instead of a full loss", () => {
-    const stores: GoldStore[] = [{ name: "SJC", price: "" }]
+    const stores: GoldStore[] = [{ id: "legacy:SJC", name: "SJC", price: "" }]
     const gold = [{ id: 1, date: "10/08/2026", phan: 10, buy: 8_000_000, store: "SJC" }]
     const summary = summarizeFinance({ ...DEFAULT_FINANCE_STATE, gold, goldStores: stores })
     render(<GoldTab summary={summary} stores={stores} gold={gold} {...noopHandlers} />)
@@ -687,7 +692,7 @@ describe("GoldTab — chữ và luồng cửa hàng", () => {
 describe("GoldTab — tặng", () => {
   const PURCHASE = { id: 1, date: "10/08/2026", phan: 10, buy: 900_000, store: "SJC" }
   const GIFT: MetalGift = { id: 1, purchaseId: 1, date: "12/10/2026", qty: 1, store: "SJC", buy: 900_000 }
-  const STORES: GoldStore[] = [{ name: "SJC", price: "900.000" }]
+  const STORES: GoldStore[] = [{ id: "legacy:SJC", name: "SJC", price: "900.000" }]
 
   beforeEach(() => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
@@ -897,7 +902,7 @@ describe("GoldTab — bán", () => {
     fundId: "legacy:Quỹ A",
     fundName: "Quỹ A",
   }
-  const STORES: GoldStore[] = [{ name: "SJC", price: "900.000" }]
+  const STORES: GoldStore[] = [{ id: "legacy:SJC", name: "SJC", price: "900.000" }]
   const FUND: SavingsFund = { id: "legacy:Quỹ A", name: "Quỹ A", amount: 5_000_000, target: 0 }
 
   beforeEach(() => {

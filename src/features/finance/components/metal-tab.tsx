@@ -33,6 +33,7 @@ import type {
   MetalSale,
   MetalSaleInput,
   MetalStore,
+  MetalStoreInput,
   SavingsFund,
 } from "@/lib/finance/types"
 import type { MetalConfig } from "../metal-config"
@@ -56,8 +57,8 @@ interface MetalTabProps<P extends MetalPurchaseBase> {
   // Tổng đang giữ lấy từ FinanceSummary (cùng số với trụ và Tài sản ròng), không tính lại ở đây.
   holding: MetalHolding
   stores: MetalStore[]
-  onAddStore: (store: MetalStore) => void
-  onUpdateStore: (originalName: string, store: MetalStore) => void
+  onAddStore: (store: MetalStoreInput) => void
+  onUpdateStore: (originalName: string, store: MetalStoreInput) => void
   onRemoveStore: (name: string) => void
   onSetStorePrice: (name: string, price: string) => void
   purchases: P[]

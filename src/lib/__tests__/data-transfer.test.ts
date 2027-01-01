@@ -460,7 +460,9 @@ describe("parseImportPayload", () => {
 
     expect(result.ok).toBe(true)
     if (result.ok) {
-      expect(result.data.finance.goldStores).toEqual([{ name: "Chưa gắn cửa hàng", price: "935.000" }])
+      expect(result.data.finance.goldStores).toEqual([
+        { id: "legacy:Chưa gắn cửa hàng", name: "Chưa gắn cửa hàng", price: "935.000" },
+      ])
       expect(result.data.finance.gold).toEqual([
         { id: 1, date: "10/08/2026", phan: 20, buy: 900_000, store: "Chưa gắn cửa hàng" },
       ])
@@ -856,7 +858,7 @@ describe("restoreCounts", () => {
 
 describe("parseImportPayload — tích lũy bạc", () => {
   const silver = [{ id: 1, date: "10/08/2026", luong: 2, buy: 1_800_000, store: "Phú Quý" }]
-  const silverStores = [{ name: "Phú Quý", price: "2.000.000" }]
+  const silverStores = [{ id: "legacy:Phú Quý", name: "Phú Quý", price: "2.000.000" }]
 
   it("brings silver purchases and stores back from a backup and counts them before restoring", () => {
     const result = parseImportPayload(

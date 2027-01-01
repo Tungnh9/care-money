@@ -23,7 +23,7 @@ describe("GoalsView", () => {
       ...DEFAULT_FINANCE_STATE,
       savings: [{ id: "legacy:Quỹ dự phòng", name: "Quỹ dự phòng", amount: 50_000_000, target: 100_000_000 }],
       gold: [{ id: 1, date: "10/08/2026", phan: 30, buy: 900_000, store: "SJC" }],
-      goldStores: [{ name: "SJC", price: "950000" }],
+      goldStores: [{ id: "legacy:SJC", name: "SJC", price: "950000" }],
     })
 
     render(<GoalsView />)
@@ -100,8 +100,8 @@ describe("GoalsView", () => {
         { id: 2, date: "11/08/2026", phan: 10, buy: 900_000, store: "PNJ" },
       ],
       goldStores: [
-        { name: "SJC", price: "1.000.000" },
-        { name: "PNJ", price: "800.000" },
+        { id: "legacy:SJC", name: "SJC", price: "1.000.000" },
+        { id: "legacy:PNJ", name: "PNJ", price: "800.000" },
       ],
     })
 
@@ -118,8 +118,8 @@ describe("GoalsView", () => {
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
       goldStores: [
-        { name: "SJC", price: "1.000.000" },
-        { name: "PNJ", price: "800.000" },
+        { id: "legacy:SJC", name: "SJC", price: "1.000.000" },
+        { id: "legacy:PNJ", name: "PNJ", price: "800.000" },
       ],
     })
 
@@ -132,7 +132,7 @@ describe("GoalsView", () => {
   })
 
   it("leaves out the value estimate while no store has a price yet", async () => {
-    setStoredFinance({ ...DEFAULT_FINANCE_STATE, goldStores: [{ name: "SJC", price: "" }] })
+    setStoredFinance({ ...DEFAULT_FINANCE_STATE, goldStores: [{ id: "legacy:SJC", name: "SJC", price: "" }] })
 
     render(<GoalsView />)
 

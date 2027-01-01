@@ -9,7 +9,7 @@ import { SilverTab } from "../../components/silver-tab"
 
 const ZERO_SUMMARY: FinanceSummary = summarizeFinance(DEFAULT_FINANCE_STATE)
 
-const PHU_QUY: SilverStore = { name: "Phú Quý", price: "2.000.000" }
+const PHU_QUY: SilverStore = { id: "legacy:Phú Quý", name: "Phú Quý", price: "2.000.000" }
 const PURCHASE: SilverPurchase = { id: 1, date: "10/08/2026", luong: 2, buy: 1_800_000, store: "Phú Quý" }
 
 const noopHandlers = {
@@ -69,7 +69,7 @@ describe("SilverTab", () => {
 
   it("explains a loss with the silver wording", () => {
     const silver = [PURCHASE]
-    const stores = [{ name: "Phú Quý", price: "1.500.000" }]
+    const stores = [{ id: "legacy:Phú Quý", name: "Phú Quý", price: "1.500.000" }]
     render(<SilverTab summary={summaryOf(silver, stores)} stores={stores} silver={silver} {...noopHandlers} />)
 
     expect(screen.getByText(`Bạn đang lỗ ${formatMoney(600_000)} so với giá vốn do giá bạc giảm.`)).toBeInTheDocument()
@@ -77,7 +77,7 @@ describe("SilverTab", () => {
 
   it("says silver from a store without today's price is valued at its buy price", () => {
     const silver = [PURCHASE]
-    const stores = [{ name: "Phú Quý", price: "" }]
+    const stores = [{ id: "legacy:Phú Quý", name: "Phú Quý", price: "" }]
     render(<SilverTab summary={summaryOf(silver, stores)} stores={stores} silver={silver} {...noopHandlers} />)
 
     expect(

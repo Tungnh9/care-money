@@ -67,8 +67,10 @@ const creditCardSchema: z.ZodType<Omit<CreditCard, "id"> & { id?: string }> = z.
   color: z.string().optional(),
 })
 
-// Cửa hàng vàng và cửa hàng bạc cùng 1 dạng (tên + giá hôm nay theo đơn vị của kim loại đó).
-const metalStoreSchema: z.ZodType<MetalStore> = z.object({
+// Cửa hàng vàng và cửa hàng bạc cùng 1 dạng (tên + giá hôm nay theo đơn vị của kim loại đó). `id` thiếu hay hỏng:
+// như savingsFundSchema — parseFinanceState dựng id từ tên, không bỏ cả cửa hàng.
+const metalStoreSchema: z.ZodType<Omit<MetalStore, "id"> & { id?: string }> = z.object({
+  id: z.string().optional().catch(undefined),
   name: z.string(),
   price: z.string(),
 })
@@ -140,10 +142,10 @@ const investmentSchema: z.ZodType<Investment> = z.object({
   value: z.number(),
 })
 
-// Quỹ và thẻ được định danh bằng TÊN ở mọi nơi (sửa, xoá, trả thẻ, tất toán ngân sách, liên kết
-// mục tiêu mua xe, React key) — 2 mục trùng tên thì thao tác trên 1 mục sẽ đè/xoá luôn mục kia.
-// Bản lưu cũ (hay file sao lưu cũ) lỡ có trùng: giữ nguyên tên mục ĐẦU TIÊN (đúng mục mà find() ở
-// FundPicker/getGoals/applySavingsFundDelta vốn đang chọn), đổi các mục sau thành "Tên (2)",
+// Quỹ, thẻ và cửa hàng vàng/bạc có id, nhưng tên vẫn phải khác nhau: người dùng phân biệt chúng bằng tên (nút
+// chọn quỹ/thẻ/cửa hàng, lịch sử "vào Quỹ A", CSV), id của mục cũ chưa có id dựng từ tên, và lần mua vàng/bạc trỏ
+// cửa hàng bằng tên. Bản lưu cũ (hay file sao lưu cũ) lỡ có trùng: giữ nguyên tên mục ĐẦU TIÊN (đúng mục mà find()
+// theo tên vốn chọn — lần mua trỏ cửa hàng trùng tên thuộc cửa hàng đầu), đổi các mục sau thành "Tên (2)",
 // "Tên (3)"... — không mất số dư nào, người dùng tự đổi lại tên cho đúng ý.
 function dedupeNames<T extends { name: string }>(items: T[]): T[] {
   const taken = new Set(items.map((item) => item.name))
@@ -195,19 +197,20 @@ function parseFinanceState(value: unknown): FinanceState {
   // Lọc TỪNG phần tử (giống budget-storage): 1 purchase/thẻ hỏng chỉ mất riêng nó. Trước đây cả
   // mảng rơi về [] và lần ghi kế tiếp (vd. gõ 1 phím giá vàng) biến mất mát đó thành vĩnh viễn.
   // Lọc trước, khử trùng tên sau — bản hỏng bị bỏ thì không chiếm tên của bản hợp lệ.
-  // Khử trùng tên TRƯỚC khi dựng id từ tên cho quỹ/thẻ cũ chưa có id — 2 mục cũ cùng tên vẫn có 2 id khác nhau.
+  // Khử trùng tên TRƯỚC khi dựng id từ tên cho quỹ/thẻ/cửa hàng cũ chưa có id — 2 mục cũ cùng tên vẫn có 2 id khác
+  // nhau. Cửa hàng vàng và cửa hàng bạc là 2 danh sách riêng, khử trùng riêng.
   const savings = withEntityIds(dedupeNames(safeArray(savingsFundSchema, parsed.savings)))
   return {
     savings,
     cards: withEntityIds(dedupeNames(safeArray(creditCardSchema, parsed.cards))),
     gold: safeArray(goldPurchaseSchema, migrated.gold),
-    goldStores: safeArray(metalStoreSchema, migrated.goldStores),
+    goldStores: withEntityIds(dedupeNames(safeArray(metalStoreSchema, migrated.goldStores))),
     // Bạc và các lần tặng có sau: dữ liệu/bản sao lưu cũ không có các key này thì safeArray trả [] — không
     // cần migrate.
     goldGifts: safeArray(metalGiftSchema, parsed.goldGifts),
     goldSales: withSaleFundIds(safeArray(metalSaleSchema, parsed.goldSales), savings),
     silver: safeArray(silverPurchaseSchema, parsed.silver),
-    silverStores: safeArray(metalStoreSchema, parsed.silverStores),
+    silverStores: withEntityIds(dedupeNames(safeArray(metalStoreSchema, parsed.silverStores))),
     silverGifts: safeArray(metalGiftSchema, parsed.silverGifts),
     silverSales: withSaleFundIds(safeArray(metalSaleSchema, parsed.silverSales), savings),
     invests: safeArray(investmentSchema, parsed.invests),

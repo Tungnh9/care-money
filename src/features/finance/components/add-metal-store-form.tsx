@@ -4,12 +4,12 @@ import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
 import { Field } from "@/components/ui/field"
-import type { MetalStore } from "@/lib/finance/types"
+import type { MetalStoreInput } from "@/lib/finance/types"
 import type { MetalDisplay } from "../metal-config"
 
 interface AddMetalStoreFormProps {
   metal: MetalDisplay
-  onAdd: (store: MetalStore) => void
+  onAdd: (store: MetalStoreInput) => void
   // Tên các cửa hàng đang có — lần mua tham chiếu cửa hàng bằng tên, nên chặn trùng ngay ở form:
   // nếu chỉ để hook từ chối, form vẫn reset() và mất chữ người dùng đã gõ.
   existingNames?: string[]

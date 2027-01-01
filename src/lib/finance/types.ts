@@ -29,11 +29,16 @@ interface CreditCard {
 type CreditCardInput = Omit<CreditCard, "id">
 
 // Cửa hàng vàng/bạc: giá hôm nay là chuỗi chữ số (ô nhập có nhóm nghìn), tính theo đơn vị của chính
-// kim loại đó — vàng theo phân, bạc theo lượng.
+// kim loại đó — vàng theo phân, bạc theo lượng. `id`: đặt giá, đổi tên, xoá tìm cửa hàng bằng id này; lần mua vẫn
+// trỏ cửa hàng bằng TÊN (`store`) — đổi tên cửa hàng đổi luôn `store` của các lần mua trong cùng 1 lần ghi.
 interface MetalStore {
+  id: EntityId
   name: string
   price: string
 }
+
+// Nội dung 1 cửa hàng ở form thêm / hộp sửa — id do hook cấp (thêm) hoặc giữ nguyên (sửa).
+type MetalStoreInput = Omit<MetalStore, "id">
 
 // Phần chung của 1 lần mua vàng/bạc. Khối lượng nằm ở field riêng của từng kim loại (`phan`, `luong`)
 // để file sao lưu tự nói đơn vị và TypeScript không cho lẫn lần mua bạc vào code vàng. `buy` là giá
@@ -105,6 +110,7 @@ export type {
   CreditCard,
   CreditCardInput,
   MetalStore,
+  MetalStoreInput,
   MetalPurchaseBase,
   GoldStore,
   GoldPurchase,

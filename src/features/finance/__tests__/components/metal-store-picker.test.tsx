@@ -5,8 +5,8 @@ import { MetalStorePicker } from "../../components/metal-store-picker"
 import type { GoldStore } from "@/lib/finance/types"
 
 const STORES: GoldStore[] = [
-  { name: "SJC", price: "935.000" },
-  { name: "PNJ", price: "800.000" },
+  { id: "legacy:SJC", name: "SJC", price: "935.000" },
+  { id: "legacy:PNJ", name: "PNJ", price: "800.000" },
 ]
 
 describe("MetalStorePicker", () => {

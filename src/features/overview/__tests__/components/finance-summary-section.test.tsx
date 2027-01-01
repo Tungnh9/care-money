@@ -115,7 +115,7 @@ describe("FinanceSummarySection", () => {
   })
 
   it("calls a break-even gold position hoà vốn in a neutral colour", () => {
-    const stores = [{ name: "SJC", price: "" }]
+    const stores = [{ id: "legacy:SJC", name: "SJC", price: "" }]
     const gold = [{ id: 1, date: "10/08/2026", phan: 10, buy: 8_000_000, store: "SJC" }]
     const summary = summarizeFinance({ ...DEFAULT_FINANCE_STATE, gold, goldStores: stores })
     render(<FinanceSummarySection savings={[]} cards={[]} invests={[]} summary={summary} />)

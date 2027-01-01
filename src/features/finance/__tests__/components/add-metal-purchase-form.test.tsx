@@ -5,8 +5,8 @@ import { AddMetalPurchaseForm } from "../../components/add-metal-purchase-form"
 import { GOLD_METAL } from "../../metal-config"
 import type { GoldStore } from "@/lib/finance/types"
 
-const SJX: GoldStore = { name: "SJX", price: "880.000" }
-const PNJ: GoldStore = { name: "PNJ", price: "870.000" }
+const SJX: GoldStore = { id: "legacy:SJX", name: "SJX", price: "880.000" }
+const PNJ: GoldStore = { id: "legacy:PNJ", name: "PNJ", price: "870.000" }
 
 function openForm() {
   fireEvent.click(screen.getByRole("button", { name: "Thêm lần mua vàng" }))

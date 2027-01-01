@@ -40,14 +40,14 @@ describe("parseMetalPrice", () => {
 describe("metalStorePrice", () => {
   it("returns the parsed price of the matching store", () => {
     const stores = [
-      { name: "SJC", price: "1.000.000" },
-      { name: "PNJ", price: "800.000" },
+      { id: "legacy:SJC", name: "SJC", price: "1.000.000" },
+      { id: "legacy:PNJ", name: "PNJ", price: "800.000" },
     ]
     expect(metalStorePrice(stores, "PNJ")).toBe(800_000)
   })
 
   it("returns 0 when no store matches the given name", () => {
-    expect(metalStorePrice([{ name: "SJC", price: "1.000.000" }], "DOJI")).toBe(0)
+    expect(metalStorePrice([{ id: "legacy:SJC", name: "SJC", price: "1.000.000" }], "DOJI")).toBe(0)
   })
 })
 
@@ -133,7 +133,7 @@ describe("summarizeMetalByStore", () => {
       { id: 1, date: "01/01/2026", phan: 10, buy: 900_000, store: "SJC" },
       { id: 2, date: "02/01/2026", phan: 5, buy: 950_000, store: "SJC" },
     ]
-    const stores = [{ name: "SJC", price: "1.000.000" }]
+    const stores = [{ id: "legacy:SJC", name: "SJC", price: "1.000.000" }]
 
     const result = summarizeMetalByStore(gold, stores, (p) => p.phan)
 
@@ -154,8 +154,8 @@ describe("summarizeMetalByStore", () => {
       { id: 2, date: "02/01/2026", phan: 8, buy: 900_000, store: "PNJ" },
     ]
     const stores = [
-      { name: "SJC", price: "1.000.000" },
-      { name: "PNJ", price: "800.000" },
+      { id: "legacy:SJC", name: "SJC", price: "1.000.000" },
+      { id: "legacy:PNJ", name: "PNJ", price: "800.000" },
     ]
 
     const result = summarizeMetalByStore(gold, stores, (p) => p.phan)
@@ -174,8 +174,8 @@ describe("summarizeMetalByStore", () => {
         { id: 3, date: "03/01/2026", phan: 8, buy: 900_000, store: "PNJ" },
       ],
       goldStores: [
-        { name: "SJC", price: "950.000" },
-        { name: "PNJ", price: "880.000" },
+        { id: "legacy:SJC", name: "SJC", price: "950.000" },
+        { id: "legacy:PNJ", name: "PNJ", price: "880.000" },
       ],
     }
 
@@ -193,11 +193,11 @@ describe("metalMarketPrice", () => {
   const purchase = { id: 1, date: "10/08/2026", phan: 10, buy: 8_000_000, store: "SJC" }
 
   it("uses the store's price today when it has one", () => {
-    expect(metalMarketPrice([{ name: "SJC", price: "8.500.000" }], purchase)).toBe(8_500_000)
+    expect(metalMarketPrice([{ id: "legacy:SJC", name: "SJC", price: "8.500.000" }], purchase)).toBe(8_500_000)
   })
 
   it("falls back to the purchase's own buy price while the store has no price yet", () => {
-    expect(metalMarketPrice([{ name: "SJC", price: "" }], purchase)).toBe(8_000_000)
+    expect(metalMarketPrice([{ id: "legacy:SJC", name: "SJC", price: "" }], purchase)).toBe(8_000_000)
   })
 
   it("falls back to the buy price when the store no longer exists", () => {
@@ -213,9 +213,9 @@ describe("unpricedMetalStores", () => {
       { id: 3, date: "03/08/2026", phan: 5, buy: 8_000_000, store: "PNJ" },
     ]
     const stores = [
-      { name: "SJC", price: "" },
-      { name: "PNJ", price: "8.200.000" },
-      { name: "DOJI", price: "" },
+      { id: "legacy:SJC", name: "SJC", price: "" },
+      { id: "legacy:PNJ", name: "PNJ", price: "8.200.000" },
+      { id: "legacy:DOJI", name: "DOJI", price: "" },
     ]
 
     expect(unpricedMetalStores(gold, stores)).toEqual(["SJC"])
@@ -289,8 +289,8 @@ describe("metalPurchaseLabels", () => {
 
 describe("summarizeMetalHolding", () => {
   const stores = [
-    { name: "SJC", price: "950.000" },
-    { name: "PNJ", price: "" },
+    { id: "legacy:SJC", name: "SJC", price: "950.000" },
+    { id: "legacy:PNJ", name: "PNJ", price: "" },
   ]
   // Lần mua ở PNJ (chưa có giá hôm nay) được tính theo giá mua của chính nó.
   const gold: GoldPurchase[] = [
@@ -321,7 +321,11 @@ describe("summarizeMetalHolding", () => {
 
   it("reads the quantity through the accessor, whatever the metal's field is called", () => {
     const lots = [{ id: 1, date: "01/01/2026", luong: 2, buy: 1_800_000, store: "Phú Quý" }]
-    const holding = summarizeMetalHolding(lots, [{ name: "Phú Quý", price: "2.000.000" }], (p) => p.luong)
+    const holding = summarizeMetalHolding(
+      lots,
+      [{ id: "legacy:Phú Quý", name: "Phú Quý", price: "2.000.000" }],
+      (p) => p.luong
+    )
 
     expect(holding).toEqual({
       qty: 2,

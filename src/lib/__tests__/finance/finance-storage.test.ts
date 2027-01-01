@@ -73,7 +73,11 @@ describe("getStoredFinance", () => {
     // JSON.stringify ghi Infinity thành null — đúng thứ localStorage giữ lại sau khi gõ "1e400".
     window.localStorage.setItem(
       FINANCE_STORAGE_KEY,
-      JSON.stringify({ ...DEFAULT_FINANCE_STATE, gold: [good, broken], goldStores: [{ name: "SJC", price: "" }] })
+      JSON.stringify({
+        ...DEFAULT_FINANCE_STATE,
+        gold: [good, broken],
+        goldStores: [{ id: "legacy:SJC", name: "SJC", price: "" }],
+      })
     )
 
     expect(getStoredFinance().gold).toEqual([good])
@@ -119,7 +123,7 @@ describe("getStoredFinance", () => {
 
     const state = getStoredFinance()
 
-    expect(state.goldStores).toEqual([{ name: "Chưa gắn cửa hàng", price: "935.000" }])
+    expect(state.goldStores).toEqual([{ id: "legacy:Chưa gắn cửa hàng", name: "Chưa gắn cửa hàng", price: "935.000" }])
     expect(state.gold).toEqual([
       { id: 1, date: "10/08/2026", phan: 20, buy: 900_000, store: "Chưa gắn cửa hàng" },
       { id: 2, date: "12/08/2026", phan: 5, buy: 910_000, store: "Chưa gắn cửa hàng" },
@@ -133,14 +137,14 @@ describe("getStoredFinance", () => {
         savings: [],
         cards: [],
         gold: [{ id: 1, date: "10/08/2026", phan: 20, buy: 900_000, store: "SJC" }],
-        goldStores: [{ name: "SJC", price: "935.000" }],
+        goldStores: [{ id: "legacy:SJC", name: "SJC", price: "935.000" }],
         invests: [],
       })
     )
 
     const state = getStoredFinance()
 
-    expect(state.goldStores).toEqual([{ name: "SJC", price: "935.000" }])
+    expect(state.goldStores).toEqual([{ id: "legacy:SJC", name: "SJC", price: "935.000" }])
     expect(state.gold).toEqual([{ id: 1, date: "10/08/2026", phan: 20, buy: 900_000, store: "SJC" }])
   })
 
@@ -161,7 +165,7 @@ describe("getStoredFinance", () => {
 
     const state = getStoredFinance()
 
-    expect(state.goldStores).toEqual([{ name: "Chưa gắn cửa hàng", price: "935.000" }])
+    expect(state.goldStores).toEqual([{ id: "legacy:Chưa gắn cửa hàng", name: "Chưa gắn cửa hàng", price: "935.000" }])
     expect(state.gold).toEqual([])
   })
 })
@@ -404,7 +408,7 @@ describe("getStoredFinance — tích lũy bạc", () => {
 
   it("keeps every field of a silver purchase and a silver store through a stored round trip", () => {
     const purchase: Required<SilverPurchase> = { id: 1, date: "10/08/2026", luong: 2, buy: 1_800_000, store: "Phú Quý" }
-    const store: Required<SilverStore> = { name: "Phú Quý", price: "2.000.000" }
+    const store: Required<SilverStore> = { id: "legacy:Phú Quý", name: "Phú Quý", price: "2.000.000" }
     setStoredFinance({ ...DEFAULT_FINANCE_STATE, silver: [purchase], silverStores: [store] })
 
     expect(getStoredFinance().silver).toEqual([purchase])
@@ -423,7 +427,7 @@ describe("getStoredFinance — tích lũy bạc", () => {
 
   it("reads no silver from data saved before silver existed, leaving gold as it was", () => {
     const gold = [{ id: 1, date: "10/08/2026", phan: 10, buy: 900_000, store: "SJC" }]
-    const goldStores = [{ name: "SJC", price: "950.000" }]
+    const goldStores = [{ id: "legacy:SJC", name: "SJC", price: "950.000" }]
     window.localStorage.setItem(
       FINANCE_STORAGE_KEY,
       JSON.stringify({ savings: [], cards: [], gold, goldStores, invests: [] })
@@ -444,14 +448,14 @@ describe("getStoredFinance — tích lũy bạc", () => {
         goldPrice: "950.000",
         gold: [{ id: 1, date: "10/08/2026", phan: 10, buy: 900_000 }],
         silver,
-        silverStores: [{ name: "Phú Quý", price: "2.000.000" }],
+        silverStores: [{ id: "legacy:Phú Quý", name: "Phú Quý", price: "2.000.000" }],
       })
     )
 
     const stored = getStoredFinance()
-    expect(stored.goldStores).toEqual([{ name: "Chưa gắn cửa hàng", price: "950.000" }])
+    expect(stored.goldStores).toEqual([{ id: "legacy:Chưa gắn cửa hàng", name: "Chưa gắn cửa hàng", price: "950.000" }])
     expect(stored.silver).toEqual(silver)
-    expect(stored.silverStores).toEqual([{ name: "Phú Quý", price: "2.000.000" }])
+    expect(stored.silverStores).toEqual([{ id: "legacy:Phú Quý", name: "Phú Quý", price: "2.000.000" }])
   })
 })
 
@@ -648,6 +652,67 @@ describe("getStoredFinance — id của thẻ tín dụng", () => {
     expect(getStoredFinance().cards).toEqual([
       { id: "legacy:Visa", name: "Visa", balance: 1, min: 1, limit: 10, due: "5" },
     ])
+  })
+})
+
+describe("getStoredFinance — id của cửa hàng vàng/bạc", () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
+  it("gives a store saved before ids existed the id derived from its name, and keeps a stored id as it is", () => {
+    window.localStorage.setItem(
+      FINANCE_STORAGE_KEY,
+      JSON.stringify({
+        ...DEFAULT_FINANCE_STATE,
+        goldStores: [
+          { name: "SJC", price: "935.000" },
+          { id: "s-7a1", name: "PNJ", price: "" },
+        ],
+        silverStores: [
+          { name: "Phú Quý", price: "2.000.000" },
+          { id: 5, name: "Ancarat", price: "2.050.000" },
+        ],
+      })
+    )
+
+    const state = getStoredFinance()
+
+    expect(state.goldStores).toEqual([
+      { id: "legacy:SJC", name: "SJC", price: "935.000" },
+      { id: "s-7a1", name: "PNJ", price: "" },
+    ])
+    // id hỏng: giữ cửa hàng, dựng id từ tên như cửa hàng chưa có id.
+    expect(state.silverStores).toEqual([
+      { id: "legacy:Phú Quý", name: "Phú Quý", price: "2.000.000" },
+      { id: "legacy:Ancarat", name: "Ancarat", price: "2.050.000" },
+    ])
+  })
+
+  it("renames a later store sharing a name within the same metal, leaving its purchases on the first one", () => {
+    window.localStorage.setItem(
+      FINANCE_STORAGE_KEY,
+      JSON.stringify({
+        ...DEFAULT_FINANCE_STATE,
+        gold: [{ id: 1, date: "10/08/2026", phan: 10, buy: 900_000, store: "SJC" }],
+        goldStores: [
+          { name: "SJC", price: "935.000" },
+          { name: "SJC", price: "940.000" },
+        ],
+        silverStores: [{ name: "SJC", price: "2.000.000" }],
+      })
+    )
+
+    const state = getStoredFinance()
+
+    // Lần mua vẫn trỏ cửa hàng theo tên — thuộc cửa hàng đầu, đúng cửa hàng mà find() vốn chọn.
+    expect(state.goldStores).toEqual([
+      { id: "legacy:SJC", name: "SJC", price: "935.000" },
+      { id: "legacy:SJC (2)", name: "SJC (2)", price: "940.000" },
+    ])
+    expect(state.gold.map((p) => p.store)).toEqual(["SJC"])
+    // Vàng và bạc là 2 danh sách riêng: cửa hàng bạc trùng tên cửa hàng vàng không bị đổi tên.
+    expect(state.silverStores).toEqual([{ id: "legacy:SJC", name: "SJC", price: "2.000.000" }])
   })
 })
 

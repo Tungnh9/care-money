@@ -288,7 +288,7 @@ describe("OverviewView", () => {
       ...DEFAULT_FINANCE_STATE,
       savings: [{ id: "legacy:Quỹ ABC", name: "Quỹ ABC", amount: 1_000_000, target: 10_000_000 }],
       silver: [{ id: 1, date: "10/08/2026", luong: 2, buy: 1_800_000, store: "Phú Quý" }],
-      silverStores: [{ name: "Phú Quý", price: "2.000.000" }],
+      silverStores: [{ id: "legacy:Phú Quý", name: "Phú Quý", price: "2.000.000" }],
     })
 
     render(<OverviewView vocab={VOCAB} grammar={GRAMMAR} />)

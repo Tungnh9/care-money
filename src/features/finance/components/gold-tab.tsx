@@ -8,6 +8,7 @@ import type {
   MetalGiftInput,
   MetalSale,
   MetalSaleInput,
+  MetalStoreInput,
   SavingsFund,
 } from "@/lib/finance/types"
 import { GOLD_METAL } from "../metal-config"
@@ -16,8 +17,8 @@ import { MetalTab } from "./metal-tab"
 interface GoldTabProps {
   summary: FinanceSummary
   stores: GoldStore[]
-  onAddGoldStore: (store: GoldStore) => void
-  onUpdateGoldStore: (originalName: string, store: GoldStore) => void
+  onAddGoldStore: (store: MetalStoreInput) => void
+  onUpdateGoldStore: (originalName: string, store: MetalStoreInput) => void
   onRemoveGoldStore: (name: string) => void
   onSetGoldStorePrice: (name: string, price: string) => void
   gold: GoldPurchase[]
