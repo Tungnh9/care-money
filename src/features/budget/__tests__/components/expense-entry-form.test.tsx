@@ -154,7 +154,7 @@ describe("ExpenseEntryForm", () => {
       amount: 100_000,
       tag: SWIPE_TAG,
       note: undefined,
-      card: { kind: "swipe", cardName: "Visa" },
+      card: { kind: "swipe", cardId: "legacy:Visa" },
     })
   })
 
@@ -170,7 +170,22 @@ describe("ExpenseEntryForm", () => {
     expect(submit()).not.toBeDisabled()
     fireEvent.click(submit())
 
-    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ card: { kind: "swipe", cardName: "Master" } }))
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ card: { kind: "swipe", cardId: "legacy:Master" } }))
+  })
+
+  it("keeps the picked card when another tab renames it", () => {
+    const onAdd = vi.fn(() => true)
+    const { rerender } = render(<ExpenseEntryForm tags={TAGS} cards={[VISA, MASTER]} onAdd={onAdd} />)
+
+    fireEvent.click(screen.getByRole("button", { name: /Quẹt thẻ/ }))
+    fireEvent.click(screen.getByRole("button", { name: "Master" }))
+    fireEvent.change(amountField(), { target: { value: "100000" } })
+
+    rerender(<ExpenseEntryForm tags={TAGS} cards={[VISA, { ...MASTER, name: "Master Gold" }]} onAdd={onAdd} />)
+
+    expect(submit()).not.toBeDisabled()
+    fireEvent.click(submit())
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ card: { kind: "swipe", cardId: "legacy:Master" } }))
   })
 
   it("never switches to the remaining card when the picked one is deleted in another tab", () => {
@@ -195,7 +210,7 @@ describe("ExpenseEntryForm", () => {
     fireEvent.click(visa)
     expect(submit()).not.toBeDisabled()
     fireEvent.click(submit())
-    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ card: { kind: "swipe", cardName: "Visa" } }))
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ card: { kind: "swipe", cardId: "legacy:Visa" } }))
   })
 
   it("keeps a picked card that is still there when the other card is deleted", () => {
@@ -209,7 +224,7 @@ describe("ExpenseEntryForm", () => {
 
     expect(screen.getByRole("button", { name: "Visa" })).toHaveClass("border-[var(--ob-color-action)]")
     fireEvent.click(submit())
-    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ card: { kind: "payment", cardName: "Visa" } }))
+    expect(onAdd).toHaveBeenCalledWith(expect.objectContaining({ card: { kind: "payment", cardId: "legacy:Visa" } }))
   })
 
   it("records a payment with its card", () => {
@@ -224,7 +239,7 @@ describe("ExpenseEntryForm", () => {
       amount: 500_000,
       tag: PAY_TAG,
       note: undefined,
-      card: { kind: "payment", cardName: "Visa" },
+      card: { kind: "payment", cardId: "legacy:Visa" },
     })
   })
 

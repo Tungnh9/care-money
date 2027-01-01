@@ -8,16 +8,18 @@ interface TagSnapshot {
 
 type CardLinkKind = "swipe" | "payment"
 
-// `cardName` null: thẻ đã bị xoá khỏi trang Tài chính — khoản chi vẫn giữ loại liên kết để tính đúng.
+// Trỏ thẻ bằng id (CreditCard.id), không bằng tên: đổi tên thẻ không phải ghi lại khoản chi. `cardId` null (thẻ bị xoá
+// trước khi thẻ có id) hay id không còn thẻ nào: thẻ đã bị xoá khỏi trang Tài chính — khoản chi vẫn giữ loại liên kết
+// để tính đúng, và 1 thẻ mới trùng tên (id khác) không bị khoản cũ đụng vào nợ. Tên thẻ để hiện: xem card-link.ts.
 interface CardLink {
   kind: CardLinkKind
-  cardName: string | null
+  cardId: EntityId | null
 }
 
-// Liên kết của 1 khoản chi đang được THÊM: luôn trỏ 1 thẻ đang có. `cardName: null` chỉ xuất hiện trên
-// khoản đã lưu, sau khi thẻ bị xoá — thêm mới với null sẽ tính 0 vào chi tiêu mà không cộng nợ thẻ nào.
+// Liên kết của 1 khoản chi đang được THÊM: luôn trỏ 1 thẻ đang có. `cardId: null` chỉ xuất hiện trên khoản đã lưu —
+// thêm mới với null sẽ tính 0 vào chi tiêu mà không cộng nợ thẻ nào.
 interface ActiveCardLink extends CardLink {
-  cardName: string
+  cardId: EntityId
 }
 
 interface Expense {

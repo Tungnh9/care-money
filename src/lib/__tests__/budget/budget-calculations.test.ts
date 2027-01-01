@@ -522,8 +522,8 @@ describe("settlementsMadeInMonth", () => {
 })
 
 describe("card swipes", () => {
-  const SWIPE = { kind: "swipe", cardName: "Visa" } as const
-  const PAY = { kind: "payment", cardName: "Visa" } as const
+  const SWIPE = { kind: "swipe", cardId: "legacy:Visa" } as const
+  const PAY = { kind: "payment", cardId: "legacy:Visa" } as const
   const TAG_SWIPE = { label: "Quẹt thẻ", emoji: "🧾", tint: "#F0ECFE" }
   const TAG_PAY = { label: "Trả nợ thẻ", emoji: "🏦", tint: "#FFE0C7" }
   const mixed = [expense({ amount: 100_000 }), expense({ id: 2, amount: 500_000, tag: TAG_SWIPE, card: SWIPE })]
@@ -594,7 +594,7 @@ describe("card swipes", () => {
   })
 
   it("counts a swipe whose card was deleted as 0 too", () => {
-    const e = expense({ amount: 250_000, card: { kind: "swipe", cardName: null } })
+    const e = expense({ amount: 250_000, card: { kind: "swipe", cardId: null } })
     expect(countedAmount(e)).toBe(0)
     expect(swipedAmount(e)).toBe(250_000)
   })
@@ -673,11 +673,11 @@ describe("sameExpense", () => {
     amount: 50_000,
     note: "Ăn trưa",
     tag: TAG_SHOPPING,
-    card: { kind: "swipe", cardName: "Visa" },
+    card: { kind: "swipe", cardId: "legacy:Visa" },
   })
 
   it("matches a copy of the same expense", () => {
-    const copy: Expense = { ...opened, tag: { ...TAG_SHOPPING }, card: { kind: "swipe", cardName: "Visa" } }
+    const copy: Expense = { ...opened, tag: { ...TAG_SHOPPING }, card: { kind: "swipe", cardId: "legacy:Visa" } }
 
     expect(sameExpense(opened, copy)).toBe(true)
   })
@@ -690,8 +690,8 @@ describe("sameExpense", () => {
     expect(sameExpense(opened, { ...opened, tag: TAG_RENT })).toBe(false)
     expect(sameExpense(opened, { ...opened, tag: null })).toBe(false)
     expect(sameExpense(opened, { ...opened, card: undefined })).toBe(false)
-    expect(sameExpense(opened, { ...opened, card: { kind: "payment", cardName: "Visa" } })).toBe(false)
-    expect(sameExpense(opened, { ...opened, card: { kind: "swipe", cardName: "Master" } })).toBe(false)
+    expect(sameExpense(opened, { ...opened, card: { kind: "payment", cardId: "legacy:Visa" } })).toBe(false)
+    expect(sameExpense(opened, { ...opened, card: { kind: "swipe", cardId: "legacy:Master" } })).toBe(false)
     expect(sameExpense(opened, { ...opened, recurringId: 1 })).toBe(false)
   })
 })

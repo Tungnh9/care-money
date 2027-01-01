@@ -33,6 +33,8 @@ import {
   type SettlementListItem,
 } from "@/lib/budget/budget-calculations"
 import type { Expense } from "@/lib/budget/types"
+import { cardLinkLabel, linkedCard } from "@/lib/budget/card-link"
+import type { CreditCard } from "@/lib/finance/types"
 import { buildExpenseCsv, expenseCsvFileName } from "../expense-csv"
 import {
   DEFAULT_EXPENSE_FILTER,
@@ -70,6 +72,8 @@ const DAY_TONES = [
 // 31 = 1 tháng đủ ngày, nên mốc mặc định "Tháng này" không bao giờ có nút này.
 const DAY_PAGE = 31
 
+const NO_CARDS: Pick<CreditCard, "id" | "name">[] = []
+
 // Nút mở menu chọn mốc thời gian và nút "Nhãn" trên thanh lọc: viền như nút outline, cỡ nhỏ.
 const FILTER_BUTTON = buttonVariants({ variant: "outline", size: "sm" })
 
@@ -89,6 +93,9 @@ interface ExpenseListCardProps {
   // Các lần tặng và bán vàng/bạc trong tháng — khối "Vàng/bạc tháng này" ngay dưới khối "Chốt sổ", cũng
   // KHÔNG phải khoản chi.
   metalMoves?: MetalMonthItem[]
+  // Thẻ đang có ở trang Tài chính: dòng thẻ của khoản chi gắn thẻ (và ô tìm, file CSV) hiện tên HIỆN TẠI của thẻ theo
+  // id; id không còn thẻ nào thì "Thẻ đã xoá".
+  cards?: Pick<CreditCard, "id" | "name">[]
   // Nhận đúng khoản chi đang hiện trong hộp xác nhận — hook so với bản đang lưu trước khi xoá.
   onRemove: (expense: Expense) => void
   onEdit: (expense: Expense) => void
@@ -99,6 +106,7 @@ function ExpenseListCard({
   currentMonth,
   settlements = [],
   metalMoves = [],
+  cards = NO_CARDS,
   onRemove,
   onEdit,
 }: ExpenseListCardProps) {
@@ -106,7 +114,7 @@ function ExpenseListCard({
   // Bộ lọc chỉ sống trong thẻ: mở lại trang là về "Tháng này", không lưu đi đâu.
   const [filter, setFilter] = useState<ExpenseFilter>(DEFAULT_EXPENSE_FILTER)
   const filtered = !isDefaultFilter(filter)
-  const matched = filterExpenses(expenses, filter, currentMonth)
+  const matched = filterExpenses(expenses, filter, currentMonth, cards)
   const days = groupExpensesByDay(matched)
   const [visibleDays, setVisibleDays] = useState(DAY_PAGE)
   const shownDays = days.slice(0, visibleDays)
@@ -125,6 +133,8 @@ function ExpenseListCard({
   // không còn y nguyên trên danh sách hiện tại (tab khác vừa xoá, sửa, hay 1 khoản mới lấy lại id) thì hộp tự đóng.
   const [deletingSnapshot, setDeletingSnapshot] = useState<Expense | null>(null)
   const deleting = deletingSnapshot && expenses.some((e) => sameExpense(e, deletingSnapshot)) ? deletingSnapshot : null
+  // Thẻ đã xoá thì xoá khoản chi không đụng nợ thẻ nào (xem syncCardDebt) — hộp xác nhận không hứa đổi nợ.
+  const deletingCard = deleting?.card ? linkedCard(deleting.card, cards) : undefined
   // Keyed by dayKey (not index) so a day keeps its open/closed state when a newer day is added above it.
   const [openDays, setOpenDays] = useState<Record<string, boolean>>({})
 
@@ -144,7 +154,7 @@ function ExpenseListCard({
   // tiền", như file JSON sao lưu ở Cài đặt: file là để mở ở nơi khác, che số thì file vô dụng.
   function exportCsv() {
     try {
-      const blob = new Blob([buildExpenseCsv(matched)], { type: "text/csv;charset=utf-8" })
+      const blob = new Blob([buildExpenseCsv(matched, cards)], { type: "text/csv;charset=utf-8" })
       downloadBlob(expenseCsvFileName(filter, currentMonth, dayKey()), blob)
       toast.success(`Đã xuất ${matched.length} khoản chi`)
     } catch {
@@ -360,7 +370,7 @@ function ExpenseListCard({
                             ) : null}
                             {e.card ? (
                               <div className="mt-0.5 text-[12.5px] text-[var(--ob-color-text-subtle)]">
-                                {e.card.cardName === null ? "Thẻ đã xoá" : `Thẻ ${e.card.cardName}`}
+                                {cardLinkLabel(e.card, cards)}
                               </div>
                             ) : null}
                           </div>
@@ -440,8 +450,8 @@ function ExpenseListCard({
             <>
               Xoá khoản chi &quot;<strong>{deleting.tag?.label ?? UNTAGGED_LABEL}</strong>&quot;{" "}
               {formatMoney(deleting.amount, hidden)} ({formatDayKey(deleting.dayKey)}) sẽ không thể hoàn tác.
-              {deleting.card && deleting.card.cardName !== null
-                ? ` Nợ thẻ "${deleting.card.cardName}" sẽ ${deleting.card.kind === "swipe" ? "giảm" : "tăng"} ${formatMoney(deleting.amount, hidden)}.`
+              {deletingCard
+                ? ` Nợ thẻ "${deletingCard.name}" sẽ ${deleting.card?.kind === "swipe" ? "giảm" : "tăng"} ${formatMoney(deleting.amount, hidden)}.`
                 : null}
             </>
           ) : null

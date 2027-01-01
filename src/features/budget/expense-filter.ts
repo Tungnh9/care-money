@@ -1,6 +1,10 @@
 import { UNTAGGED_EMOJI, UNTAGGED_LABEL } from "@/lib/budget/budget-calculations"
 import { monthKeyFromDayKey, shiftMonth } from "@/lib/date"
 import type { Expense } from "@/lib/budget/types"
+import { cardLinkLabel } from "@/lib/budget/card-link"
+import type { CreditCard } from "@/lib/finance/types"
+
+type CardNames = Pick<CreditCard, "id" | "name">[]
 
 // Mốc thời gian của thẻ "Khoản chi" — luôn tính theo tháng đang chạy, không lưu qua lần mở trang.
 type ExpenseRange = "this-month" | "last-month" | "3-months" | "this-year" | "all"
@@ -81,22 +85,23 @@ function isDefaultFilter(filter: ExpenseFilter): boolean {
   return filter.range === DEFAULT_EXPENSE_FILTER.range && !filtersByContent(filter)
 }
 
-// Tìm trên đúng chữ hiện ở dòng khoản chi đó: ghi chú, tên nhãn (kể cả "Không gắn thẻ") và dòng thẻ ("Thẻ Visa",
-// "Thẻ đã xoá").
-function searchText(e: Expense): string {
-  const card = e.card ? (e.card.cardName === null ? "Thẻ đã xoá" : `Thẻ ${e.card.cardName}`) : ""
+// Tìm trên đúng chữ hiện ở dòng khoản chi đó: ghi chú, tên nhãn (kể cả "Không gắn thẻ") và dòng thẻ ("Thẻ Visa" theo
+// tên hiện tại của thẻ, "Thẻ đã xoá").
+function searchText(e: Expense, cards: CardNames): string {
+  const card = e.card ? cardLinkLabel(e.card, cards) : ""
   return normalizeSearch([e.note ?? "", e.tag?.label ?? UNTAGGED_LABEL, card].join(" "))
 }
 
 // Mọi chữ gõ vào đều phải có mặt (thứ tự nào cũng được). Giữ nguyên thứ tự đầu vào — nhóm theo ngày là việc của
 // groupExpensesByDay.
-function filterExpenses(expenses: Expense[], filter: ExpenseFilter, currentMonth: string): Expense[] {
+// `cards`: thẻ đang có ở trang Tài chính — để tìm theo tên hiện tại của thẻ mà khoản chi gắn vào.
+function filterExpenses(expenses: Expense[], filter: ExpenseFilter, currentMonth: string, cards: CardNames): Expense[] {
   const words = normalizeSearch(filter.query).split(" ").filter(Boolean)
   return expenses.filter((e) => {
     if (!inRange(e.dayKey, filter.range, currentMonth)) return false
     if (filter.tags.length > 0 && !filter.tags.includes(e.tag?.label ?? UNTAGGED_LABEL)) return false
     if (words.length === 0) return true
-    const text = searchText(e)
+    const text = searchText(e, cards)
     return words.every((word) => text.includes(word))
   })
 }

@@ -89,56 +89,69 @@ describe("filterExpenses", () => {
     dayKey: "2026-10-10",
     amount: 400_000,
     tag: SWIPE_TAG,
-    card: { kind: "swipe", cardName: "Visa Bạch Kim" },
+    card: { kind: "swipe", cardId: "legacy:Visa Bạch Kim" },
   }
   const ORPHAN: Expense = {
     id: 1,
     dayKey: "2025-06-01",
     amount: 70_000,
     tag: FOOD,
-    card: { kind: "swipe", cardName: null },
+    card: { kind: "swipe", cardId: null },
   }
   const ALL = [LUNCH, SHOES, RENT, SWIPE, ORPHAN]
   const EVERYTHING = filter({ range: "all" })
+  const CARDS = [{ id: "legacy:Visa Bạch Kim", name: "Visa Bạch Kim" }]
 
   it("shows only this month by default, keeping the order it is given", () => {
-    expect(filterExpenses(ALL, DEFAULT_EXPENSE_FILTER, CURRENT)).toEqual([LUNCH, SHOES])
-    expect(filterExpenses([SHOES, LUNCH], DEFAULT_EXPENSE_FILTER, CURRENT)).toEqual([SHOES, LUNCH])
+    expect(filterExpenses(ALL, DEFAULT_EXPENSE_FILTER, CURRENT, CARDS)).toEqual([LUNCH, SHOES])
+    expect(filterExpenses([SHOES, LUNCH], DEFAULT_EXPENSE_FILTER, CURRENT, CARDS)).toEqual([SHOES, LUNCH])
   })
 
   it("narrows by time range", () => {
-    expect(filterExpenses(ALL, filter({ range: "last-month" }), CURRENT)).toEqual([RENT])
-    expect(filterExpenses(ALL, filter({ range: "3-months" }), CURRENT)).toEqual([LUNCH, SHOES, RENT, SWIPE])
-    expect(filterExpenses(ALL, filter({ range: "this-year" }), CURRENT)).toEqual([LUNCH, SHOES, RENT, SWIPE])
-    expect(filterExpenses(ALL, EVERYTHING, CURRENT)).toEqual(ALL)
+    expect(filterExpenses(ALL, filter({ range: "last-month" }), CURRENT, CARDS)).toEqual([RENT])
+    expect(filterExpenses(ALL, filter({ range: "3-months" }), CURRENT, CARDS)).toEqual([LUNCH, SHOES, RENT, SWIPE])
+    expect(filterExpenses(ALL, filter({ range: "this-year" }), CURRENT, CARDS)).toEqual([LUNCH, SHOES, RENT, SWIPE])
+    expect(filterExpenses(ALL, EVERYTHING, CURRENT, CARDS)).toEqual(ALL)
   })
 
   it("keeps the expenses carrying any picked tag, untagged ones under Không gắn thẻ", () => {
-    expect(filterExpenses(ALL, { ...EVERYTHING, tags: ["Ăn uống"] }, CURRENT)).toEqual([LUNCH, ORPHAN])
-    expect(filterExpenses(ALL, { ...EVERYTHING, tags: ["Mua sắm", UNTAGGED_LABEL] }, CURRENT)).toEqual([SHOES, RENT])
+    expect(filterExpenses(ALL, { ...EVERYTHING, tags: ["Ăn uống"] }, CURRENT, CARDS)).toEqual([LUNCH, ORPHAN])
+    expect(filterExpenses(ALL, { ...EVERYTHING, tags: ["Mua sắm", UNTAGGED_LABEL] }, CURRENT, CARDS)).toEqual([
+      SHOES,
+      RENT,
+    ])
   })
 
   it("finds the typed words in the note, the tag and the card line, ignoring marks and case", () => {
-    expect(filterExpenses(ALL, { ...EVERYTHING, query: "ca phe" }, CURRENT)).toEqual([LUNCH])
-    expect(filterExpenses(ALL, { ...EVERYTHING, query: "MUA SAM" }, CURRENT)).toEqual([SHOES])
-    expect(filterExpenses(ALL, { ...EVERYTHING, query: "bach kim" }, CURRENT)).toEqual([SWIPE])
-    expect(filterExpenses(ALL, { ...EVERYTHING, query: "thẻ đã xoá" }, CURRENT)).toEqual([ORPHAN])
-    expect(filterExpenses(ALL, { ...EVERYTHING, query: "khong gan" }, CURRENT)).toEqual([RENT])
+    expect(filterExpenses(ALL, { ...EVERYTHING, query: "ca phe" }, CURRENT, CARDS)).toEqual([LUNCH])
+    expect(filterExpenses(ALL, { ...EVERYTHING, query: "MUA SAM" }, CURRENT, CARDS)).toEqual([SHOES])
+    expect(filterExpenses(ALL, { ...EVERYTHING, query: "bach kim" }, CURRENT, CARDS)).toEqual([SWIPE])
+    expect(filterExpenses(ALL, { ...EVERYTHING, query: "thẻ đã xoá" }, CURRENT, CARDS)).toEqual([ORPHAN])
+    expect(filterExpenses(ALL, { ...EVERYTHING, query: "khong gan" }, CURRENT, CARDS)).toEqual([RENT])
+  })
+
+  it("finds a card-linked expense by the card's name now, and one whose card id matches no card as Thẻ đã xoá", () => {
+    const renamed = [{ id: "legacy:Visa Bạch Kim", name: "Thẻ lương" }]
+    const gone: Expense = { ...SWIPE, id: 9, card: { kind: "swipe", cardId: "c-da-xoa" } }
+
+    expect(filterExpenses([SWIPE], { ...EVERYTHING, query: "the luong" }, CURRENT, renamed)).toEqual([SWIPE])
+    expect(filterExpenses([SWIPE], { ...EVERYTHING, query: "bach kim" }, CURRENT, renamed)).toEqual([])
+    expect(filterExpenses([SWIPE, gone], { ...EVERYTHING, query: "da xoa" }, CURRENT, CARDS)).toEqual([gone])
   })
 
   it("needs every typed word, in any order", () => {
-    expect(filterExpenses(ALL, { ...EVERYTHING, query: "da sua" }, CURRENT)).toEqual([LUNCH])
-    expect(filterExpenses(ALL, { ...EVERYTHING, query: "ca phe visa" }, CURRENT)).toEqual([])
+    expect(filterExpenses(ALL, { ...EVERYTHING, query: "da sua" }, CURRENT, CARDS)).toEqual([LUNCH])
+    expect(filterExpenses(ALL, { ...EVERYTHING, query: "ca phe visa" }, CURRENT, CARDS)).toEqual([])
   })
 
   it("combines the range, the tags and the words", () => {
-    expect(filterExpenses(ALL, filter({ tags: ["Ăn uống"] }), CURRENT)).toEqual([LUNCH])
-    expect(filterExpenses(ALL, { range: "all", tags: ["Ăn uống"], query: "the" }, CURRENT)).toEqual([ORPHAN])
-    expect(filterExpenses(ALL, { range: "last-month", tags: ["Ăn uống"], query: "" }, CURRENT)).toEqual([])
+    expect(filterExpenses(ALL, filter({ tags: ["Ăn uống"] }), CURRENT, CARDS)).toEqual([LUNCH])
+    expect(filterExpenses(ALL, { range: "all", tags: ["Ăn uống"], query: "the" }, CURRENT, CARDS)).toEqual([ORPHAN])
+    expect(filterExpenses(ALL, { range: "last-month", tags: ["Ăn uống"], query: "" }, CURRENT, CARDS)).toEqual([])
   })
 
   it("ignores a query made only of spaces", () => {
-    expect(filterExpenses(ALL, filter({ query: "   " }), CURRENT)).toEqual([LUNCH, SHOES])
+    expect(filterExpenses(ALL, filter({ query: "   " }), CURRENT, CARDS)).toEqual([LUNCH, SHOES])
   })
 })
 

@@ -9,7 +9,13 @@ import type { BudgetTag } from "@/lib/settings/settings-storage"
 import type { Expense, TagSnapshot } from "@/lib/budget/types"
 import type { CreditCard } from "@/lib/finance/types"
 import { BUDGET_AMOUNT_LIMIT_HINT, exceedsBudgetAmountLimit } from "@/lib/budget/budget-calculations"
-import { CARD_PAYMENT_TAG_LABEL, CARD_SWIPE_TAG_LABEL, cardDebtDelta } from "@/lib/budget/card-link"
+import {
+  CARD_PAYMENT_TAG_LABEL,
+  CARD_SWIPE_TAG_LABEL,
+  cardDebtDelta,
+  cardLinkLabel,
+  linkedCard as findLinkedCard,
+} from "@/lib/budget/card-link"
 import { formatMoney } from "@/lib/format"
 import { useMoneyVisibility } from "@/components/money-visibility-provider"
 import { TagPicker } from "./tag-picker"
@@ -63,7 +69,7 @@ function EditExpenseModal({ expense, tags, cards = NO_CARDS, onOpenChange, onSav
 
   // Khoản đã gắn thẻ: nhãn và thẻ cố định, chỉ sửa số tiền/ghi chú. Sửa số tiền không được làm nợ thẻ âm.
   const link = currentExpense.card
-  const linkedCard = link ? cards.find((c) => c.name === link.cardName) : undefined
+  const linkedCard = link ? findLinkedCard(link, cards) : undefined
   const amountNumber = Number(amount) || 0
   const overDebt =
     link !== undefined &&
@@ -107,9 +113,7 @@ function EditExpenseModal({ expense, tags, cards = NO_CARDS, onOpenChange, onSav
           {currentExpense.tag && (
             <div className="font-semibold">{`${currentExpense.tag.emoji} ${currentExpense.tag.label}`}</div>
           )}
-          <div className="mt-1 text-[var(--ob-color-text-subtle)]">
-            {link.cardName ? `Thẻ ${link.cardName}` : "Thẻ đã xoá"}
-          </div>
+          <div className="mt-1 text-[var(--ob-color-text-subtle)]">{cardLinkLabel(link, cards)}</div>
           <p className="mt-1 text-[12.5px] text-[var(--ob-color-text-subtle)]">
             Muốn đổi nhãn hay thẻ thì xoá khoản này rồi ghi lại.
           </p>

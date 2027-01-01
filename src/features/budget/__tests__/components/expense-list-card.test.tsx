@@ -555,8 +555,12 @@ describe("ExpenseListCard", () => {
       dayKey: "2026-09-03",
       amount: 500_000,
       tag: SWIPE_TAG,
-      card: { kind: "swipe", cardName: "Visa" },
+      card: { kind: "swipe", cardId: "legacy:Visa" },
     }
+    const CARDS = [
+      { id: "legacy:Visa", name: "Visa" },
+      { id: "legacy:Master", name: "Master" },
+    ]
 
     it("shows a swipe as 0 out of its amount", () => {
       render(<ExpenseListCard currentMonth="2026-09" expenses={[SWIPE]} onRemove={vi.fn()} onEdit={vi.fn()} />)
@@ -588,10 +592,34 @@ describe("ExpenseListCard", () => {
     })
 
     it("shows which card a linked expense went on, or that the card was deleted", () => {
-      const orphan: Expense = { ...SWIPE, id: 5, card: { kind: "swipe", cardName: null } }
-      render(<ExpenseListCard currentMonth="2026-09" expenses={[SWIPE, orphan]} onRemove={vi.fn()} onEdit={vi.fn()} />)
+      const orphan: Expense = { ...SWIPE, id: 5, card: { kind: "swipe", cardId: null } }
+      render(
+        <ExpenseListCard
+          currentMonth="2026-09"
+          expenses={[SWIPE, orphan]}
+          cards={CARDS}
+          onRemove={vi.fn()}
+          onEdit={vi.fn()}
+        />
+      )
 
       expect(screen.getByText("Thẻ Visa")).toBeInTheDocument()
+      expect(screen.getByText("Thẻ đã xoá")).toBeInTheDocument()
+    })
+
+    it("shows the card's name now, and Thẻ đã xoá for a card id that matches no card", () => {
+      const gone: Expense = { ...SWIPE, id: 5, card: { kind: "swipe", cardId: "c-da-xoa" } }
+      render(
+        <ExpenseListCard
+          currentMonth="2026-09"
+          expenses={[SWIPE, gone]}
+          cards={[{ id: "legacy:Visa", name: "Visa Gold" }]}
+          onRemove={vi.fn()}
+          onEdit={vi.fn()}
+        />
+      )
+
+      expect(screen.getByText("Thẻ Visa Gold")).toBeInTheDocument()
       expect(screen.getByText("Thẻ đã xoá")).toBeInTheDocument()
     })
 
@@ -601,13 +629,15 @@ describe("ExpenseListCard", () => {
         dayKey: "2026-09-03",
         amount: 200_000,
         tag: PAY_TAG,
-        card: { kind: "payment", cardName: "Master" },
+        card: { kind: "payment", cardId: "legacy:Master" },
       }
-      const orphan: Expense = { ...SWIPE, id: 7, card: { kind: "swipe", cardName: null } }
+      const orphan: Expense = { ...SWIPE, id: 7, card: { kind: "swipe", cardId: null } }
+      const gone: Expense = { ...SWIPE, id: 8, card: { kind: "swipe", cardId: "c-da-xoa" } }
       render(
         <ExpenseListCard
           currentMonth="2026-09"
-          expenses={[SWIPE, payment, orphan]}
+          expenses={[SWIPE, payment, orphan, gone]}
+          cards={CARDS}
           onRemove={vi.fn()}
           onEdit={vi.fn()}
         />
@@ -623,10 +653,16 @@ describe("ExpenseListCard", () => {
 
       fireEvent.click(screen.getAllByRole("button", { name: "Xoá khoản chi Quẹt thẻ" })[1])
       expect(screen.getByRole("alertdialog")).not.toHaveTextContent("Nợ thẻ")
+      fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Huỷ" }))
+
+      fireEvent.click(screen.getAllByRole("button", { name: "Xoá khoản chi Quẹt thẻ" })[2])
+      expect(screen.getByRole("alertdialog")).not.toHaveTextContent("Nợ thẻ")
     })
 
     it("puts the amount in one wrapping column with the label, so a 320px phone never pushes Sửa/Xoá out of the row", () => {
-      render(<ExpenseListCard currentMonth="2026-09" expenses={[SWIPE]} onRemove={vi.fn()} onEdit={vi.fn()} />)
+      render(
+        <ExpenseListCard currentMonth="2026-09" expenses={[SWIPE]} cards={CARDS} onRemove={vi.fn()} onEdit={vi.fn()} />
+      )
 
       const amount = screen.getByText(wholeText(`${formatMoney(0)} / ${formatMoney(500_000)}`))
       // Không còn cột số tiền cứng (flex-none + max-w-[40%]) giành chỗ của nhãn và nút: số tiền co và tự ngắt.
@@ -853,7 +889,7 @@ describe("ExpenseListCard", () => {
       dayKey: "2026-08-20",
       amount: 500_000,
       tag: { label: "Quẹt thẻ", emoji: "🧾", tint: "#F0ECFE" },
-      card: { kind: "swipe", cardName: "Visa" },
+      card: { kind: "swipe", cardId: "legacy:Visa" },
     }
     const JULY: Expense = { id: 5, dayKey: "2026-07-05", amount: 80_000, tag: null, note: "Cắt tóc" }
     const ALL = [...EXPENSES, AUGUST, AUGUST_SWIPE, JULY]
@@ -1016,13 +1052,21 @@ describe("ExpenseListCard", () => {
       dayKey: "2026-09-03",
       amount: 500_000,
       tag: { label: "Quẹt thẻ", emoji: "🧾", tint: "#F0ECFE" },
-      card: { kind: "swipe", cardName: "Visa Bạch Kim" },
+      card: { kind: "swipe", cardId: "legacy:Visa Bạch Kim" },
     }
     const DINNER: Expense = { id: 5, dayKey: "2026-08-15", amount: 120_000, tag: FOOD, note: "Phở bò" }
     const ALL = [LUNCH, SWIPE, ...EXPENSES, DINNER]
 
     function renderAll() {
-      render(<ExpenseListCard currentMonth="2026-09" expenses={ALL} onRemove={vi.fn()} onEdit={vi.fn()} />)
+      render(
+        <ExpenseListCard
+          currentMonth="2026-09"
+          expenses={ALL}
+          cards={[{ id: "legacy:Visa Bạch Kim", name: "Visa Bạch Kim" }]}
+          onRemove={vi.fn()}
+          onEdit={vi.fn()}
+        />
+      )
     }
 
     it("finds an expense by its note, tag or card, without Vietnamese marks or case", () => {
@@ -1249,7 +1293,7 @@ describe("ExpenseListCard", () => {
       const { name, blob } = exported()
       expect(name).toBe("chi-tieu-2026-09.csv")
       expect(blob.type).toBe("text/csv;charset=utf-8")
-      expect(await readCsv(blob)).toBe(buildExpenseCsv(EXPENSES))
+      expect(await readCsv(blob)).toBe(buildExpenseCsv(EXPENSES, []))
       expect(toast.success).toHaveBeenCalledWith("Đã xuất 2 khoản chi")
     })
 
@@ -1267,7 +1311,7 @@ describe("ExpenseListCard", () => {
 
       const { name, blob } = exported()
       expect(name).toBe(`chi-tieu-tat-ca-${dayKey()}.csv`)
-      expect(await readCsv(blob)).toBe(buildExpenseCsv(many))
+      expect(await readCsv(blob)).toBe(buildExpenseCsv(many, []))
       expect(toast.success).toHaveBeenCalledWith("Đã xuất 40 khoản chi")
     })
 
@@ -1281,7 +1325,30 @@ describe("ExpenseListCard", () => {
 
       const { name, blob } = exported()
       expect(name).toBe("chi-tieu-2026-09-loc.csv")
-      expect(await readCsv(blob)).toBe(buildExpenseCsv([EXPENSES[1]]))
+      expect(await readCsv(blob)).toBe(buildExpenseCsv([EXPENSES[1]], []))
+    })
+
+    it("writes the card's name now in the Thẻ column", async () => {
+      const swipe: Expense = {
+        id: 9,
+        dayKey: "2026-09-03",
+        amount: 500_000,
+        tag: { label: "Quẹt thẻ", emoji: "🧾", tint: "#F0ECFE" },
+        card: { kind: "swipe", cardId: "legacy:Visa" },
+      }
+      render(
+        <ExpenseListCard
+          currentMonth="2026-09"
+          expenses={[swipe]}
+          cards={[{ id: "legacy:Visa", name: "Visa Gold" }]}
+          onRemove={vi.fn()}
+          onEdit={vi.fn()}
+        />
+      )
+
+      fireEvent.click(screen.getByRole("button", { name: "Xuất CSV" }))
+
+      expect(await readCsv(exported().blob)).toContain(",Visa Gold,Quẹt thẻ")
     })
 
     it("writes the real amounts even while money is hidden, like the JSON backup", async () => {
@@ -1296,7 +1363,7 @@ describe("ExpenseListCard", () => {
       fireEvent.click(screen.getByRole("button", { name: "Xuất CSV" }))
 
       const csv = await readCsv(exported().blob)
-      expect(csv).toBe(buildExpenseCsv(EXPENSES))
+      expect(csv).toBe(buildExpenseCsv(EXPENSES, []))
       expect(csv).toContain("3000000")
     })
 

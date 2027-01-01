@@ -1899,9 +1899,15 @@ describe("useFinance — thẻ gắn với khoản chi", () => {
   }
   const AMEX: CreditCard = { id: "legacy:Amex", name: "Amex", balance: 0, min: 0, limit: 20_000_000, due: "25" }
   const EXPENSES: Expense[] = [
-    { id: 4, dayKey: "2026-11-04", amount: 500_000, tag: TAG_SWIPE, card: { kind: "swipe", cardName: "Visa" } },
-    { id: 3, dayKey: "2026-11-03", amount: 200_000, tag: TAG_PAYMENT, card: { kind: "payment", cardName: "Visa" } },
-    { id: 2, dayKey: "2026-11-02", amount: 300_000, tag: TAG_SWIPE, card: { kind: "swipe", cardName: "Master" } },
+    { id: 4, dayKey: "2026-11-04", amount: 500_000, tag: TAG_SWIPE, card: { kind: "swipe", cardId: "legacy:Visa" } },
+    {
+      id: 3,
+      dayKey: "2026-11-03",
+      amount: 200_000,
+      tag: TAG_PAYMENT,
+      card: { kind: "payment", cardId: "legacy:Visa" },
+    },
+    { id: 2, dayKey: "2026-11-02", amount: 300_000, tag: TAG_SWIPE, card: { kind: "swipe", cardId: "legacy:Master" } },
     { id: 1, dayKey: "2026-11-01", amount: 100_000, tag: TAG_FOOD },
   ]
 
@@ -1911,7 +1917,7 @@ describe("useFinance — thẻ gắn với khoản chi", () => {
     dayKey: "2026-11-05",
     amount,
     tag: TAG_SWIPE,
-    card: { kind: "swipe" as const, cardName: "Visa" },
+    card: { kind: "swipe" as const, cardId: "legacy:Visa" },
   })
 
   let spy: { mockRestore: () => void } | undefined
@@ -1963,75 +1969,53 @@ describe("useFinance — thẻ gắn với khoản chi", () => {
     vi.useRealTimers()
   })
 
-  it("renaming a card renames it on every linked expense", async () => {
+  // Khoản chi gắn thẻ trỏ id thẻ: đổi tên / xoá thẻ chỉ ghi finance-data, budget-data giữ nguyên từng byte.
+  it("renaming a card writes only finance-data; its expenses keep pointing at it by id", async () => {
     const finance = await renderFinance()
+    const budgetBefore = window.localStorage.getItem(BUDGET_STORAGE_KEY)
 
     act(() => finance.current.updateCard("Visa", { ...VISA, name: "Visa Gold" }))
 
-    expect(getStoredFinance().cards.map((c) => c.name)).toEqual(["Visa Gold", "Master", "Amex"])
-    expect(storedLinks()).toEqual([
-      { kind: "swipe", cardName: "Visa Gold" },
-      { kind: "payment", cardName: "Visa Gold" },
-      { kind: "swipe", cardName: "Master" },
-      undefined,
-    ])
+    expect(getStoredFinance().cards).toEqual([{ ...VISA, name: "Visa Gold" }, MASTER, AMEX])
+    expect(window.localStorage.getItem(BUDGET_STORAGE_KEY)).toBe(budgetBefore)
+    expect(storedLinks()).toEqual(EXPENSES.map((e) => e.card))
     expect(toast.success).toHaveBeenCalledWith('Đã cập nhật thẻ tín dụng "Visa Gold"')
   })
 
-  it("deleting a card detaches its expenses but keeps them counted as swipes", async () => {
+  it("deleting a card leaves its expenses pointing at a card that is gone, still counted as before", async () => {
     const finance = await renderFinance()
+    const budgetBefore = window.localStorage.getItem(BUDGET_STORAGE_KEY)
 
     act(() => finance.current.removeCard("Visa"))
 
     expect(getStoredFinance().cards).toEqual([MASTER, AMEX])
-    expect(storedLinks()).toEqual([
-      { kind: "swipe", cardName: null },
-      { kind: "payment", cardName: null },
-      { kind: "swipe", cardName: "Master" },
-      undefined,
-    ])
+    expect(window.localStorage.getItem(BUDGET_STORAGE_KEY)).toBe(budgetBefore)
     // Khoản quẹt vẫn đứng ngoài chi tiêu tháng; khoản trả nợ thẻ và khoản thường vẫn tính đủ.
     expect(totalExpensesForMonth(getStoredBudget().expenses, "2026-11")).toBe(300_000)
     expect(toast.success).toHaveBeenCalledWith('Đã xoá thẻ tín dụng "Visa"')
   })
 
-  it("puts the card back when its expenses cannot be renamed", async () => {
+  it("renames and deletes a card even while budget-data cannot be written", async () => {
     const finance = await renderFinance()
 
     breakBudgetWrites()
     act(() => finance.current.updateCard("Visa", { ...VISA, name: "Visa Gold", due: "20" }))
-
-    expect(getStoredFinance().cards).toEqual([VISA, MASTER, AMEX])
-    expect(finance.current.cards).toEqual([VISA, MASTER, AMEX])
-    expect(storedLinks()).toEqual(EXPENSES.map((e) => e.card))
-    expect(toast.error).toHaveBeenCalledWith('Không thể cập nhật thẻ tín dụng "Visa Gold". Vui lòng thử lại.')
-    expect(toast.success).not.toHaveBeenCalled()
-  })
-
-  it("puts the card back in the same place when its expenses cannot be detached", async () => {
-    const finance = await renderFinance()
-
-    breakBudgetWrites()
     act(() => finance.current.removeCard("Master"))
 
-    expect(getStoredFinance().cards).toEqual([VISA, MASTER, AMEX])
-    expect(finance.current.cards).toEqual([VISA, MASTER, AMEX])
-    expect(storedLinks()).toEqual(EXPENSES.map((e) => e.card))
-    expect(toast.error).toHaveBeenCalledWith('Không thể xoá thẻ tín dụng "Master". Vui lòng thử lại.')
-    expect(toast.success).not.toHaveBeenCalled()
-  })
-
-  it("still reports the failure, without throwing, when the card cannot be put back either", async () => {
-    const finance = await renderFinance()
-
-    // Chỉ lần ghi finance-data đầu (đổi tên/xoá thẻ) qua được — lần đặt lại thẻ cũng lỗi.
-    breakBudgetWrites(1)
-    act(() => finance.current.updateCard("Visa", { ...VISA, name: "Visa Gold" }))
-    breakBudgetWrites(1)
-    act(() => finance.current.removeCard("Master"))
-
-    // Màn hình vẫn khớp finance-data đang lưu, không hiện 1 thẻ không có thật.
+    expect(getStoredFinance().cards).toEqual([{ ...VISA, name: "Visa Gold", due: "20" }, AMEX])
     expect(finance.current.cards).toEqual(getStoredFinance().cards)
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it("reports a card that cannot be saved, without throwing, and keeps the screen on what is stored", async () => {
+    const finance = await renderFinance()
+
+    breakBudgetWrites(0)
+    act(() => finance.current.updateCard("Visa", { ...VISA, name: "Visa Gold" }))
+    act(() => finance.current.removeCard("Master"))
+
+    expect(getStoredFinance().cards).toEqual([VISA, MASTER, AMEX])
+    expect(finance.current.cards).toEqual([VISA, MASTER, AMEX])
     expect(toast.error).toHaveBeenCalledWith('Không thể cập nhật thẻ tín dụng "Visa Gold". Vui lòng thử lại.')
     expect(toast.error).toHaveBeenCalledWith('Không thể xoá thẻ tín dụng "Master". Vui lòng thử lại.')
     expect(toast.success).not.toHaveBeenCalled()
@@ -2055,7 +2039,7 @@ describe("useFinance — thẻ gắn với khoản chi", () => {
 
     // Tab khác ghi 1 khoản quẹt trong lúc hộp "Sửa thẻ" đang mở với dư nợ 1.000.000.
     act(() => {
-      applyCardBalanceDelta("Visa", 500_000)
+      applyCardBalanceDelta("legacy:Visa", 500_000)
     })
     act(() =>
       finance.current.updateCard(
@@ -2074,7 +2058,7 @@ describe("useFinance — thẻ gắn với khoản chi", () => {
     const finance = await renderFinance()
 
     act(() => {
-      applyCardBalanceDelta("Visa", 500_000)
+      applyCardBalanceDelta("legacy:Visa", 500_000)
     })
     act(() =>
       finance.current.updateCard("Visa", { name: "Visa", balance: 900_000, min: 0, limit: 50_000_000, due: "20" }, true)

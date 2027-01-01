@@ -283,6 +283,7 @@ function BudgetView() {
           currentMonth={currentMonth}
           settlements={monthSettlements}
           metalMoves={monthMetalMoves}
+          cards={cards}
           onRemove={removeExpense}
           onEdit={setEditingExpense}
         />

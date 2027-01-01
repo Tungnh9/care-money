@@ -265,11 +265,11 @@ type ApplyCardBalanceDeltaResult =
 // Cộng/trừ dư nợ thẻ — useBudget gọi khi ghi/sửa/xoá khoản quẹt thẻ hoặc trả nợ thẻ. Đọc tươi tại
 // thời điểm gọi (như applySavingsFundDelta) vì tab Tài chính có thể vừa sửa nợ; từ chối thay vì
 // kẹp về 0 để nợ thẻ không bao giờ âm hay lệch so với khoản chi đã ghi.
-function applyCardBalanceDelta(name: string, delta: number): ApplyCardBalanceDeltaResult {
+function applyCardBalanceDelta(id: EntityId, delta: number): ApplyCardBalanceDeltaResult {
   // NaN/Infinity ghi vào JSON thành null — lần đọc sau creditCardSchema bỏ luôn cả thẻ.
   if (!Number.isFinite(delta)) return { ok: false, reason: "invalid-delta" }
   const current = getStoredFinance()
-  const card = current.cards.find((c) => c.name === name)
+  const card = current.cards.find((c) => c.id === id)
   if (!card) return { ok: false, reason: "card-not-found" }
   // Chỉ chặn lần GIẢM nợ: dư nợ nhập từ file có thể đã âm sẵn, khi đó tăng nợ (quẹt, hay xoá 1 lần
   // trả) vẫn phải đi qua được thay vì bị báo là "chỉ còn nợ".
@@ -278,7 +278,7 @@ function applyCardBalanceDelta(name: string, delta: number): ApplyCardBalanceDel
   const after = card.balance + delta
   setStoredFinance({
     ...current,
-    cards: current.cards.map((c) => (c.name === name ? { ...c, balance: after } : c)),
+    cards: current.cards.map((c) => (c.id === id ? { ...c, balance: after } : c)),
   })
   return { ok: true, before: card.balance, after }
 }

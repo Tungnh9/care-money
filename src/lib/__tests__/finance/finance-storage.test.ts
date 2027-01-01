@@ -258,21 +258,21 @@ describe("applyCardBalanceDelta", () => {
   })
 
   it("raises the debt and returns before/after", () => {
-    const result = applyCardBalanceDelta("Visa", 500_000)
+    const result = applyCardBalanceDelta("legacy:Visa", 500_000)
 
     expect(result).toEqual({ ok: true, before: 1_000_000, after: 1_500_000 })
     expect(getStoredFinance().cards[0].balance).toBe(1_500_000)
   })
 
   it("lowers the debt down to exactly zero", () => {
-    const result = applyCardBalanceDelta("Visa", -1_000_000)
+    const result = applyCardBalanceDelta("legacy:Visa", -1_000_000)
 
     expect(result).toEqual({ ok: true, before: 1_000_000, after: 0 })
     expect(getStoredFinance().cards[0].balance).toBe(0)
   })
 
   it("refuses to push the debt below zero and leaves storage untouched", () => {
-    const result = applyCardBalanceDelta("Visa", -1_000_001)
+    const result = applyCardBalanceDelta("legacy:Visa", -1_000_001)
 
     expect(result).toEqual({ ok: false, reason: "insufficient-debt", balance: 1_000_000 })
     expect(getStoredFinance().cards[0].balance).toBe(1_000_000)
@@ -289,13 +289,20 @@ describe("applyCardBalanceDelta", () => {
     // Mô phỏng 1 tab khác đã ghi đè dư nợ trước khi lệnh này chạy.
     setStoredFinance({ ...DEFAULT_FINANCE_STATE, cards: [{ ...visa, balance: 9_000 }] })
 
-    const result = applyCardBalanceDelta("Visa", 1_000)
+    const result = applyCardBalanceDelta("legacy:Visa", 1_000)
 
     expect(result).toEqual({ ok: true, before: 9_000, after: 10_000 })
   })
 
+  it("finds the card by its id, whatever it is called now", () => {
+    setStoredFinance({ ...DEFAULT_FINANCE_STATE, cards: [{ ...visa, name: "Visa Gold" }, master] })
+
+    expect(applyCardBalanceDelta("legacy:Visa", 1_000)).toEqual({ ok: true, before: 1_000_000, after: 1_001_000 })
+    expect(applyCardBalanceDelta("Visa Gold", 1_000)).toEqual({ ok: false, reason: "card-not-found" })
+  })
+
   it("touches only the named card", () => {
-    applyCardBalanceDelta("Visa", 1_000)
+    applyCardBalanceDelta("legacy:Visa", 1_000)
 
     expect(getStoredFinance().cards).toEqual([{ ...visa, balance: 1_001_000 }, master])
   })
@@ -303,7 +310,7 @@ describe("applyCardBalanceDelta", () => {
   it("refuses a delta that is not a finite number and leaves storage untouched", () => {
     // NaN ghi vào JSON thành null — lần đọc sau creditCardSchema bỏ luôn cả thẻ.
     for (const delta of [NaN, Infinity, -Infinity]) {
-      expect(applyCardBalanceDelta("Visa", delta)).toEqual({ ok: false, reason: "invalid-delta" })
+      expect(applyCardBalanceDelta("legacy:Visa", delta)).toEqual({ ok: false, reason: "invalid-delta" })
     }
 
     expect(getStoredFinance().cards).toEqual([visa, master])
@@ -312,14 +319,18 @@ describe("applyCardBalanceDelta", () => {
   it("lets a debt increase through on a card whose imported balance is already negative", () => {
     setStoredFinance({ ...DEFAULT_FINANCE_STATE, cards: [{ ...visa, balance: -500_000 }, master] })
 
-    expect(applyCardBalanceDelta("Visa", 300_000)).toEqual({ ok: true, before: -500_000, after: -200_000 })
+    expect(applyCardBalanceDelta("legacy:Visa", 300_000)).toEqual({ ok: true, before: -500_000, after: -200_000 })
     expect(getStoredFinance().cards[0].balance).toBe(-200_000)
   })
 
   it("still refuses to lower a debt that is already negative", () => {
     setStoredFinance({ ...DEFAULT_FINANCE_STATE, cards: [{ ...visa, balance: -500_000 }, master] })
 
-    expect(applyCardBalanceDelta("Visa", -1)).toEqual({ ok: false, reason: "insufficient-debt", balance: -500_000 })
+    expect(applyCardBalanceDelta("legacy:Visa", -1)).toEqual({
+      ok: false,
+      reason: "insufficient-debt",
+      balance: -500_000,
+    })
     expect(getStoredFinance().cards[0].balance).toBe(-500_000)
   })
 })

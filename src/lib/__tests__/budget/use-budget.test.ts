@@ -530,20 +530,22 @@ describe("useBudget — nợ thẻ", () => {
   ]
 
   const debt = (name: string) => getStoredFinance().cards.find((c) => c.name === name)?.balance
-  const swipeLink = (cardName: string | null = "Visa"): CardLink => ({ kind: "swipe", cardName })
-  const paymentLink = (cardName: string | null = "Visa"): CardLink => ({ kind: "payment", cardName })
-  // Đầu vào của addExpense: thẻ luôn có tên (ActiveCardLink), khác khoản đã lưu có thể mang cardName null.
+  // Thẻ trong CARDS mang id dựng từ tên (legacy:<tên>) — liên kết viết theo tên thẻ cho dễ đọc; null = thẻ đã xoá.
+  const cardIdOf = (cardName: string | null) => (cardName === null ? null : `legacy:${cardName}`)
+  const swipeLink = (cardName: string | null = "Visa"): CardLink => ({ kind: "swipe", cardId: cardIdOf(cardName) })
+  const paymentLink = (cardName: string | null = "Visa"): CardLink => ({ kind: "payment", cardId: cardIdOf(cardName) })
+  // Đầu vào của addExpense: thẻ luôn có id (ActiveCardLink), khác khoản đã lưu có thể mang cardId null.
   const swipe = (amount: number, cardName = "Visa") => ({
     dayKey: "2026-11-03",
     amount,
     tag: TAG_SWIPE,
-    card: { kind: "swipe", cardName } satisfies ActiveCardLink,
+    card: { kind: "swipe", cardId: `legacy:${cardName}` } satisfies ActiveCardLink,
   })
   const payment = (amount: number) => ({
     dayKey: "2026-11-01",
     amount,
     tag: TAG_PAYMENT,
-    card: { kind: "payment", cardName: "Visa" } satisfies ActiveCardLink,
+    card: { kind: "payment", cardId: "legacy:Visa" } satisfies ActiveCardLink,
   })
   const storedExpense = (id: number) => getStoredBudget().expenses.find((e) => e.id === id)
   const setVisaDebt = (balance: number) => {
@@ -634,7 +636,7 @@ describe("useBudget — nợ thẻ", () => {
     expect(ok).toBe(false)
     expect(getStoredFinance().cards).toEqual(CARDS)
     expect(getStoredBudget().expenses).toEqual([])
-    expect(toast.error).toHaveBeenCalledWith('Không tìm thấy thẻ "Amex" ở trang Tài chính.')
+    expect(toast.error).toHaveBeenCalledWith("Không tìm thấy thẻ đã chọn — có thể thẻ vừa bị xoá. Vui lòng chọn lại.")
   })
 
   it("editing a swipe's amount moves the debt by the difference only", async () => {
@@ -773,24 +775,39 @@ describe("useBudget — nợ thẻ", () => {
     expect(toast.success).toHaveBeenCalledWith("Đã xoá khoản chi")
   })
 
-  it("edits and deletes when the linked card is missing, telling the debt did not change", async () => {
+  // Xoá thẻ không còn ghi gì vào budget-data: khoản chi giữ id của thẻ đã xoá — sửa/xoá nó như khoản đã gỡ thẻ.
+  it("edits and deletes a linked expense whose card id matches no card like one whose card was deleted", async () => {
     seedExpenses([{ id: 1, dayKey: "2026-11-03", amount: 500_000, tag: TAG_SWIPE, card: swipeLink("Amex") }])
     const result = await renderBudget()
 
     expect(run(() => result.current.updateExpense(openedExpense(1), { amount: 600_000, tag: TAG_SWIPE }))).toBe(true)
     expect(storedExpense(1)).toMatchObject({ amount: 600_000, card: swipeLink("Amex") })
     expect(getStoredFinance().cards).toEqual(CARDS)
-    expect(toast.success).toHaveBeenCalledWith(
-      'Đã cập nhật khoản chi. Thẻ "Amex" không còn ở trang Tài chính nên nợ thẻ không đổi.'
-    )
+    expect(toast.success).toHaveBeenCalledWith("Đã cập nhật khoản chi")
 
     expect(run(() => result.current.removeExpense(openedExpense(1)))).toBe(true)
     expect(getStoredBudget().expenses).toEqual([])
     expect(getStoredFinance().cards).toEqual(CARDS)
-    expect(toast.success).toHaveBeenCalledWith(
-      'Đã xoá khoản chi. Thẻ "Amex" không còn ở trang Tài chính nên nợ thẻ không đổi.'
-    )
+    expect(toast.success).toHaveBeenCalledWith("Đã xoá khoản chi")
     expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it("follows a card renamed after the expense was saved, since the link holds the card's id", async () => {
+    seedExpenses([{ id: 1, dayKey: "2026-11-03", amount: 500_000, tag: TAG_SWIPE, card: swipeLink() }])
+    const finance = getStoredFinance()
+    setStoredFinance({
+      ...finance,
+      cards: finance.cards.map((c) => (c.name === "Visa" ? { ...c, name: "Visa Gold" } : c)),
+    })
+    const result = await renderBudget()
+
+    expect(run(() => result.current.updateExpense(openedExpense(1), { amount: 800_000, tag: TAG_SWIPE }))).toBe(true)
+    expect(debt("Visa Gold")).toBe(2_300_000)
+    expect(run(() => result.current.removeExpense(openedExpense(1)))).toBe(true)
+    expect(debt("Visa Gold")).toBe(1_500_000)
+
+    expect(run(() => result.current.addExpense(payment(5_000_000)))).toBe(false)
+    expect(toast.error).toHaveBeenCalledWith('Thẻ "Visa Gold" chỉ còn nợ 1.500.000 ₫.')
   })
 
   it("never touches the debt for an old Trả nợ thẻ expense without a card link", async () => {
@@ -938,15 +955,15 @@ describe("useBudget — nợ thẻ", () => {
       dayKey: "2026-11-03",
       amount: 1,
       tag: TAG_SWIPE,
-      card: { kind: "swipe", cardName: "Visa" },
+      card: { kind: "swipe", cardId: "legacy:Visa" },
     }
     // Khoản mới gắn thẻ "đã xoá" sẽ tính 0 vào chi tiêu mà không cộng vào nợ thẻ nào.
     const orphan: AddInput = {
       dayKey: "2026-11-03",
       amount: 1,
       tag: TAG_SWIPE,
-      // @ts-expect-error cardName null chỉ có ở khoản đã lưu, sau khi thẻ bị xoá
-      card: { kind: "swipe", cardName: null },
+      // @ts-expect-error cardId null chỉ có ở khoản đã lưu, thẻ bị xoá trước khi thẻ có id
+      card: { kind: "swipe", cardId: null },
     }
 
     expect([named, orphan]).toHaveLength(2)
@@ -1066,7 +1083,7 @@ describe("useBudget — sửa/xoá khoản chi đã đổi ở nơi khác", () =
     dayKey: "2026-11-04",
     amount: 400_000,
     tag: null,
-    card: { kind: "swipe", cardName: "Visa" },
+    card: { kind: "swipe", cardId: "legacy:Visa" },
   }
 
   function run<T>(fn: () => T): T {

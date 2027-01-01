@@ -27,11 +27,19 @@ describe("CardPicker", () => {
     const onSelect = vi.fn()
     const { rerender } = render(<CardPicker cards={CARDS} selected={null} onSelect={onSelect} />)
     fireEvent.click(screen.getByRole("button", { name: "Visa" }))
-    expect(onSelect).toHaveBeenLastCalledWith("Visa")
+    expect(onSelect).toHaveBeenLastCalledWith("legacy:Visa")
 
-    rerender(<CardPicker cards={CARDS} selected="Visa" onSelect={onSelect} />)
+    rerender(<CardPicker cards={CARDS} selected="legacy:Visa" onSelect={onSelect} />)
     fireEvent.click(screen.getByRole("button", { name: "Visa" }))
     expect(onSelect).toHaveBeenLastCalledWith(null)
+  })
+
+  it("keeps a card selected by its id after it is renamed", () => {
+    render(
+      <CardPicker cards={[{ ...CARDS[0], name: "Visa Gold" }, CARDS[1]]} selected="legacy:Visa" onSelect={vi.fn()} />
+    )
+
+    expect(screen.getByRole("button", { name: "Visa Gold" })).toHaveClass("border-[var(--ob-color-action)]")
   })
 
   it("hides the debt while money is hidden", async () => {

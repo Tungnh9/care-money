@@ -5,12 +5,14 @@ import { useId } from "react"
 import { useMoneyVisibility } from "@/components/money-visibility-provider"
 import { formatMoney, formatMoneyCompact } from "@/lib/format"
 import { cn } from "@/lib/utils"
+import type { EntityId } from "@/lib/entity-id"
 import type { CreditCard } from "@/lib/finance/types"
 
+// Chọn theo id thẻ: thẻ đang chọn bị đổi tên ở tab khác vẫn là thẻ đang chọn.
 interface CardPickerProps {
   cards: CreditCard[]
-  selected: string | null
-  onSelect: (name: string | null) => void
+  selected: EntityId | null
+  onSelect: (id: EntityId | null) => void
 }
 
 function CardPicker({ cards, selected, onSelect }: CardPickerProps) {
@@ -22,15 +24,15 @@ function CardPicker({ cards, selected, onSelect }: CardPickerProps) {
   return (
     <div className="mt-3 flex min-w-0 flex-wrap gap-[6px]">
       {cards.map((card, index) => {
-        const active = card.name === selected
+        const active = card.id === selected
         // id dựng từ useId + thứ tự, không từ tên thẻ: aria-describedby tách danh sách id theo dấu cách, tên thẻ có dấu cách sẽ vỡ.
         const balanceId = `${idPrefix}-balance-${index}`
         return (
           <button
-            key={card.name}
+            key={card.id}
             type="button"
             aria-describedby={balanceId}
-            onClick={() => onSelect(active ? null : card.name)}
+            onClick={() => onSelect(active ? null : card.id)}
             className={cn(
               "rounded-[var(--ob-radius-pill)] border-[1.5px] px-[13px] py-[7px] text-[12.5px] font-semibold transition-colors duration-[var(--ob-dur-fast)] ease-[var(--ob-ease-out)]",
               active

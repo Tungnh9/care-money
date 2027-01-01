@@ -1,13 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest"
 
-import {
-  BUDGET_STORAGE_KEY,
-  DEFAULT_BUDGET_STATE,
-  getStoredBudget,
-  setStoredBudget,
-  renameCardInExpenses,
-  detachCardFromExpenses,
-} from "@/lib/budget/budget-storage"
+import { BUDGET_STORAGE_KEY, DEFAULT_BUDGET_STATE, getStoredBudget, setStoredBudget } from "@/lib/budget/budget-storage"
 import type { Expense, Income, Settlement } from "@/lib/budget/types"
 
 describe("getStoredBudget", () => {
@@ -110,7 +103,7 @@ describe("getStoredBudget", () => {
       amount: 85_000,
       note: "Ăn trưa với đồng nghiệp",
       tag: { label: "Ăn uống", emoji: "🍜", tint: "#FFE0C7" },
-      card: { kind: "swipe", cardName: "Visa" },
+      card: { kind: "swipe", cardId: "legacy:Visa" },
       recurringId: 3,
     }
     const state = { ...DEFAULT_BUDGET_STATE, expenses: [expense] }
@@ -201,8 +194,8 @@ describe("expense card link", () => {
   const base: Expense = { id: 1, dayKey: "2026-09-01", amount: 500_000, tag: null }
 
   it("keeps an expense's card link through a stored round trip", () => {
-    for (const cardName of ["Visa", null]) {
-      const expenses: Expense[] = [{ ...base, card: { kind: "swipe", cardName } }]
+    for (const cardId of ["c-visa", null]) {
+      const expenses: Expense[] = [{ ...base, card: { kind: "swipe", cardId } }]
       setStoredBudget({ ...DEFAULT_BUDGET_STATE, expenses })
       expect(getStoredBudget().expenses).toEqual(expenses)
     }
@@ -219,63 +212,52 @@ describe("expense card link", () => {
     expect(expenses[0]).toMatchObject(base)
   })
 
+  it("points a link saved before cards had ids at the id the card gets from its name, and a detached one at no card", () => {
+    window.localStorage.setItem(
+      BUDGET_STORAGE_KEY,
+      JSON.stringify({
+        ...DEFAULT_BUDGET_STATE,
+        expenses: [
+          { ...base, id: 1, card: { kind: "swipe", cardName: "Visa" } },
+          { ...base, id: 2, card: { kind: "payment", cardName: null } },
+        ],
+      })
+    )
+
+    expect(getStoredBudget().expenses.map((e) => e.card)).toEqual([
+      { kind: "swipe", cardId: "legacy:Visa" },
+      { kind: "payment", cardId: null },
+    ])
+  })
+
+  it("keeps the card id of a link that has one, ignoring a stale card name next to it", () => {
+    window.localStorage.setItem(
+      BUDGET_STORAGE_KEY,
+      JSON.stringify({
+        ...DEFAULT_BUDGET_STATE,
+        expenses: [{ ...base, card: { kind: "swipe", cardId: "c-visa", cardName: "Visa cũ" } }],
+      })
+    )
+
+    expect(getStoredBudget().expenses[0].card).toEqual({ kind: "swipe", cardId: "c-visa" })
+  })
+
+  it("drops only the link when it has neither a card id nor a card name", () => {
+    window.localStorage.setItem(
+      BUDGET_STORAGE_KEY,
+      JSON.stringify({ ...DEFAULT_BUDGET_STATE, expenses: [{ ...base, card: { kind: "swipe" } }] })
+    )
+
+    const { expenses } = getStoredBudget()
+    expect(expenses).toHaveLength(1)
+    expect(expenses[0].card).toBeUndefined()
+  })
+
   it("reads old expenses without a card link unchanged", () => {
     setStoredBudget({ ...DEFAULT_BUDGET_STATE, expenses: [base] })
     const [read] = getStoredBudget().expenses
     expect(read).toEqual(base)
     expect(read).not.toHaveProperty("card")
-  })
-})
-
-describe("renameCardInExpenses / detachCardFromExpenses", () => {
-  const visaSwipe: Expense = {
-    id: 1,
-    dayKey: "2026-09-01",
-    amount: 100_000,
-    tag: null,
-    card: { kind: "swipe", cardName: "Visa" },
-  }
-  const visaPayment: Expense = {
-    id: 2,
-    dayKey: "2026-10-05",
-    amount: 200_000,
-    tag: null,
-    card: { kind: "payment", cardName: "Visa" },
-  }
-  const masterSwipe: Expense = {
-    id: 3,
-    dayKey: "2026-10-06",
-    amount: 300_000,
-    tag: null,
-    card: { kind: "swipe", cardName: "Master" },
-  }
-  const plain: Expense = { id: 4, dayKey: "2026-10-07", amount: 400_000, tag: null }
-
-  beforeEach(() => {
-    window.localStorage.clear()
-    setStoredBudget({ ...DEFAULT_BUDGET_STATE, expenses: [visaSwipe, visaPayment, masterSwipe, plain] })
-  })
-
-  it("renames the card on every matching expense across months, leaving others identical", () => {
-    renameCardInExpenses("Visa", "Visa Pro")
-
-    expect(getStoredBudget().expenses).toEqual([
-      { ...visaSwipe, card: { kind: "swipe", cardName: "Visa Pro" } },
-      { ...visaPayment, card: { kind: "payment", cardName: "Visa Pro" } },
-      masterSwipe,
-      plain,
-    ])
-  })
-
-  it("detaches the card (cardName null) but keeps the kind, leaving others identical", () => {
-    detachCardFromExpenses("Visa")
-
-    expect(getStoredBudget().expenses).toEqual([
-      { ...visaSwipe, card: { kind: "swipe", cardName: null } },
-      { ...visaPayment, card: { kind: "payment", cardName: null } },
-      masterSwipe,
-      plain,
-    ])
   })
 })
 

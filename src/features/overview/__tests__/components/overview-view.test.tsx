@@ -75,7 +75,7 @@ describe("OverviewView", () => {
           dayKey: "2026-08-06",
           amount: 3_000_000,
           tag: { label: "Quẹt thẻ", emoji: "🧾", tint: "#F0ECFE" },
-          card: { kind: "swipe", cardName: "Visa" },
+          card: { kind: "swipe", cardId: "legacy:Visa" },
         },
       ],
     })

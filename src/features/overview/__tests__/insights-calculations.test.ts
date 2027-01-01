@@ -20,7 +20,7 @@ function swipe(id: number, dayKey: string, amount: number): Expense {
     dayKey,
     amount,
     tag: { label: "Quẹt thẻ", emoji: "🧾", tint: "#F0ECFE" },
-    card: { kind: "swipe", cardName: "Visa" },
+    card: { kind: "swipe", cardId: "legacy:Visa" },
   }
 }
 
@@ -409,7 +409,7 @@ describe("detectMoodSpendingCorrelation", () => {
     }
     const withSwipe: Expense[] = [
       ...expenses,
-      { id: 999, dayKey: "2026-09-21", amount: 50_000_000, tag: null, card: { kind: "swipe", cardName: "Visa" } },
+      { id: 999, dayKey: "2026-09-21", amount: 50_000_000, tag: null, card: { kind: "swipe", cardId: "legacy:Visa" } },
     ]
 
     expect(detectMoodSpendingCorrelation(withSwipe, entries, "2026-09-21")).toEqual(

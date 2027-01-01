@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card"
 import { Field } from "@/components/ui/field"
 import type { BudgetTag } from "@/lib/settings/settings-storage"
 import type { ActiveCardLink, TagSnapshot } from "@/lib/budget/types"
+import type { EntityId } from "@/lib/entity-id"
 import type { CreditCard } from "@/lib/finance/types"
 import { CARD_SWIPE_TAG_LABEL, cardLinkKindForTag } from "@/lib/budget/card-link"
 import { formatMoney } from "@/lib/format"
@@ -33,7 +34,7 @@ function ExpenseEntryForm({ tags, cards = NO_CARDS, cardsReady = true, onAdd }: 
   const [amount, setAmount] = useState("")
   const [selectedLabel, setSelectedLabel] = useState<string | null>(null)
   const [note, setNote] = useState("")
-  const [pickedCardName, setPickedCardName] = useState<string | null>(null)
+  const [pickedCardId, setPickedCardId] = useState<EntityId | null>(null)
   const tooLarge = exceedsBudgetAmountLimit(amount)
 
   // Chưa có thẻ nào thì "Quẹt thẻ" bị khoá; nhãn đã chọn từ trước đó (thẻ bị xoá ở tab khác) coi như chưa chọn.
@@ -41,15 +42,15 @@ function ExpenseEntryForm({ tags, cards = NO_CARDS, cardsReady = true, onAdd }: 
   const effectiveLabel = swipeLocked && selectedLabel === CARD_SWIPE_TAG_LABEL ? null : selectedLabel
   const tag = activeTags.find((t) => t.label === effectiveLabel)
   const linkKind = tag ? cardLinkKindForTag(tag.label) : null
-  // 1 thẻ thì tự chọn; ≥ 2 thẻ thì phải bấm chọn. Thẻ đã bấm chọn mà nay không còn (xoá/đổi tên ở tab
-  // khác) thì coi như chưa chọn — kể cả khi chỉ còn đúng 1 thẻ: không bao giờ âm thầm chuyển khoản này
-  // sang thẻ khác, phải bấm chọn lại.
-  const pickedCard = pickedCardName === null ? undefined : cards.find((c) => c.name === pickedCardName)
-  const onlyCard = pickedCardName === null && cards.length === 1 ? cards[0] : undefined
+  // 1 thẻ thì tự chọn; ≥ 2 thẻ thì phải bấm chọn. Thẻ đã bấm chọn giữ theo id (tab khác đổi tên thẻ thì vẫn là thẻ
+  // đó); nay không còn (xoá ở tab khác) thì coi như chưa chọn — kể cả khi chỉ còn đúng 1 thẻ: không bao giờ âm thầm
+  // chuyển khoản này sang thẻ khác, phải bấm chọn lại.
+  const pickedCard = pickedCardId === null ? undefined : cards.find((c) => c.id === pickedCardId)
+  const onlyCard = pickedCardId === null && cards.length === 1 ? cards[0] : undefined
   const card = linkKind ? (pickedCard ?? onlyCard) : undefined
   const needsPick = linkKind !== null && cards.length > 0 && !card
   // Đã bấm chọn 1 thẻ (lúc còn ≥ 2 thẻ) thì giữ hàng nút dù nay chỉ còn 1 thẻ, để thấy và chọn lại được.
-  const showCardPicker = linkKind !== null && (cards.length > 1 || (cards.length === 1 && pickedCardName !== null))
+  const showCardPicker = linkKind !== null && (cards.length > 1 || (cards.length === 1 && pickedCardId !== null))
   // Chưa đọc xong thẻ: ghi lúc này thì khoản quẹt/trả nợ sẽ thành khoản thường, không đụng nợ thẻ.
   const cardsPending = linkKind !== null && !cardsReady
   const amountNumber = Number(amount) || 0
@@ -63,13 +64,13 @@ function ExpenseEntryForm({ tags, cards = NO_CARDS, cardsReady = true, onAdd }: 
 
   function selectLabel(label: string | null) {
     setSelectedLabel(label)
-    setPickedCardName(null)
+    setPickedCardId(null)
   }
 
   function reset() {
     setAmount("")
     setSelectedLabel(null)
-    setPickedCardName(null)
+    setPickedCardId(null)
     setNote("")
   }
 
@@ -78,7 +79,7 @@ function ExpenseEntryForm({ tags, cards = NO_CARDS, cardsReady = true, onAdd }: 
       amount: amountNumber,
       tag: tag ? { label: tag.label, emoji: tag.emoji, tint: tag.tint } : null,
       note: note.trim() || undefined,
-      ...(linkKind && card ? { card: { kind: linkKind, cardName: card.name } } : {}),
+      ...(linkKind && card ? { card: { kind: linkKind, cardId: card.id } } : {}),
     })
     if (saved) reset()
   }
@@ -116,7 +117,7 @@ function ExpenseEntryForm({ tags, cards = NO_CARDS, cardsReady = true, onAdd }: 
         {linkKind && onlyCard && (
           <p className="mt-2 text-[12.5px] text-[var(--ob-color-text-subtle)]">{`Thẻ: ${onlyCard.name}`}</p>
         )}
-        {showCardPicker && <CardPicker cards={cards} selected={card?.name ?? null} onSelect={setPickedCardName} />}
+        {showCardPicker && <CardPicker cards={cards} selected={card?.id ?? null} onSelect={setPickedCardId} />}
       </div>
       <Field
         className="mt-3"

@@ -1,4 +1,6 @@
-import type { CardLinkKind } from "@/lib/budget/types"
+import type { CardLink, CardLinkKind } from "@/lib/budget/types"
+import type { EntityId } from "@/lib/entity-id"
+import type { CreditCard } from "@/lib/finance/types"
 
 const CARD_SWIPE_TAG_LABEL = "Quẹt thẻ"
 const CARD_SWIPE_TAG_EMOJI = "🧾"
@@ -17,4 +19,24 @@ function cardDebtDelta(kind: CardLinkKind, amountChange: number): number {
   return kind === "swipe" ? amountChange : -amountChange
 }
 
-export { CARD_SWIPE_TAG_LABEL, CARD_SWIPE_TAG_EMOJI, CARD_PAYMENT_TAG_LABEL, cardLinkKindForTag, cardDebtDelta }
+// Thẻ mà 1 khoản chi gắn thẻ đang trỏ tới, trong danh sách thẻ hiện có. undefined: thẻ đã bị xoá (`cardId` null, hay
+// không còn thẻ nào mang id đó) — 1 thẻ mới trùng tên có id khác nên không bao giờ khớp.
+function linkedCard<T extends { id: EntityId }>(link: CardLink, cards: T[]): T | undefined {
+  return link.cardId === null ? undefined : cards.find((c) => c.id === link.cardId)
+}
+
+// Dòng thẻ hiện dưới 1 khoản chi gắn thẻ (và là chữ để tìm): tên HIỆN TẠI của thẻ — đổi tên thẻ thì dòng đổi theo.
+function cardLinkLabel(link: CardLink, cards: Pick<CreditCard, "id" | "name">[]): string {
+  const card = linkedCard(link, cards)
+  return card ? `Thẻ ${card.name}` : "Thẻ đã xoá"
+}
+
+export {
+  CARD_SWIPE_TAG_LABEL,
+  CARD_SWIPE_TAG_EMOJI,
+  CARD_PAYMENT_TAG_LABEL,
+  cardLinkKindForTag,
+  cardDebtDelta,
+  linkedCard,
+  cardLinkLabel,
+}

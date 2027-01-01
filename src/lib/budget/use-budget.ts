@@ -40,7 +40,7 @@ interface AddExpenseInput {
   amount: number
   note?: string
   tag: Expense["tag"]
-  // Có thì `cardName` là tên 1 thẻ đang có ở trang Tài chính — nợ thẻ đó đổi theo khoản chi.
+  // Có thì `cardId` là id 1 thẻ đang có ở trang Tài chính — nợ thẻ đó đổi theo khoản chi.
   card?: ActiveCardLink
 }
 
@@ -112,35 +112,39 @@ function applyFundDeltaSafely(
 }
 
 // Như applyFundDeltaSafely: applyCardBalanceDelta ghi thẳng finance-data nên có thể ném.
-function applyCardDeltaSafely(cardName: string, delta: number): ApplyCardBalanceDeltaResult | null {
+function applyCardDeltaSafely(cardId: EntityId, delta: number): ApplyCardBalanceDeltaResult | null {
   try {
-    return applyCardBalanceDelta(cardName, delta)
+    return applyCardBalanceDelta(cardId, delta)
   } catch {
     return null
   }
 }
 
 // Kết quả bước 1 (ghi nợ thẻ) của 1 lần thêm/sửa/xoá khoản chi. "none": không đụng nợ thẻ — khoản
-// không gắn thẻ (kể cả khoản "Trả nợ thẻ" cũ), thẻ đã xoá (cardName null), hoặc số tiền không đổi.
+// không gắn thẻ (kể cả khoản "Trả nợ thẻ" cũ), thẻ bị xoá trước khi thẻ có id (cardId null), hoặc số tiền không
+// đổi. "card-missing": id không còn thẻ nào — thẻ đã bị xoá (kể cả ở tab khác lúc form đang mở).
 type CardDebtStep =
   | { status: "none" }
-  | { status: "applied"; cardName: string; delta: number }
-  | { status: "card-missing"; cardName: string }
+  | { status: "applied"; cardId: EntityId; cardName: string; delta: number }
+  | { status: "card-missing" }
   | { status: "insufficient-debt"; cardName: string; balance: number }
   | { status: "write-failed"; cardName: string }
 
 // `amountChange`: số tiền khoản chi đổi bao nhiêu (thêm: +amount, sửa: mới − cũ, xoá: −amount).
 function syncCardDebt(link: CardLink | undefined, amountChange: number): CardDebtStep {
-  if (!link || link.cardName === null) return { status: "none" }
+  if (!link || link.cardId === null) return { status: "none" }
   const delta = cardDebtDelta(link.kind, amountChange)
   if (delta === 0) return { status: "none" }
 
-  const { cardName } = link
-  const result = applyCardDeltaSafely(cardName, delta)
+  const { cardId } = link
+  // Tên thẻ cho lời báo — đọc tươi như applyCardBalanceDelta, nên là tên hiện tại dù thẻ vừa đổi tên.
+  const cardName = getStoredFinance().cards.find((c) => c.id === cardId)?.name
+  if (cardName === undefined) return { status: "card-missing" }
+  const result = applyCardDeltaSafely(cardId, delta)
   // Số tiền không phải số hữu hạn (invalid-delta) thì không ghi gì vào nợ thẻ — báo như ghi lỗi.
   if (!result || (!result.ok && result.reason === "invalid-delta")) return { status: "write-failed", cardName }
-  if (result.ok) return { status: "applied", cardName, delta }
-  if (result.reason === "card-not-found") return { status: "card-missing", cardName }
+  if (result.ok) return { status: "applied", cardId, cardName, delta }
+  if (result.reason === "card-not-found") return { status: "card-missing" }
   return { status: "insufficient-debt", cardName, balance: result.balance }
 }
 
@@ -207,7 +211,7 @@ function useBudget() {
           toast.error(plainErrorMessage)
           return false
         }
-        const reverted = applyCardDeltaSafely(step.cardName, -step.delta)
+        const reverted = applyCardDeltaSafely(step.cardId, -step.delta)
         toast.error(
           reverted?.ok
             ? `Không thể lưu khoản chi — nợ thẻ "${step.cardName}" vẫn giữ nguyên. Vui lòng thử lại.`
@@ -232,7 +236,7 @@ function useBudget() {
         return false
       }
       if (step.status === "card-missing") {
-        toast.error(`Không tìm thấy thẻ "${step.cardName}" ở trang Tài chính.`)
+        toast.error("Không tìm thấy thẻ đã chọn — có thể thẻ vừa bị xoá. Vui lòng chọn lại.")
         return false
       }
       if (step.status === "insufficient-debt") {
@@ -280,12 +284,8 @@ function useBudget() {
         "Không thể cập nhật khoản chi. Vui lòng thử lại."
       )
       if (!saved) return false
-      // Thẻ không còn (dữ liệu nhập file không khớp): vẫn sửa khoản chi, nói rõ nợ thẻ không đổi.
-      toast.success(
-        step.status === "card-missing"
-          ? `Đã cập nhật khoản chi. Thẻ "${step.cardName}" không còn ở trang Tài chính nên nợ thẻ không đổi.`
-          : "Đã cập nhật khoản chi"
-      )
+      // Thẻ không còn ("card-missing"): khoản của 1 thẻ đã xoá — sửa như khoản đã gỡ thẻ, nợ thẻ nào cũng không đổi.
+      toast.success("Đã cập nhật khoản chi")
       return true
     },
     [persistExpenses, hidden]
@@ -316,11 +316,7 @@ function useBudget() {
         "Không thể xoá khoản chi. Vui lòng thử lại."
       )
       if (!saved) return false
-      toast.success(
-        step.status === "card-missing"
-          ? `Đã xoá khoản chi. Thẻ "${step.cardName}" không còn ở trang Tài chính nên nợ thẻ không đổi.`
-          : "Đã xoá khoản chi"
-      )
+      toast.success("Đã xoá khoản chi")
       return true
     },
     [persistExpenses, hidden]

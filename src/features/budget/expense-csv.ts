@@ -1,6 +1,8 @@
 import { countedAmount, UNTAGGED_LABEL } from "@/lib/budget/budget-calculations"
 import { formatDayInput, isDayKey, shiftMonth } from "@/lib/date"
 import type { Expense } from "@/lib/budget/types"
+import { linkedCard } from "@/lib/budget/card-link"
+import type { CreditCard } from "@/lib/finance/types"
 import { filtersByContent, type ExpenseFilter, type ExpenseRange } from "./expense-filter"
 
 // Dấu ngăn cột. Dấu phẩy theo RFC 4180: Google Sheets, Numbers và Excel đặt định dạng vùng English mở đúng cột. Excel
@@ -28,7 +30,7 @@ function cardKind(e: Expense): string {
 
 // Số tiền là số nguyên trần (không dấu chấm nghìn, không "₫") để bảng tính cộng được. "Tính vào chi tiêu" là
 // countedAmount — khoản quẹt thẻ ghi 0, đúng như tổng ngày và "đã chi" trên trang.
-function expenseRow(e: Expense): string {
+function expenseRow(e: Expense, cards: Pick<CreditCard, "id" | "name">[]): string {
   return [
     // dayKey sai dạng (chỉ có từ file sửa tay) ghi nguyên văn thay vì thành "undefined/undefined/…".
     textCell(isDayKey(e.dayKey) ? formatDayInput(e.dayKey) : e.dayKey),
@@ -36,16 +38,17 @@ function expenseRow(e: Expense): string {
     textCell(e.note ?? ""),
     String(e.amount),
     String(countedAmount(e)),
-    textCell(e.card ? (e.card.cardName ?? "Thẻ đã xoá") : ""),
+    textCell(e.card ? (linkedCard(e.card, cards)?.name ?? "Thẻ đã xoá") : ""),
     cardKind(e),
   ].join(CSV_DELIMITER)
 }
 
 // Nội dung file CSV của các khoản chi: BOM UTF-8 ở đầu (thiếu nó Excel đọc tiếng Việt thành ký tự lạ), mỗi dòng kết
-// thúc bằng CRLF như RFC 4180. Ngày cũ trước, cùng ngày thì id nhỏ (ghi trước) trước — đúng thứ tự đọc sổ.
-function buildExpenseCsv(expenses: Expense[]): string {
+// thúc bằng CRLF như RFC 4180. Ngày cũ trước, cùng ngày thì id nhỏ (ghi trước) trước — đúng thứ tự đọc sổ. Cột "Thẻ"
+// là tên hiện tại của thẻ trong `cards` (thẻ đang có ở trang Tài chính).
+function buildExpenseCsv(expenses: Expense[], cards: Pick<CreditCard, "id" | "name">[]): string {
   const sorted = [...expenses].sort((a, b) => (a.dayKey < b.dayKey ? -1 : a.dayKey > b.dayKey ? 1 : a.id - b.id))
-  const lines = [CSV_HEADER.map(textCell).join(CSV_DELIMITER), ...sorted.map(expenseRow)]
+  const lines = [CSV_HEADER.map(textCell).join(CSV_DELIMITER), ...sorted.map((e) => expenseRow(e, cards))]
   return `\uFEFF${lines.join("\r\n")}\r\n`
 }
 

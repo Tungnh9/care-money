@@ -161,14 +161,14 @@ const SWIPE: Expense = {
   dayKey: "2026-09-05",
   amount: 500_000,
   tag: SWIPE_TAG,
-  card: { kind: "swipe", cardName: "Visa" },
+  card: { kind: "swipe", cardId: "legacy:Visa" },
 }
 const PAYMENT: Expense = {
   id: 11,
   dayKey: "2026-09-05",
   amount: 400_000,
   tag: PAY_TAG,
-  card: { kind: "payment", cardName: "Visa" },
+  card: { kind: "payment", cardId: "legacy:Visa" },
 }
 const TAGS_WITH_CARD: BudgetTag[] = [
   ...TAGS,
@@ -193,8 +193,34 @@ describe("EditExpenseModal with cards", () => {
     expect(onSave).toHaveBeenCalledWith(SWIPE, { amount: 600_000, tag: SWIPE_TAG, note: undefined })
   })
 
+  it("shows the card's name now, and keeps checking its debt, after the card was renamed", () => {
+    const renamed: CreditCard[] = [{ ...CARDS[0], name: "Visa Gold" }]
+    render(
+      <EditExpenseModal
+        expense={PAYMENT}
+        tags={TAGS_WITH_CARD}
+        cards={renamed}
+        onOpenChange={vi.fn()}
+        onSave={vi.fn()}
+      />
+    )
+
+    expect(screen.getByText("Thẻ Visa Gold")).toBeInTheDocument()
+    fireEvent.change(screen.getByLabelText("Số tiền", { exact: false }), { target: { value: "1500000" } })
+    expect(screen.getByText(/Thẻ "Visa Gold" chỉ còn nợ/)).toBeInTheDocument()
+  })
+
+  it("shows Thẻ đã xoá for a linked expense whose card id matches no card", () => {
+    const gone: Expense = { ...SWIPE, card: { kind: "swipe", cardId: "c-da-xoa" } }
+    render(
+      <EditExpenseModal expense={gone} tags={TAGS_WITH_CARD} cards={CARDS} onOpenChange={vi.fn()} onSave={vi.fn()} />
+    )
+
+    expect(screen.getByText("Thẻ đã xoá")).toBeInTheDocument()
+  })
+
   it("shows Thẻ đã xoá for a linked expense whose card was deleted", () => {
-    const orphan: Expense = { ...SWIPE, card: { kind: "swipe", cardName: null } }
+    const orphan: Expense = { ...SWIPE, card: { kind: "swipe", cardId: null } }
     render(
       <EditExpenseModal expense={orphan} tags={TAGS_WITH_CARD} cards={[]} onOpenChange={vi.fn()} onSave={vi.fn()} />
     )

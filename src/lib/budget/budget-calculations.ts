@@ -139,7 +139,7 @@ function sameExpense(a: Expense, b: Expense): boolean {
     a.tag?.emoji === b.tag?.emoji &&
     a.tag?.tint === b.tag?.tint &&
     a.card?.kind === b.card?.kind &&
-    a.card?.cardName === b.card?.cardName &&
+    a.card?.cardId === b.card?.cardId &&
     a.recurringId === b.recurringId
   )
 }

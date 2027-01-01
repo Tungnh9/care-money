@@ -23,10 +23,16 @@ const tagSnapshotSchema = z.object({
   tint: z.string(),
 })
 
-const cardLinkSchema = z.object({
-  kind: z.enum(["swipe", "payment"]),
-  cardName: z.string().nullable(),
-})
+const cardLinkKindSchema = z.enum(["swipe", "payment"])
+
+const cardLinkSchema = z.union([
+  z.object({ kind: cardLinkKindSchema, cardId: z.string().nullable() }),
+  // Liên kết lưu trước khi thẻ có id trỏ TÊN thẻ: đổi sang đúng id mà parseFinanceState dựng cho thẻ cũ đó
+  // (legacy:<tên>); `cardName: null` (thẻ đã xoá, đã gỡ liên kết) thành "không thẻ nào".
+  z
+    .object({ kind: cardLinkKindSchema, cardName: z.string().nullable() })
+    .transform(({ kind, cardName }) => ({ kind, cardId: cardName === null ? null : legacyEntityId(cardName) })),
+])
 
 const expenseSchema: z.ZodType<Expense> = z.object({
   id: z.number(),
@@ -114,37 +120,11 @@ function setStoredBudget(state: BudgetState) {
   notifyDataChanged()
 }
 
-// Khoản chi gắn thẻ lưu TÊN thẻ — trang Tài chính gọi hàm này khi người dùng đổi tên thẻ để các
-// khoản quẹt/trả nợ cũ vẫn trỏ đúng thẻ (xoá khoản sau này mới trừ/cộng đúng nợ thẻ tên mới).
-function renameCardInExpenses(oldName: string, newName: string) {
-  const state = getStoredBudget()
-  setStoredBudget({
-    ...state,
-    expenses: state.expenses.map((e) =>
-      e.card?.cardName === oldName ? { ...e, card: { ...e.card, cardName: newName } } : e
-    ),
-  })
-}
-
-// Trang Tài chính gọi khi xoá thẻ. Gỡ liên kết (cardName: null, giữ kind) thay vì xoá khoản chi:
-// tiền đã quẹt/trả là lịch sử thật, và một thẻ mới cùng tên tạo sau này không được bị khoản cũ đụng tới.
-function detachCardFromExpenses(name: string) {
-  const state = getStoredBudget()
-  setStoredBudget({
-    ...state,
-    expenses: state.expenses.map((e) =>
-      e.card?.cardName === name ? { ...e, card: { ...e.card, cardName: null } } : e
-    ),
-  })
-}
-
 export {
   BUDGET_STORAGE_KEY,
   DEFAULT_BUDGET_STATE,
   getStoredBudget,
   setStoredBudget,
   parseBudgetState,
-  renameCardInExpenses,
-  detachCardFromExpenses,
   type BudgetState,
 }

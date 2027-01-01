@@ -37,7 +37,6 @@ import type {
 import { toast } from "sonner"
 import { useMoneyVisibility } from "@/components/money-visibility-provider"
 import { formatMoney } from "@/lib/format"
-import { detachCardFromExpenses, renameCardInExpenses } from "@/lib/budget/budget-storage"
 import { MAX_BUDGET_AMOUNT } from "@/lib/budget/budget-calculations"
 import { newEntityId, type EntityId } from "@/lib/entity-id"
 import { nextId } from "@/lib/next-id"
@@ -667,9 +666,14 @@ function useFinance() {
         toast.error("Số tiền trả phải lớn hơn 0.")
         return false
       }
+      const card = getStoredFinance().cards.find((c) => c.name === name)
+      if (!card) {
+        toast.error(`Không tìm thấy thẻ "${name}".`)
+        return false
+      }
       let result: ApplyCardBalanceDeltaResult
       try {
-        result = applyCardBalanceDelta(name, -amount)
+        result = applyCardBalanceDelta(card.id, -amount)
       } catch {
         toast.error("Không thể ghi nhận thanh toán. Vui lòng thử lại.")
         return false
@@ -690,22 +694,6 @@ function useFinance() {
     [hidden]
   )
 
-  // Khoản chi gắn thẻ lưu TÊN thẻ trong budget-data, nên đổi tên/xoá thẻ ghi 2 key: finance-data trước,
-  // rồi budget-data. Bước budget-data lỗi thì đặt lại đúng thẻ gốc vào finance-data đọc tươi — không
-  // để thẻ đã đổi tên/đã xoá mà khoản chi vẫn trỏ tên cũ. Đặt lại cũng lỗi thì persist chưa kịp
-  // setState, nên màn hình vẫn khớp finance-data; toast lỗi phía sau vẫn báo.
-  const restoreCards = useCallback(
-    (restore: (cards: CreditCard[]) => CreditCard[]) => {
-      try {
-        const fresh = getStoredFinance()
-        persist({ ...fresh, cards: restore(fresh.cards) })
-      } catch {
-        // không còn gì để đảo thêm
-      }
-    },
-    [persist]
-  )
-
   // `balanceEdited` false: người dùng không sửa ô Dư nợ của "Sửa thẻ" — giữ dư nợ đọc tươi, vì trong
   // lúc hộp mở có thể đã có khoản quẹt/trả ghi vào thẻ (tab khác), số chép lúc mở hộp đã cũ.
   const updateCard = useCallback(
@@ -717,7 +705,7 @@ function useFinance() {
       }
       const original = current.cards.find((c) => c.name === originalName)
       if (!original) {
-        // Thẻ vừa bị xoá ở nơi khác: không ghi gì, kể cả đổi tên các khoản chi còn mang tên cũ.
+        // Thẻ vừa bị xoá ở nơi khác: không ghi gì.
         toast.error(`Không thể cập nhật thẻ tín dụng "${card.name}". Vui lòng thử lại.`)
         return
       }
@@ -731,47 +719,26 @@ function useFinance() {
         toast.error(`Không thể cập nhật thẻ tín dụng "${card.name}". Vui lòng thử lại.`)
         return
       }
-      if (card.name !== originalName) {
-        try {
-          renameCardInExpenses(originalName, card.name)
-        } catch {
-          restoreCards((cards) => cards.map((c) => (c.name === card.name ? original : c)))
-          toast.error(`Không thể cập nhật thẻ tín dụng "${card.name}". Vui lòng thử lại.`)
-          return
-        }
-      }
+      // Khoản chi gắn thẻ trỏ id thẻ (không đổi khi đổi tên) — không có gì phải ghi sang budget-data.
       toast.success(`Đã cập nhật thẻ tín dụng "${card.name}"`)
     },
-    [persist, restoreCards]
+    [persist]
   )
 
   const removeCard = useCallback(
     (name: string) => {
       const current = getStoredFinance()
-      const index = current.cards.findIndex((c) => c.name === name)
-      const original = current.cards[index]
       try {
+        // Chỉ ghi finance-data: khoản chi gắn thẻ này giữ id của thẻ đã xoá — lúc hiện thành "Thẻ đã xoá", sửa/xoá
+        // không đụng nợ thẻ nào, và 1 thẻ mới cùng tên (id khác) không bị các khoản cũ đụng vào nợ.
         persist({ ...current, cards: current.cards.filter((c) => c.name !== name) })
       } catch {
         toast.error(`Không thể xoá thẻ tín dụng "${name}". Vui lòng thử lại.`)
         return
       }
-      try {
-        // Gỡ liên kết (giữ kind) để 1 thẻ mới cùng tên tạo sau không bị các khoản cũ đụng vào nợ.
-        detachCardFromExpenses(name)
-      } catch {
-        if (original) {
-          // Chèn lại đúng vị trí cũ (thứ tự thẻ là thứ tự hiển thị).
-          restoreCards((cards) =>
-            cards.some((c) => c.name === name) ? cards : [...cards.slice(0, index), original, ...cards.slice(index)]
-          )
-        }
-        toast.error(`Không thể xoá thẻ tín dụng "${name}". Vui lòng thử lại.`)
-        return
-      }
       toast.success(`Đã xoá thẻ tín dụng "${name}"`)
     },
-    [persist, restoreCards]
+    [persist]
   )
 
   const goldActions = useMetalActions(GOLD_LENS, persist)

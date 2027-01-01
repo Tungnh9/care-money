@@ -222,7 +222,7 @@ describe("parseImportPayload", () => {
     expect(older.ok && older.data.budget.expenses).toEqual([{ id: 1, dayKey: "2026-09-01", amount: 50_000, tag: null }])
   })
 
-  it("keeps each expense's card link when restoring a budget section", () => {
+  it("keeps each expense's card link when restoring a budget section, even one saved by card name before cards had ids", () => {
     const swipeTag = { label: "Quẹt thẻ", emoji: "🧾", tint: "#F0ECFE" }
     const payTag = { label: "Trả nợ thẻ", emoji: "🏦", tint: "#FFE0C7" }
     const raw = JSON.stringify({
@@ -233,6 +233,7 @@ describe("parseImportPayload", () => {
           { id: 1, dayKey: "2026-10-01", amount: 500_000, tag: swipeTag, card: { kind: "swipe", cardName: "Visa" } },
           { id: 2, dayKey: "2026-10-02", amount: 200_000, tag: payTag, card: { kind: "payment", cardName: null } },
           { id: 3, dayKey: "2026-10-03", amount: 5_317_725, tag: payTag },
+          { id: 4, dayKey: "2026-10-04", amount: 100_000, tag: swipeTag, card: { kind: "swipe", cardId: "c-master" } },
         ],
         settlements: [],
       },
@@ -243,9 +244,10 @@ describe("parseImportPayload", () => {
     expect(result.ok).toBe(true)
     if (result.ok) {
       expect(result.data.budget.expenses.map((e) => e.card)).toEqual([
-        { kind: "swipe", cardName: "Visa" },
-        { kind: "payment", cardName: null },
+        { kind: "swipe", cardId: "legacy:Visa" },
+        { kind: "payment", cardId: null },
         undefined,
+        { kind: "swipe", cardId: "c-master" },
       ])
     }
   })
@@ -257,9 +259,21 @@ describe("parseImportPayload", () => {
       budget: {
         salaries: [],
         expenses: [
-          { id: 1, dayKey: "2026-10-01", amount: 500_000, tag: swipeTag, card: { kind: "refund", cardName: "Visa" } },
+          {
+            id: 1,
+            dayKey: "2026-10-01",
+            amount: 500_000,
+            tag: swipeTag,
+            card: { kind: "refund", cardId: "legacy:Visa" },
+          },
           { id: 2, dayKey: "2026-10-02", amount: 300_000, tag: swipeTag, card: "Visa" },
-          { id: 3, dayKey: "2026-10-03", amount: 100_000, tag: swipeTag, card: { kind: "swipe", cardName: "Visa" } },
+          {
+            id: 3,
+            dayKey: "2026-10-03",
+            amount: 100_000,
+            tag: swipeTag,
+            card: { kind: "swipe", cardId: "legacy:Visa" },
+          },
         ],
         settlements: [],
       },
@@ -273,7 +287,7 @@ describe("parseImportPayload", () => {
       expect(expenses).toEqual([
         { id: 1, dayKey: "2026-10-01", amount: 500_000, tag: swipeTag },
         { id: 2, dayKey: "2026-10-02", amount: 300_000, tag: swipeTag },
-        { id: 3, dayKey: "2026-10-03", amount: 100_000, tag: swipeTag, card: { kind: "swipe", cardName: "Visa" } },
+        { id: 3, dayKey: "2026-10-03", amount: 100_000, tag: swipeTag, card: { kind: "swipe", cardId: "legacy:Visa" } },
       ])
       expect(expenses[0].card).toBeUndefined()
       expect(expenses[1].card).toBeUndefined()
