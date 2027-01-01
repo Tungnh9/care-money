@@ -20,6 +20,7 @@ import {
   takenOutByPurchase,
 } from "@/lib/finance/metal-calculations"
 import { GOLD_NAMING, SILVER_NAMING, formatTakenOut, type MetalNaming } from "@/lib/finance/metal-naming"
+import { withPriceOnDay } from "@/lib/finance/metal-price-history"
 import type {
   CreditCard,
   CreditCardInput,
@@ -40,6 +41,7 @@ import { toast } from "sonner"
 import { useMoneyVisibility } from "@/components/money-visibility-provider"
 import { formatMoney } from "@/lib/format"
 import { MAX_BUDGET_AMOUNT } from "@/lib/budget/budget-calculations"
+import { dayKey } from "@/lib/date"
 import { newEntityId, type EntityId } from "@/lib/entity-id"
 import { nextId } from "@/lib/next-id"
 import { useStorageSync } from "@/lib/use-storage-sync"
@@ -163,8 +165,9 @@ function useMetalActions<P extends MetalPurchaseBase>(lens: MetalLens<P>, persis
         return
       }
       try {
-        // Cửa hàng mới luôn nhận 1 id mới — không bao giờ là id của 1 cửa hàng đã xoá (dù trùng tên).
-        const added: MetalStore = { ...store, id: newEntityId() }
+        // Cửa hàng mới luôn nhận 1 id mới — không bao giờ là id của 1 cửa hàng đã xoá (dù trùng tên). Giá gõ ở form
+        // thêm là điểm đầu của giá theo ngày (hôm nay), ghi cùng lần thêm.
+        const added = withPriceOnDay({ id: newEntityId(), name: store.name, price: store.price }, store.price, dayKey())
         persist(lens.withStores(current, [...lens.stores(current), added]))
         toast.success(`Đã thêm cửa hàng "${store.name}"`)
       } catch {
@@ -181,11 +184,14 @@ function useMetalActions<P extends MetalPurchaseBase>(lens: MetalLens<P>, persis
       // chỉ chặn throw khi ghi storage lỗi (khác payCard/updateCard là hành động rời rạc).
       // Cửa hàng vừa bị xoá ở tab khác: không có gì để đặt giá, bỏ qua im lặng.
       if (!lens.stores(current).some((s) => s.id === id)) return
+      // Giá theo ngày ghi trong CHÍNH lần ghi này (không thêm lần ghi nào): điểm hôm nay = giá vừa gõ, gõ tiếp trong
+      // ngày chỉ ghi đè nó; ô bị xoá trống thì bỏ điểm hôm nay (withPriceOnDay).
+      const today = dayKey()
       try {
         persist(
           lens.withStores(
             current,
-            lens.stores(current).map((s) => (s.id === id ? { ...s, price } : s))
+            lens.stores(current).map((s) => (s.id === id ? withPriceOnDay(s, price, today) : s))
           )
         )
       } catch {
