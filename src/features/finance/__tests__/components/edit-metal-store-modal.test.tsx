@@ -56,6 +56,15 @@ describe("EditMetalStoreModal", () => {
 
     expect(screen.getByLabelText("Tên cửa hàng")).toHaveValue("SJC")
   })
+
+  it("keeps the typed name when the open store is renamed elsewhere, since it is still the same store", () => {
+    const { rerender } = render(<EditMetalStoreModal store={STORE} onOpenChange={vi.fn()} onSave={vi.fn()} />)
+    fireEvent.change(screen.getByLabelText("Tên cửa hàng"), { target: { value: "PNJ Quận 1" } })
+
+    rerender(<EditMetalStoreModal store={{ ...STORE, name: "PNJ HN" }} onOpenChange={vi.fn()} onSave={vi.fn()} />)
+
+    expect(screen.getByLabelText("Tên cửa hàng")).toHaveValue("PNJ Quận 1")
+  })
 })
 
 describe("EditMetalStoreModal — tên cửa hàng trùng", () => {

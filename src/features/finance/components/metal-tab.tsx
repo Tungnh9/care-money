@@ -26,6 +26,7 @@ import {
 } from "@/lib/finance/metal-calculations"
 import { formatTakenOut } from "@/lib/finance/metal-naming"
 import { resolveFundRef } from "@/lib/finance/fund-ref"
+import type { EntityId } from "@/lib/entity-id"
 import type {
   MetalGift,
   MetalGiftInput,
@@ -58,9 +59,9 @@ interface MetalTabProps<P extends MetalPurchaseBase> {
   holding: MetalHolding
   stores: MetalStore[]
   onAddStore: (store: MetalStoreInput) => void
-  onUpdateStore: (originalName: string, store: MetalStoreInput) => void
-  onRemoveStore: (name: string) => void
-  onSetStorePrice: (name: string, price: string) => void
+  onUpdateStore: (id: EntityId, store: MetalStoreInput) => void
+  onRemoveStore: (id: EntityId) => void
+  onSetStorePrice: (id: EntityId, price: string) => void
   purchases: P[]
   onAddPurchase: (purchase: Omit<P, "id">) => void
   onUpdatePurchase: (id: number, purchase: Omit<P, "id">) => void

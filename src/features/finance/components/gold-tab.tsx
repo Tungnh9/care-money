@@ -1,5 +1,6 @@
 "use client"
 
+import type { EntityId } from "@/lib/entity-id"
 import type { FinanceSummary } from "@/lib/finance/finance-calculations"
 import type {
   GoldPurchase,
@@ -18,9 +19,9 @@ interface GoldTabProps {
   summary: FinanceSummary
   stores: GoldStore[]
   onAddGoldStore: (store: MetalStoreInput) => void
-  onUpdateGoldStore: (originalName: string, store: MetalStoreInput) => void
-  onRemoveGoldStore: (name: string) => void
-  onSetGoldStorePrice: (name: string, price: string) => void
+  onUpdateGoldStore: (id: EntityId, store: MetalStoreInput) => void
+  onRemoveGoldStore: (id: EntityId) => void
+  onSetGoldStorePrice: (id: EntityId, price: string) => void
   gold: GoldPurchase[]
   onAddGold: (purchase: Omit<GoldPurchase, "id">) => void
   onUpdateGold: (id: number, purchase: Omit<GoldPurchase, "id">) => void

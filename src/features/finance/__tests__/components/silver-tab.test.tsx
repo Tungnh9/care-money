@@ -140,11 +140,11 @@ describe("SilverTab", () => {
     const dialog = screen.getByRole("dialog", { name: "Sửa cửa hàng" })
     fireEvent.change(within(dialog).getByLabelText("Tên cửa hàng"), { target: { value: "Phú Quý HN" } })
     fireEvent.click(within(dialog).getByRole("button", { name: "Lưu" }))
-    expect(onUpdateSilverStore).toHaveBeenCalledWith("Phú Quý", { name: "Phú Quý HN", price: "2.000.000" })
+    expect(onUpdateSilverStore).toHaveBeenCalledWith("legacy:Phú Quý", { name: "Phú Quý HN", price: "2.000.000" })
 
     fireEvent.click(screen.getByRole("button", { name: "Xoá Phú Quý" }))
     fireEvent.click(screen.getByRole("button", { name: "Xoá" }))
-    expect(onRemoveSilverStore).toHaveBeenCalledWith("Phú Quý")
+    expect(onRemoveSilverStore).toHaveBeenCalledWith("legacy:Phú Quý")
   })
 
   it("explains why a store that still has silver purchases cannot be deleted", () => {

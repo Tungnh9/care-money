@@ -5,6 +5,7 @@ import { useId, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Field } from "@/components/ui/field"
 import { Modal } from "@/components/ui/modal"
+import type { EntityId } from "@/lib/entity-id"
 import type { MetalStore, MetalStoreInput } from "@/lib/finance/types"
 
 interface EditMetalStoreModalProps {
@@ -20,13 +21,14 @@ function EditMetalStoreModal({ store, existingNames = [], onOpenChange, onSave }
   const [name, setName] = useState("")
 
   // Modal ở lại mounted với store=null giữa các lần mở — reseed field đúng lúc chuyển sang mở với
-  // 1 store (mới hoặc khác store trước), giống pattern EditExpenseModal.
-  const [prevStoreName, setPrevStoreName] = useState<string | null>(null)
-  if (store && store.name !== prevStoreName) {
+  // 1 cửa hàng khác (so theo id — cửa hàng đổi tên ở tab khác vẫn là cửa hàng này, giữ chữ đang gõ), giống pattern
+  // EditExpenseModal.
+  const [prevStoreId, setPrevStoreId] = useState<EntityId | null>(null)
+  if (store && store.id !== prevStoreId) {
     setName(store.name)
-    setPrevStoreName(store.name)
+    setPrevStoreId(store.id)
   }
-  if (!store && prevStoreName !== null) setPrevStoreName(null)
+  if (!store && prevStoreId !== null) setPrevStoreId(null)
 
   if (!store) return null
 

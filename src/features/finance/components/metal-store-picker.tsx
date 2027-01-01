@@ -21,7 +21,7 @@ function MetalStorePicker({ stores, selected, onSelect }: MetalStorePickerProps)
             const active = store.name === selected
             return (
               <button
-                key={store.name}
+                key={store.id}
                 type="button"
                 onClick={() => onSelect(store.name)}
                 className={cn(

@@ -1,5 +1,6 @@
 "use client"
 
+import type { EntityId } from "@/lib/entity-id"
 import type { FinanceSummary } from "@/lib/finance/finance-calculations"
 import type {
   MetalGift,
@@ -18,9 +19,9 @@ interface SilverTabProps {
   summary: FinanceSummary
   stores: SilverStore[]
   onAddSilverStore: (store: MetalStoreInput) => void
-  onUpdateSilverStore: (originalName: string, store: MetalStoreInput) => void
-  onRemoveSilverStore: (name: string) => void
-  onSetSilverStorePrice: (name: string, price: string) => void
+  onUpdateSilverStore: (id: EntityId, store: MetalStoreInput) => void
+  onRemoveSilverStore: (id: EntityId) => void
+  onSetSilverStorePrice: (id: EntityId, price: string) => void
   silver: SilverPurchase[]
   onAddSilver: (purchase: Omit<SilverPurchase, "id">) => void
   onUpdateSilver: (id: number, purchase: Omit<SilverPurchase, "id">) => void

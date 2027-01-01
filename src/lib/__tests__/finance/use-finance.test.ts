@@ -37,6 +37,14 @@ function cardIdOf(name: string): string {
   return getStoredFinance().cards.find((c) => c.name === name)?.id ?? `không có thẻ ${name}`
 }
 
+function goldStoreIdOf(name: string): string {
+  return getStoredFinance().goldStores.find((s) => s.name === name)?.id ?? `không có cửa hàng vàng ${name}`
+}
+
+function silverStoreIdOf(name: string): string {
+  return getStoredFinance().silverStores.find((s) => s.name === name)?.id ?? `không có cửa hàng bạc ${name}`
+}
+
 // Hộp xác nhận xoá luôn mở trên bản khoản chi đang lưu — test lấy đúng bản đó như UI.
 function openedExpense(id: number): Expense {
   const expense = getStoredBudget().expenses.find((e) => e.id === id)
@@ -435,8 +443,8 @@ describe("useFinance", () => {
     const firstSilverId = result.current.silverStores[0].id
     expect(firstGoldId).not.toBe(firstSilverId)
     act(() => {
-      result.current.removeGoldStore("SJC")
-      result.current.removeSilverStore("SJC")
+      result.current.removeGoldStore(firstGoldId)
+      result.current.removeSilverStore(firstSilverId)
     })
     act(() => {
       result.current.addGoldStore({ name: "SJC", price: "940.000" })
@@ -457,25 +465,76 @@ describe("useFinance", () => {
       result.current.addGoldStore({ name: "SJC", price: "935.000" })
     })
     act(() => {
-      result.current.setGoldStorePrice("SJC", "950.000")
+      result.current.setGoldStorePrice(goldStoreIdOf("SJC"), "950.000")
     })
 
     expect(result.current.goldStores).toEqual([{ id: expect.any(String), name: "SJC", price: "950.000" }])
     expect(getStoredFinance().goldStores).toEqual([{ id: expect.any(String), name: "SJC", price: "950.000" }])
   })
 
-  it("updateGoldStore renames a store, keyed by its original name, keeping its stored price", async () => {
+  it("updateGoldStore renames a store, keyed by its id, keeping its id and its stored price", async () => {
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.goldStores).toEqual([]))
 
     act(() => {
       result.current.addGoldStore({ name: "SJC", price: "935.000" })
     })
+    const id = result.current.goldStores[0].id
     act(() => {
-      result.current.updateGoldStore("SJC", { name: "SJC 9999", price: "940.000" })
+      result.current.updateGoldStore(id, { name: "SJC 9999", price: "940.000" })
     })
 
-    expect(result.current.goldStores).toEqual([{ id: expect.any(String), name: "SJC 9999", price: "935.000" }])
+    expect(result.current.goldStores).toEqual([{ id, name: "SJC 9999", price: "935.000" }])
+  })
+
+  it("setGoldStorePrice, updateGoldStore and removeGoldStore still find a store renamed in another tab meanwhile", async () => {
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      gold: [{ id: 1, date: "10/08/2026", phan: 10, buy: 900_000, store: "SJC" }],
+      goldStores: [
+        { id: "s1", name: "SJC", price: "935.000" },
+        { id: "s2", name: "PNJ", price: "800.000" },
+      ],
+    })
+    const { result } = renderHook(() => useFinance())
+    await waitFor(() => expect(result.current.goldStores).toHaveLength(2))
+    // Tab khác vừa đổi tên cả 2 cửa hàng (đổi luôn `store` của lần mua): ghi thẳng, chưa bắn sự kiện.
+    window.localStorage.setItem(
+      FINANCE_STORAGE_KEY,
+      JSON.stringify({
+        ...getStoredFinance(),
+        gold: [{ id: 1, date: "10/08/2026", phan: 10, buy: 900_000, store: "SJC HN" }],
+        goldStores: [
+          { id: "s1", name: "SJC HN", price: "935.000" },
+          { id: "s2", name: "PNJ Q1", price: "800.000" },
+        ],
+      })
+    )
+
+    act(() => {
+      result.current.setGoldStorePrice("s1", "950.000")
+    })
+    expect(getStoredFinance().goldStores[0]).toEqual({ id: "s1", name: "SJC HN", price: "950.000" })
+
+    act(() => {
+      result.current.updateGoldStore("s1", { name: "SJC 9999", price: "950.000" })
+    })
+    expect(getStoredFinance().goldStores[0]).toEqual({ id: "s1", name: "SJC 9999", price: "950.000" })
+    // Lần mua đi theo tên đang lưu của cửa hàng, không theo tên cũ lúc mở hộp.
+    expect(getStoredFinance().gold[0].store).toBe("SJC 9999")
+    expect(toast.success).toHaveBeenCalledWith('Đã cập nhật cửa hàng "SJC 9999"')
+
+    act(() => {
+      result.current.removeGoldStore("s1")
+    })
+    expect(toast.error).toHaveBeenCalledWith(
+      'Không thể xoá "SJC 9999" vì vẫn còn giao dịch mua vàng gắn với cửa hàng này.'
+    )
+    act(() => {
+      result.current.removeGoldStore("s2")
+    })
+    expect(getStoredFinance().goldStores.map((s) => s.id)).toEqual(["s1"])
+    expect(toast.success).toHaveBeenCalledWith('Đã xoá cửa hàng "PNJ Q1"')
   })
 
   it("updateGoldStore cascades the new name to every purchase referencing the old store", async () => {
@@ -490,7 +549,7 @@ describe("useFinance", () => {
       result.current.addGold({ date: "10/08/2026", phan: 20, buy: 900_000, store: "SJC" })
     })
     act(() => {
-      result.current.updateGoldStore("SJC", { name: "SJC 9999", price: "940.000" })
+      result.current.updateGoldStore(goldStoreIdOf("SJC"), { name: "SJC 9999", price: "940.000" })
     })
 
     expect(result.current.gold[0].store).toBe("SJC 9999")
@@ -511,7 +570,7 @@ describe("useFinance", () => {
       result.current.addGold({ date: "10/08/2026", phan: 20, buy: 900_000, store: "PNJ" })
     })
     act(() => {
-      result.current.updateGoldStore("SJC", { name: "SJC 9999", price: "940.000" })
+      result.current.updateGoldStore(goldStoreIdOf("SJC"), { name: "SJC 9999", price: "940.000" })
     })
 
     expect(result.current.gold[0].store).toBe("PNJ")
@@ -525,7 +584,7 @@ describe("useFinance", () => {
       result.current.addGoldStore({ name: "SJC", price: "935.000" })
     })
     act(() => {
-      result.current.removeGoldStore("SJC")
+      result.current.removeGoldStore(goldStoreIdOf("SJC"))
     })
 
     expect(result.current.goldStores).toEqual([])
@@ -543,7 +602,7 @@ describe("useFinance", () => {
       result.current.addGold({ date: "10/08/2026", phan: 20, buy: 900_000, store: "SJC" })
     })
     act(() => {
-      result.current.removeGoldStore("SJC")
+      result.current.removeGoldStore(goldStoreIdOf("SJC"))
     })
 
     expect(result.current.goldStores).toEqual([{ id: expect.any(String), name: "SJC", price: "935.000" }])
@@ -1210,7 +1269,7 @@ describe("useFinance toast notifications", () => {
 
     expect(() => {
       act(() => {
-        result.current.setGoldStorePrice("SJC", "935.000")
+        result.current.setGoldStorePrice(goldStoreIdOf("SJC"), "935.000")
       })
     }).not.toThrow()
     spy.mockRestore()
@@ -1271,7 +1330,7 @@ describe("useFinance toast notifications", () => {
       result.current.addGoldStore({ name: "PNJ", price: "800.000" })
     })
     act(() => {
-      result.current.updateGoldStore("PNJ", { name: "SJC", price: "900.000" })
+      result.current.updateGoldStore(goldStoreIdOf("PNJ"), { name: "SJC", price: "900.000" })
     })
 
     expect(toast.error).toHaveBeenCalledWith('Đã có cửa hàng tên "SJC". Vui lòng chọn tên khác.')
@@ -1289,7 +1348,7 @@ describe("useFinance toast notifications", () => {
       result.current.addGoldStore({ name: "SJC", price: "935.000" })
     })
     act(() => {
-      result.current.updateGoldStore("SJC", { name: "SJC", price: "950.000" })
+      result.current.updateGoldStore(goldStoreIdOf("SJC"), { name: "SJC", price: "950.000" })
     })
 
     expect(result.current.goldStores).toEqual([{ id: expect.any(String), name: "SJC", price: "935.000" }])
@@ -1306,24 +1365,39 @@ describe("useFinance toast notifications", () => {
     )
 
     act(() => {
-      result.current.updateGoldStore("SJC", { name: "SJC 9999", price: "935.000" })
+      result.current.updateGoldStore(goldStoreIdOf("SJC"), { name: "SJC 9999", price: "935.000" })
     })
 
     expect(getStoredFinance().goldStores).toEqual([{ id: "legacy:SJC", name: "SJC 9999", price: "960.000" }])
   })
 
-  it("updateGoldStore says the store is gone when another tab deleted it", async () => {
+  it("updateGoldStore and removeGoldStore say the store is gone when another tab deleted it; a price typed then is dropped", async () => {
     setStoredFinance({ ...DEFAULT_FINANCE_STATE, goldStores: [{ id: "legacy:SJC", name: "SJC", price: "935.000" }] })
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.goldStores).toHaveLength(1))
     window.localStorage.setItem(FINANCE_STORAGE_KEY, JSON.stringify({ ...getStoredFinance(), goldStores: [] }))
 
     act(() => {
-      result.current.updateGoldStore("SJC", { name: "SJC 9999", price: "935.000" })
+      result.current.updateGoldStore("legacy:SJC", { name: "SJC 9999", price: "935.000" })
+    })
+    act(() => {
+      result.current.removeGoldStore("legacy:SJC")
+    })
+    act(() => {
+      result.current.setGoldStorePrice("legacy:SJC", "950.000")
     })
 
     expect(getStoredFinance().goldStores).toEqual([])
-    expect(toast.error).toHaveBeenCalledWith('Không tìm thấy cửa hàng "SJC".')
+    expect(toast.error).toHaveBeenCalledTimes(2)
+    expect(toast.error).toHaveBeenNthCalledWith(
+      1,
+      "Không tìm thấy cửa hàng này nữa — có thể cửa hàng vừa bị xoá ở nơi khác."
+    )
+    expect(toast.error).toHaveBeenNthCalledWith(
+      2,
+      "Không tìm thấy cửa hàng này nữa — có thể cửa hàng vừa bị xoá ở nơi khác."
+    )
+    expect(toast.success).not.toHaveBeenCalled()
   })
 
   it("updateGoldStore shows a success toast when the write succeeds", async () => {
@@ -1334,7 +1408,7 @@ describe("useFinance toast notifications", () => {
       result.current.addGoldStore({ name: "SJC", price: "935.000" })
     })
     act(() => {
-      result.current.updateGoldStore("SJC", { name: "SJC 9999", price: "940.000" })
+      result.current.updateGoldStore(goldStoreIdOf("SJC"), { name: "SJC 9999", price: "940.000" })
     })
 
     expect(toast.success).toHaveBeenCalledWith('Đã cập nhật cửa hàng "SJC 9999"')
@@ -1353,7 +1427,7 @@ describe("useFinance toast notifications", () => {
     })
 
     act(() => {
-      result.current.updateGoldStore("SJC", { name: "SJC 9999", price: "940.000" })
+      result.current.updateGoldStore(goldStoreIdOf("SJC"), { name: "SJC 9999", price: "940.000" })
     })
     spy.mockRestore()
 
@@ -1369,7 +1443,7 @@ describe("useFinance toast notifications", () => {
       result.current.addGoldStore({ name: "SJC", price: "935.000" })
     })
     act(() => {
-      result.current.removeGoldStore("SJC")
+      result.current.removeGoldStore(goldStoreIdOf("SJC"))
     })
 
     expect(toast.success).toHaveBeenCalledWith('Đã xoá cửa hàng "SJC"')
@@ -1388,7 +1462,7 @@ describe("useFinance toast notifications", () => {
     })
 
     act(() => {
-      result.current.removeGoldStore("SJC")
+      result.current.removeGoldStore(goldStoreIdOf("SJC"))
     })
     spy.mockRestore()
 
@@ -1408,7 +1482,7 @@ describe("useFinance toast notifications", () => {
       result.current.addGold({ date: "10/08/2026", phan: 20, buy: 900_000, store: "SJC" })
     })
     act(() => {
-      result.current.removeGoldStore("SJC")
+      result.current.removeGoldStore(goldStoreIdOf("SJC"))
     })
 
     expect(toast.error).toHaveBeenCalledWith('Không thể xoá "SJC" vì vẫn còn giao dịch mua vàng gắn với cửa hàng này.')
@@ -1444,7 +1518,7 @@ describe("useFinance — dữ liệu do nơi khác ghi", () => {
     expect(result.current.gold).toHaveLength(1)
 
     act(() => {
-      result.current.setGoldStorePrice("SJC", "9.100.000")
+      result.current.setGoldStorePrice(goldStoreIdOf("SJC"), "9.100.000")
     })
 
     expect(getStoredFinance().gold).toHaveLength(1)
@@ -1761,7 +1835,7 @@ describe("useFinance — tích lũy bạc", () => {
       result.current.addSilverStore(PHU_QUY_INPUT)
     })
     act(() => {
-      result.current.setSilverStorePrice("Phú Quý", "2.100.000")
+      result.current.setSilverStorePrice(silverStoreIdOf("Phú Quý"), "2.100.000")
     })
 
     expect(result.current.silverStores).toEqual([{ id: expect.any(String), name: "Phú Quý", price: "2.100.000" }])
@@ -1871,7 +1945,7 @@ describe("useFinance — tích lũy bạc", () => {
     await waitFor(() => expect(result.current.silver).toHaveLength(1))
 
     act(() => {
-      result.current.updateSilverStore("DOJI", { name: "DOJI Bạc", price: "2.000.000" })
+      result.current.updateSilverStore(silverStoreIdOf("DOJI"), { name: "DOJI Bạc", price: "2.000.000" })
     })
 
     expect(result.current.silverStores).toEqual([{ id: "legacy:DOJI", name: "DOJI Bạc", price: "2.000.000" }])
@@ -1892,7 +1966,7 @@ describe("useFinance — tích lũy bạc", () => {
     await waitFor(() => expect(result.current.silverStores).toHaveLength(2))
 
     act(() => {
-      result.current.removeSilverStore("Phú Quý")
+      result.current.removeSilverStore(silverStoreIdOf("Phú Quý"))
     })
     expect(toast.error).toHaveBeenCalledWith(
       'Không thể xoá "Phú Quý" vì vẫn còn giao dịch mua bạc gắn với cửa hàng này.'
@@ -1900,7 +1974,7 @@ describe("useFinance — tích lũy bạc", () => {
     expect(result.current.silverStores).toHaveLength(2)
 
     act(() => {
-      result.current.removeSilverStore("DOJI")
+      result.current.removeSilverStore(silverStoreIdOf("DOJI"))
     })
     expect(result.current.silverStores).toEqual([PHU_QUY])
     expect(result.current.goldStores).toEqual([{ id: "legacy:DOJI", name: "DOJI", price: "950.000" }])
@@ -1914,7 +1988,7 @@ describe("useFinance — tích lũy bạc", () => {
     await waitFor(() => expect(result.current.silverStores).toHaveLength(2))
 
     act(() => {
-      result.current.updateSilverStore("Ancarat", { name: "Phú Quý", price: "2.050.000" })
+      result.current.updateSilverStore(silverStoreIdOf("Ancarat"), { name: "Phú Quý", price: "2.050.000" })
     })
 
     expect(result.current.silverStores.map((s) => s.name)).toEqual(["Phú Quý", "Ancarat"])
@@ -1941,11 +2015,11 @@ describe("useFinance — tích lũy bạc", () => {
     await waitFor(() => expect(result.current.silver).toHaveLength(2))
 
     act(() => {
-      result.current.updateGoldStore("DOJI", { name: "DOJI Vàng", price: "950.000" })
+      result.current.updateGoldStore(goldStoreIdOf("DOJI"), { name: "DOJI Vàng", price: "950.000" })
     })
     // Không lần mua vàng nào ở PNJ — lần mua bạc ở PNJ không được chặn việc xoá cửa hàng vàng PNJ.
     act(() => {
-      result.current.removeGoldStore("PNJ")
+      result.current.removeGoldStore(goldStoreIdOf("PNJ"))
     })
 
     expect(result.current.goldStores).toEqual([{ id: "legacy:DOJI", name: "DOJI Vàng", price: "950.000" }])

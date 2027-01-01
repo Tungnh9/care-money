@@ -121,7 +121,7 @@ describe("GoldTab", () => {
 
     fireEvent.change(screen.getByDisplayValue("880.000"), { target: { value: "900000" } })
 
-    expect(onSetGoldStorePrice).toHaveBeenCalledWith("SJC", "900000")
+    expect(onSetGoldStorePrice).toHaveBeenCalledWith("legacy:SJC", "900000")
   })
 
   it("opens AddGoldForm, fills in fields (incl. picking a store) and reports the new purchase on submit", () => {
@@ -640,7 +640,7 @@ describe("GoldTab — chữ và luồng cửa hàng", () => {
     expect(onAddGoldStore).toHaveBeenCalledWith({ name: "PNJ", price: "870000" })
   })
 
-  it("reports a store rename through onUpdateGoldStore with the original name", () => {
+  it("reports a store rename through onUpdateGoldStore with the store's id", () => {
     const onUpdateGoldStore = vi.fn()
     render(
       <GoldTab
@@ -657,7 +657,7 @@ describe("GoldTab — chữ và luồng cửa hàng", () => {
     fireEvent.change(within(dialog).getByLabelText("Tên cửa hàng"), { target: { value: "SJC Hà Nội" } })
     fireEvent.click(within(dialog).getByRole("button", { name: "Lưu" }))
 
-    expect(onUpdateGoldStore).toHaveBeenCalledWith("SJC", { name: "SJC Hà Nội", price: "880.000" })
+    expect(onUpdateGoldStore).toHaveBeenCalledWith("legacy:SJC", { name: "SJC Hà Nội", price: "880.000" })
   })
 
   it("asks before removing an unused store and reports it through onRemoveGoldStore", () => {
@@ -676,7 +676,7 @@ describe("GoldTab — chữ và luồng cửa hàng", () => {
     expect(screen.getByRole("alertdialog")).toHaveTextContent('Xoá "SJC" sẽ không thể hoàn tác.')
     fireEvent.click(screen.getByRole("button", { name: "Xoá" }))
 
-    expect(onRemoveGoldStore).toHaveBeenCalledWith("SJC")
+    expect(onRemoveGoldStore).toHaveBeenCalledWith("legacy:SJC")
   })
 
   it("shows each purchase's weight in chỉ/phân in the transactions list", () => {

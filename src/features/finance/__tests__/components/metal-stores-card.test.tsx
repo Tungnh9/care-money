@@ -64,10 +64,10 @@ describe("MetalStoresCard", () => {
 
     // Field ở chế độ group tách số ra khỏi dấu chấm ngăn cách khi ghi lại state,
     // chỉ hiện lại dấu chấm lúc render (groupVN) — giống hệt field "goldPrice" cũ.
-    expect(onSetPrice).toHaveBeenCalledWith("SJC", "950000")
+    expect(onSetPrice).toHaveBeenCalledWith("legacy:SJC", "950000")
   })
 
-  it("opens a rename modal and calls onUpdate keyed by the original name", () => {
+  it("opens a rename modal and calls onUpdate keyed by the store's id", () => {
     const onUpdate = vi.fn()
     render(
       <MetalStoresCard
@@ -87,7 +87,7 @@ describe("MetalStoresCard", () => {
     })
     fireEvent.click(screen.getByRole("button", { name: "Lưu" }))
 
-    expect(onUpdate).toHaveBeenCalledWith("SJC", { name: "SJC 9999", price: "935.000" })
+    expect(onUpdate).toHaveBeenCalledWith("legacy:SJC", { name: "SJC 9999", price: "935.000" })
   })
 
   it("allows removing a store that has no purchases attached", () => {
@@ -107,7 +107,7 @@ describe("MetalStoresCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Xoá SJC" }))
     fireEvent.click(screen.getByRole("button", { name: "Xoá" }))
 
-    expect(onRemove).toHaveBeenCalledWith("SJC")
+    expect(onRemove).toHaveBeenCalledWith("legacy:SJC")
   })
 
   it("disables removing a store that still has purchases attached, with an explanatory tooltip", () => {
@@ -250,6 +250,39 @@ describe("MetalStoresCard — tên đọc được của ô giá", () => {
       target: { value: "810.000" },
     })
 
-    expect(onSetPrice).toHaveBeenCalledWith("PNJ", "810000")
+    expect(onSetPrice).toHaveBeenCalledWith("legacy:PNJ", "810000")
+  })
+})
+
+describe("MetalStoresCard — cửa hàng đổi tên ở nơi khác", () => {
+  it("keeps Sửa and Xoá on the same store when another tab renames it", () => {
+    const onUpdate = vi.fn()
+    const onRemove = vi.fn()
+    const card = (stores: GoldStore[]) => (
+      <MetalStoresCard
+        metal={GOLD_METAL}
+        stores={stores}
+        purchases={[]}
+        onAdd={vi.fn()}
+        onUpdate={onUpdate}
+        onRemove={onRemove}
+        onSetPrice={vi.fn()}
+      />
+    )
+    const renamed = [{ ...STORES[0], name: "SJC HN" }, STORES[1]]
+    const { rerender } = render(card(STORES))
+
+    fireEvent.click(screen.getByRole("button", { name: "Sửa SJC" }))
+    rerender(card(renamed))
+    expect(screen.getByLabelText("Tên cửa hàng", { exact: false })).toHaveValue("SJC")
+    fireEvent.change(screen.getByLabelText("Tên cửa hàng", { exact: false }), { target: { value: "SJC 9999" } })
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }))
+    expect(onUpdate).toHaveBeenCalledWith("legacy:SJC", { name: "SJC 9999", price: "935.000" })
+
+    fireEvent.click(screen.getByRole("button", { name: "Xoá SJC HN" }))
+    rerender(card([{ ...STORES[0], name: "SJC Q1" }, STORES[1]]))
+    expect(screen.getByRole("alertdialog")).toHaveTextContent('Xoá "SJC HN" sẽ không thể hoàn tác.')
+    fireEvent.click(screen.getByRole("button", { name: "Xoá" }))
+    expect(onRemove).toHaveBeenCalledWith("legacy:SJC")
   })
 })

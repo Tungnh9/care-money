@@ -9,6 +9,7 @@ import { Field } from "@/components/ui/field"
 import { ActionTooltip } from "@/components/ob/action-tooltip"
 import { AddMetalStoreForm } from "./add-metal-store-form"
 import { EditMetalStoreModal } from "./edit-metal-store-modal"
+import type { EntityId } from "@/lib/entity-id"
 import type { MetalPurchaseBase, MetalStore, MetalStoreInput } from "@/lib/finance/types"
 import type { MetalDisplay } from "../metal-config"
 
@@ -24,9 +25,9 @@ interface MetalStoresCardProps {
   // Các lần mua đã có lần tặng; không truyền thì coi như lần mua đã lấy ra hết là do tặng.
   giftedPurchases?: Pick<MetalPurchaseBase, "store">[]
   onAdd: (store: MetalStoreInput) => void
-  onUpdate: (originalName: string, store: MetalStoreInput) => void
-  onRemove: (name: string) => void
-  onSetPrice: (name: string, price: string) => void
+  onUpdate: (id: EntityId, store: MetalStoreInput) => void
+  onRemove: (id: EntityId) => void
+  onSetPrice: (id: EntityId, price: string) => void
 }
 
 function MetalStoresCard({
@@ -41,8 +42,10 @@ function MetalStoresCard({
   onRemove,
   onSetPrice,
 }: MetalStoresCardProps) {
-  const [editingName, setEditingName] = useState<string | null>(null)
-  const [deletingName, setDeletingName] = useState<string | null>(null)
+  // Hộp "Sửa" giữ id cửa hàng đang mở — cửa hàng đổi tên ở tab khác thì hộp vẫn mở đúng cửa hàng đó.
+  const [editingId, setEditingId] = useState<EntityId | null>(null)
+  // Bản chụp cửa hàng lúc bấm Xoá — hộp xác nhận vẫn gọi đúng tên dù cửa hàng vừa đổi ở tab khác.
+  const [deleting, setDeleting] = useState<MetalStore | null>(null)
   const storeNames = stores.map((store) => store.name)
 
   function isInUse(name: string) {
@@ -78,7 +81,7 @@ function MetalStoresCard({
             const inUse = isInUse(store.name)
             return (
               <div
-                key={store.name}
+                key={store.id}
                 className="flex flex-wrap items-center gap-3 border-b border-[var(--ob-color-border)] py-[10px] last:border-b-0"
               >
                 <div className="min-w-0 flex-1 text-[14px] font-bold">{store.name}</div>
@@ -88,7 +91,7 @@ function MetalStoresCard({
                   group
                   suffix="đ"
                   value={store.price}
-                  onChange={(e) => onSetPrice(store.name, e.target.value)}
+                  onChange={(e) => onSetPrice(store.id, e.target.value)}
                   // Field bọc ô trong <label> chỉ chứa hậu tố "đ" và nhãn cột ẩn dưới sm → đặt tên riêng.
                   // Không bắt đầu bằng "Giá hôm nay" để không lẫn với ô cùng tên của form thêm cửa hàng.
                   aria-label={`Giá ${store.name} hôm nay (mỗi ${metal.unit})`}
@@ -98,7 +101,7 @@ function MetalStoresCard({
                     <button
                       type="button"
                       aria-label={`Sửa ${store.name}`}
-                      onClick={() => setEditingName(store.name)}
+                      onClick={() => setEditingId(store.id)}
                       className="flex size-11 flex-none items-center justify-center rounded-[var(--ob-radius-sm)] text-[var(--ob-color-text-subtle)] transition-colors duration-[var(--ob-dur-fast)] ease-[var(--ob-ease-out)] hover:text-[var(--ob-color-info)]"
                     >
                       <Pencil size={17} />
@@ -109,7 +112,7 @@ function MetalStoresCard({
                       type="button"
                       aria-label={`Xoá ${store.name}`}
                       disabled={inUse}
-                      onClick={() => setDeletingName(store.name)}
+                      onClick={() => setDeleting(store)}
                       className="flex size-11 flex-none items-center justify-center rounded-[var(--ob-radius-sm)] text-[var(--ob-color-text-subtle)] transition-colors duration-[var(--ob-dur-fast)] ease-[var(--ob-ease-out)] hover:text-[var(--ob-color-expense)] disabled:cursor-not-allowed disabled:opacity-45"
                     >
                       <Trash2 size={17} />
@@ -127,27 +130,27 @@ function MetalStoresCard({
       )}
       <AddMetalStoreForm metal={metal} onAdd={onAdd} existingNames={storeNames} />
       <EditMetalStoreModal
-        store={stores.find((s) => s.name === editingName) ?? null}
+        store={stores.find((s) => s.id === editingId) ?? null}
         existingNames={storeNames}
-        onOpenChange={(open) => !open && setEditingName(null)}
+        onOpenChange={(open) => !open && setEditingId(null)}
         onSave={(updated) => {
-          if (editingName) onUpdate(editingName, updated)
-          setEditingName(null)
+          if (editingId) onUpdate(editingId, updated)
+          setEditingId(null)
         }}
       />
       <AlertDialog
-        open={!!deletingName}
-        onOpenChange={(open) => !open && setDeletingName(null)}
+        open={!!deleting}
+        onOpenChange={(open) => !open && setDeleting(null)}
         title="Xoá cửa hàng?"
         description={
           <>
-            Xoá &quot;<strong>{deletingName}</strong>&quot; sẽ không thể hoàn tác.
+            Xoá &quot;<strong>{deleting?.name}</strong>&quot; sẽ không thể hoàn tác.
           </>
         }
         confirmLabel="Xoá"
         destructive
         onConfirm={() => {
-          if (deletingName) onRemove(deletingName)
+          if (deleting) onRemove(deleting.id)
         }}
       />
     </Card>

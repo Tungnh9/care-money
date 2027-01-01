@@ -45,6 +45,8 @@ import { useStorageSync } from "@/lib/use-storage-sync"
 
 // Thẻ bị xoá ở tab khác trong lúc hộp "Sửa thẻ"/"Ghi một lần trả" hay hộp xác nhận xoá còn mở.
 const CARD_GONE_MESSAGE = "Không tìm thấy thẻ này nữa — có thể thẻ vừa bị xoá ở nơi khác."
+// Như CARD_GONE_MESSAGE, cho hộp "Sửa" / hộp xác nhận xoá cửa hàng vàng/bạc.
+const STORE_GONE_MESSAGE = "Không tìm thấy cửa hàng này nữa — có thể cửa hàng vừa bị xoá ở nơi khác."
 
 // Cách 1 kim loại (vàng/bạc) nằm trong FinanceState: mảng lần mua, mảng cửa hàng, mảng lần tặng, mảng lần
 // bán, khối lượng của 1 lần mua, và tên gọi dùng trong toast. `withId` gắn id cho lần mua mới/đã sửa — ở đây biết
@@ -172,15 +174,17 @@ function useMetalActions<P extends MetalPurchaseBase>(lens: MetalLens<P>, persis
   )
 
   const setStorePrice = useCallback(
-    (name: string, price: string) => {
+    (id: EntityId, price: string) => {
       const current = getStoredFinance()
       // Gõ trực tiếp từng phím, không phải submit 1 lần — không toast để tránh spam,
       // chỉ chặn throw khi ghi storage lỗi (khác payCard/updateCard là hành động rời rạc).
+      // Cửa hàng vừa bị xoá ở tab khác: không có gì để đặt giá, bỏ qua im lặng.
+      if (!lens.stores(current).some((s) => s.id === id)) return
       try {
         persist(
           lens.withStores(
             current,
-            lens.stores(current).map((s) => (s.name === name ? { ...s, price } : s))
+            lens.stores(current).map((s) => (s.id === id ? { ...s, price } : s))
           )
         )
       } catch {
@@ -191,15 +195,18 @@ function useMetalActions<P extends MetalPurchaseBase>(lens: MetalLens<P>, persis
   )
 
   const updateStore = useCallback(
-    (originalName: string, store: MetalStoreInput) => {
+    (id: EntityId, store: MetalStoreInput) => {
       const current = getStoredFinance()
       const stores = lens.stores(current)
-      if (!stores.some((s) => s.name === originalName)) {
-        // Cửa hàng vừa bị xoá/đổi tên ở tab khác trong lúc hộp "Sửa" mở: không có gì để sửa.
-        toast.error(`Không tìm thấy cửa hàng "${originalName}".`)
+      // Tên đang lưu (đọc tươi) — cửa hàng có thể vừa đổi tên ở tab khác trong lúc hộp "Sửa" mở; lần mua trỏ theo
+      // tên đó.
+      const originalName = stores.find((s) => s.id === id)?.name
+      if (originalName === undefined) {
+        // Cửa hàng vừa bị xoá ở tab khác trong lúc hộp "Sửa" mở: không có gì để sửa.
+        toast.error(STORE_GONE_MESSAGE)
         return
       }
-      if (store.name !== originalName && stores.some((s) => s.name === store.name)) {
+      if (stores.some((s) => s.id !== id && s.name === store.name)) {
         toast.error(`Đã có cửa hàng tên "${store.name}". Vui lòng chọn tên khác.`)
         return
       }
@@ -211,7 +218,7 @@ function useMetalActions<P extends MetalPurchaseBase>(lens: MetalLens<P>, persis
               current,
               // Hộp "Sửa" chỉ đổi tên; giá lấy bản đang lưu, không lấy bản chép lúc mở hộp — giá vừa gõ ở tab
               // khác không bị ghi đè bằng giá cũ. Giá chỉ đổi qua setStorePrice.
-              stores.map((s) => (s.name === originalName ? { ...s, name: store.name } : s))
+              stores.map((s) => (s.id === id ? { ...s, name: store.name } : s))
             ),
             // Lần mua tham chiếu cửa hàng theo tên (sống, không snapshot) — đổi tên phải
             // cascade luôn, nếu không sẽ mồ côi giống bug car-goal-fund đã fix trước đó.
@@ -229,8 +236,13 @@ function useMetalActions<P extends MetalPurchaseBase>(lens: MetalLens<P>, persis
   )
 
   const removeStore = useCallback(
-    (name: string) => {
+    (id: EntityId) => {
       const current = getStoredFinance()
+      const name = lens.stores(current).find((s) => s.id === id)?.name
+      if (name === undefined) {
+        toast.error(STORE_GONE_MESSAGE)
+        return
+      }
       // Chặn xoá khi còn lần mua tham chiếu — không cascade-xoá lần mua hay âm thầm
       // gán lại cửa hàng khác, tránh lặp lại lớp bug "orphan reference" theo hướng ngược.
       if (lens.purchases(current).some((p) => p.store === name)) {
@@ -241,7 +253,7 @@ function useMetalActions<P extends MetalPurchaseBase>(lens: MetalLens<P>, persis
         persist(
           lens.withStores(
             current,
-            lens.stores(current).filter((s) => s.name !== name)
+            lens.stores(current).filter((s) => s.id !== id)
           )
         )
         toast.success(`Đã xoá cửa hàng "${name}"`)
