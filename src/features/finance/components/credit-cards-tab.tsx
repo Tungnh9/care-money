@@ -11,6 +11,7 @@ import { Progress } from "@/components/ui/progress"
 import { useMoneyVisibility } from "@/components/money-visibility-provider"
 import { ActionTooltip } from "@/components/ob/action-tooltip"
 import { formatMoney } from "@/lib/format"
+import type { EntityId } from "@/lib/entity-id"
 import { AddCreditCardForm } from "./add-credit-card-form"
 import { EditCreditCardModal } from "./edit-credit-card-modal"
 import { PayCreditCardModal } from "./pay-credit-card-modal"
@@ -19,26 +20,28 @@ import type { CreditCard, CreditCardInput } from "@/lib/finance/types"
 interface CreditCardsTabProps {
   cards: CreditCard[]
   onAddCard: (card: CreditCardInput) => void
-  onPayCard: (name: string, amount: number) => boolean
-  onUpdateCard: (originalName: string, card: CreditCardInput, balanceEdited: boolean) => void
-  onRemoveCard: (name: string) => void
+  onPayCard: (id: EntityId, amount: number) => boolean
+  onUpdateCard: (id: EntityId, card: CreditCardInput, balanceEdited: boolean) => void
+  onRemoveCard: (id: EntityId) => void
 }
 
 function CreditCardsTab({ cards, onAddCard, onPayCard, onUpdateCard, onRemoveCard }: CreditCardsTabProps) {
   const { hidden } = useMoneyVisibility()
-  const [payCard, setPayCard] = useState("")
-  const [editingCard, setEditingCard] = useState("")
-  const [deletingCard, setDeletingCard] = useState("")
+  // Hộp "Ghi một lần trả"/"Sửa thẻ" giữ id thẻ đang mở — thẻ đổi tên ở tab khác thì hộp vẫn mở đúng thẻ đó.
+  const [payingId, setPayingId] = useState<EntityId | null>(null)
+  const [editingId, setEditingId] = useState<EntityId | null>(null)
+  // Bản chụp thẻ lúc bấm Xoá — hộp xác nhận vẫn gọi đúng tên dù thẻ vừa đổi ở tab khác.
+  const [deleting, setDeleting] = useState<CreditCard | null>(null)
   const cardNames = cards.map((card) => card.name)
 
-  function startEdit(card: CreditCard) {
-    setPayCard("")
-    setEditingCard(card.name)
+  function startEdit(id: EntityId) {
+    setPayingId(null)
+    setEditingId(id)
   }
 
-  function startPay(name: string) {
-    setEditingCard("")
-    setPayCard(name)
+  function startPay(id: EntityId) {
+    setEditingId(null)
+    setPayingId(id)
   }
 
   return (
@@ -49,7 +52,7 @@ function CreditCardsTab({ cards, onAddCard, onPayCard, onUpdateCard, onRemoveCar
             const limitPct = card.limit ? (card.balance / card.limit) * 100 : 0
             return (
               <Card
-                key={card.name}
+                key={card.id}
                 label={<span style={card.color ? { color: card.color } : undefined}>{card.name}</span>}
                 className="min-w-0 flex-[1_1_300px]"
               >
@@ -76,14 +79,14 @@ function CreditCardsTab({ cards, onAddCard, onPayCard, onUpdateCard, onRemoveCar
                   hint={`${Math.round(limitPct)}% hạn mức`}
                 />
                 <div className="mt-4 flex flex-wrap items-center gap-[10px]">
-                  <Button variant="secondary" size="sm" type="button" onClick={() => startPay(card.name)}>
+                  <Button variant="secondary" size="sm" type="button" onClick={() => startPay(card.id)}>
                     Ghi một lần trả
                   </Button>
                   <ActionTooltip label="Sửa">
                     <button
                       type="button"
                       aria-label={`Sửa thẻ ${card.name}`}
-                      onClick={() => startEdit(card)}
+                      onClick={() => startEdit(card.id)}
                       className="flex size-11 flex-none items-center justify-center rounded-[var(--ob-radius-sm)] text-[var(--ob-color-text-subtle)] transition-colors duration-[var(--ob-dur-fast)] ease-[var(--ob-ease-out)] hover:text-[var(--ob-color-info)]"
                     >
                       <Pencil size={17} />
@@ -93,7 +96,7 @@ function CreditCardsTab({ cards, onAddCard, onPayCard, onUpdateCard, onRemoveCar
                     <button
                       type="button"
                       aria-label={`Xoá thẻ ${card.name}`}
-                      onClick={() => setDeletingCard(card.name)}
+                      onClick={() => setDeleting(card)}
                       className="flex size-11 flex-none items-center justify-center rounded-[var(--ob-radius-sm)] text-[var(--ob-color-text-subtle)] transition-colors duration-[var(--ob-dur-fast)] ease-[var(--ob-ease-out)] hover:text-[var(--ob-color-expense)]"
                     >
                       <Trash2 size={17} />
@@ -119,36 +122,36 @@ function CreditCardsTab({ cards, onAddCard, onPayCard, onUpdateCard, onRemoveCar
       </div>
       <AddCreditCardForm onAdd={onAddCard} existingNames={cardNames} />
       <PayCreditCardModal
-        card={cards.find((c) => c.name === payCard) ?? null}
-        onOpenChange={(open) => !open && setPayCard("")}
-        onPay={(name, amount) => {
-          const paid = onPayCard(name, amount)
-          if (paid) setPayCard("")
+        card={cards.find((c) => c.id === payingId) ?? null}
+        onOpenChange={(open) => !open && setPayingId(null)}
+        onPay={(id, amount) => {
+          const paid = onPayCard(id, amount)
+          if (paid) setPayingId(null)
           return paid
         }}
       />
       <EditCreditCardModal
-        card={cards.find((c) => c.name === editingCard) ?? null}
+        card={cards.find((c) => c.id === editingId) ?? null}
         existingNames={cardNames}
-        onOpenChange={(open) => !open && setEditingCard("")}
+        onOpenChange={(open) => !open && setEditingId(null)}
         onSave={(updated, balanceEdited) => {
-          if (editingCard) onUpdateCard(editingCard, updated, balanceEdited)
-          setEditingCard("")
+          if (editingId) onUpdateCard(editingId, updated, balanceEdited)
+          setEditingId(null)
         }}
       />
       <AlertDialog
-        open={!!deletingCard}
-        onOpenChange={(open) => !open && setDeletingCard("")}
+        open={!!deleting}
+        onOpenChange={(open) => !open && setDeleting(null)}
         title="Xoá thẻ tín dụng?"
         description={
           <>
-            Xoá thẻ &quot;<strong>{deletingCard}</strong>&quot; sẽ không thể hoàn tác.
+            Xoá thẻ &quot;<strong>{deleting?.name}</strong>&quot; sẽ không thể hoàn tác.
           </>
         }
         confirmLabel="Xoá"
         destructive
         onConfirm={() => {
-          if (deletingCard) onRemoveCard(deletingCard)
+          if (deleting) onRemoveCard(deleting.id)
         }}
       />
     </div>

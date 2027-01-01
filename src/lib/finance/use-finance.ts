@@ -42,6 +42,9 @@ import { newEntityId, type EntityId } from "@/lib/entity-id"
 import { nextId } from "@/lib/next-id"
 import { useStorageSync } from "@/lib/use-storage-sync"
 
+// Thẻ bị xoá ở tab khác trong lúc hộp "Sửa thẻ"/"Ghi một lần trả" hay hộp xác nhận xoá còn mở.
+const CARD_GONE_MESSAGE = "Không tìm thấy thẻ này nữa — có thể thẻ vừa bị xoá ở nơi khác."
+
 // Cách 1 kim loại (vàng/bạc) nằm trong FinanceState: mảng lần mua, mảng cửa hàng, mảng lần tặng, mảng lần
 // bán, khối lượng của 1 lần mua, và tên gọi dùng trong toast. `withId` gắn id cho lần mua mới/đã sửa — ở đây biết
 // kiểu cụ thể nên không cần ép kiểu.
@@ -641,7 +644,7 @@ function useFinance() {
   const addCard = useCallback(
     (card: CreditCardInput) => {
       const current = getStoredFinance()
-      // Thẻ định danh bằng tên (trả thẻ, sửa, xoá) — trùng tên thì trả 1 thẻ sẽ trừ nợ cả 2.
+      // Thẻ định danh bằng id; tên vẫn phải khác nhau để người dùng phân biệt được thẻ ở danh sách, ô chọn thẻ và CSV.
       if (current.cards.some((c) => c.name === card.name)) {
         toast.error(`Đã có thẻ tín dụng tên "${card.name}". Vui lòng chọn tên khác.`)
         return
@@ -661,19 +664,20 @@ function useFinance() {
   // Trừ nợ qua applyCardBalanceDelta (đọc tươi): trả quá dư nợ thì từ chối, không âm thầm kẹp về 0 (số đã trả thật
   // không khớp số ghi); dư nợ âm từ file nhập giữ nguyên; thẻ vừa bị xoá ở tab khác thì báo, không báo thành công giả.
   const payCard = useCallback(
-    (name: string, amount: number): boolean => {
+    (id: EntityId, amount: number): boolean => {
       if (!Number.isFinite(amount) || amount <= 0) {
         toast.error("Số tiền trả phải lớn hơn 0.")
         return false
       }
-      const card = getStoredFinance().cards.find((c) => c.name === name)
-      if (!card) {
-        toast.error(`Không tìm thấy thẻ "${name}".`)
+      // Tên thẻ chỉ để báo — đọc tươi (thẻ có thể vừa đổi tên hay bị xoá ở tab khác trong lúc hộp mở).
+      const name = getStoredFinance().cards.find((c) => c.id === id)?.name
+      if (name === undefined) {
+        toast.error(CARD_GONE_MESSAGE)
         return false
       }
       let result: ApplyCardBalanceDeltaResult
       try {
-        result = applyCardBalanceDelta(card.id, -amount)
+        result = applyCardBalanceDelta(id, -amount)
       } catch {
         toast.error("Không thể ghi nhận thanh toán. Vui lòng thử lại.")
         return false
@@ -683,7 +687,7 @@ function useFinance() {
           result.reason === "insufficient-debt"
             ? `Thẻ "${name}" chỉ còn nợ ${formatMoney(result.balance, hidden)}.`
             : result.reason === "card-not-found"
-              ? `Không tìm thấy thẻ "${name}".`
+              ? CARD_GONE_MESSAGE
               : "Số tiền trả phải lớn hơn 0."
         )
         return false
@@ -697,24 +701,22 @@ function useFinance() {
   // `balanceEdited` false: người dùng không sửa ô Dư nợ của "Sửa thẻ" — giữ dư nợ đọc tươi, vì trong
   // lúc hộp mở có thể đã có khoản quẹt/trả ghi vào thẻ (tab khác), số chép lúc mở hộp đã cũ.
   const updateCard = useCallback(
-    (originalName: string, card: CreditCardInput, balanceEdited = true) => {
+    (id: EntityId, card: CreditCardInput, balanceEdited = true) => {
       const current = getStoredFinance()
-      if (card.name !== originalName && current.cards.some((c) => c.name === card.name)) {
+      const original = current.cards.find((c) => c.id === id)
+      if (!original) {
+        // Thẻ vừa bị xoá ở tab khác trong lúc hộp "Sửa thẻ" mở: không ghi gì. Thẻ chỉ bị đổi tên ở tab khác thì vẫn
+        // là thẻ này (cùng id).
+        toast.error(CARD_GONE_MESSAGE)
+        return
+      }
+      if (current.cards.some((c) => c.id !== id && c.name === card.name)) {
         toast.error(`Đã có thẻ tín dụng tên "${card.name}". Vui lòng chọn tên khác.`)
         return
       }
-      const original = current.cards.find((c) => c.name === originalName)
-      if (!original) {
-        // Thẻ vừa bị xoá ở nơi khác: không ghi gì.
-        toast.error(`Không thể cập nhật thẻ tín dụng "${card.name}". Vui lòng thử lại.`)
-        return
-      }
-      const saved: CreditCard = { ...card, id: original.id, balance: balanceEdited ? card.balance : original.balance }
+      const saved: CreditCard = { ...card, id, balance: balanceEdited ? card.balance : original.balance }
       try {
-        persist({
-          ...current,
-          cards: current.cards.map((c) => (c.name === originalName ? saved : c)),
-        })
+        persist({ ...current, cards: current.cards.map((c) => (c.id === id ? saved : c)) })
       } catch {
         toast.error(`Không thể cập nhật thẻ tín dụng "${card.name}". Vui lòng thử lại.`)
         return
@@ -726,12 +728,17 @@ function useFinance() {
   )
 
   const removeCard = useCallback(
-    (name: string) => {
+    (id: EntityId) => {
       const current = getStoredFinance()
+      const name = current.cards.find((c) => c.id === id)?.name
+      if (name === undefined) {
+        toast.error(CARD_GONE_MESSAGE)
+        return
+      }
       try {
         // Chỉ ghi finance-data: khoản chi gắn thẻ này giữ id của thẻ đã xoá — lúc hiện thành "Thẻ đã xoá", sửa/xoá
         // không đụng nợ thẻ nào, và 1 thẻ mới cùng tên (id khác) không bị các khoản cũ đụng vào nợ.
-        persist({ ...current, cards: current.cards.filter((c) => c.name !== name) })
+        persist({ ...current, cards: current.cards.filter((c) => c.id !== id) })
       } catch {
         toast.error(`Không thể xoá thẻ tín dụng "${name}". Vui lòng thử lại.`)
         return

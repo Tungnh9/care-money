@@ -5,6 +5,7 @@ import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Field } from "@/components/ui/field"
 import { Modal } from "@/components/ui/modal"
+import type { EntityId } from "@/lib/entity-id"
 import type { CreditCard, CreditCardInput } from "@/lib/finance/types"
 
 interface EditCreditCardModalProps {
@@ -29,9 +30,9 @@ function EditCreditCardModal({ card, existingNames = [], onOpenChange, onSave }:
   const [openedBalance, setOpenedBalance] = useState("")
 
   // Modal ở lại mounted với card=null giữa các lần mở — reseed field đúng lúc chuyển sang mở với
-  // 1 card (mới hoặc khác card trước), giống pattern EditExpenseModal.
-  const [prevCardName, setPrevCardName] = useState<string | null>(null)
-  if (card && card.name !== prevCardName) {
+  // 1 thẻ khác (so theo id — thẻ đổi tên ở tab khác vẫn là thẻ này, giữ chữ đang gõ), giống pattern EditExpenseModal.
+  const [prevCardId, setPrevCardId] = useState<EntityId | null>(null)
+  if (card && card.id !== prevCardId) {
     setName(card.name)
     setBalance(String(card.balance))
     setOpenedBalance(String(card.balance))
@@ -39,9 +40,9 @@ function EditCreditCardModal({ card, existingNames = [], onOpenChange, onSave }:
     setLimit(String(card.limit))
     setDue(card.due)
     setColor(card.color ?? "")
-    setPrevCardName(card.name)
+    setPrevCardId(card.id)
   }
-  if (!card && prevCardName !== null) setPrevCardName(null)
+  if (!card && prevCardId !== null) setPrevCardId(null)
 
   if (!card) return null
 

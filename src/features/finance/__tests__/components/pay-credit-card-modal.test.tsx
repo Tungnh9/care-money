@@ -38,7 +38,7 @@ describe("PayCreditCardModal", () => {
     })
     fireEvent.click(screen.getByRole("button", { name: "Lưu" }))
 
-    expect(onPay).toHaveBeenCalledWith(CARD.name, 1_000_000)
+    expect(onPay).toHaveBeenCalledWith(CARD.id, 1_000_000)
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
@@ -95,6 +95,18 @@ describe("PayCreditCardModal", () => {
     rerender(<PayCreditCardModal card={OTHER} onOpenChange={vi.fn()} onPay={vi.fn()} />)
 
     expect(screen.getByLabelText("Số tiền trả", { exact: false })).toHaveValue("")
+  })
+
+  it("keeps the typed amount when the open card is renamed elsewhere, and pays that card by its id", () => {
+    const onPay = vi.fn(() => true)
+    const { rerender } = render(<PayCreditCardModal card={CARD} onOpenChange={vi.fn()} onPay={onPay} />)
+    fireEvent.change(screen.getByLabelText("Số tiền trả", { exact: false }), { target: { value: "1000000" } })
+
+    rerender(<PayCreditCardModal card={{ ...CARD, name: "Thẻ mới" }} onOpenChange={vi.fn()} onPay={onPay} />)
+
+    expect(screen.getByLabelText("Số tiền trả", { exact: false })).toHaveValue("1.000.000")
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }))
+    expect(onPay).toHaveBeenCalledWith(CARD.id, 1_000_000)
   })
 
   it("only asks for the amount — no payment-date field that would silently be thrown away", () => {

@@ -7,13 +7,14 @@ import { Field } from "@/components/ui/field"
 import { Modal } from "@/components/ui/modal"
 import { useMoneyVisibility } from "@/components/money-visibility-provider"
 import { formatMoney } from "@/lib/format"
+import type { EntityId } from "@/lib/entity-id"
 import type { CreditCard } from "@/lib/finance/types"
 
 interface PayCreditCardModalProps {
   card: CreditCard | null
   onOpenChange: (open: boolean) => void
   // true khi đã ghi — hộp chỉ đóng khi đó; bị từ chối (vd. trả quá dư nợ) thì giữ số vừa gõ để sửa.
-  onPay: (name: string, amount: number) => boolean
+  onPay: (id: EntityId, amount: number) => boolean
 }
 
 function PayCreditCardModal({ card, onOpenChange, onPay }: PayCreditCardModalProps) {
@@ -21,20 +22,20 @@ function PayCreditCardModal({ card, onOpenChange, onPay }: PayCreditCardModalPro
   const [amount, setAmount] = useState("")
 
   // Modal ở lại mounted với card=null giữa các lần mở — reset số tiền đúng lúc chuyển sang mở với
-  // 1 thẻ (mới hoặc khác thẻ trước), giống pattern EditExpenseModal.
-  const [prevCardName, setPrevCardName] = useState<string | null>(null)
-  if (card && card.name !== prevCardName) {
+  // 1 thẻ khác (so theo id — thẻ đổi tên ở tab khác vẫn là thẻ này, giữ số đang gõ), giống pattern EditExpenseModal.
+  const [prevCardId, setPrevCardId] = useState<EntityId | null>(null)
+  if (card && card.id !== prevCardId) {
     setAmount("")
-    setPrevCardName(card.name)
+    setPrevCardId(card.id)
   }
-  if (!card && prevCardName !== null) setPrevCardName(null)
+  if (!card && prevCardId !== null) setPrevCardId(null)
 
   if (!card) return null
 
-  const currentName = card.name
+  const cardId = card.id
 
   function handlePay() {
-    if (onPay(currentName, Number(amount) || 0)) onOpenChange(false)
+    if (onPay(cardId, Number(amount) || 0)) onOpenChange(false)
   }
 
   return (

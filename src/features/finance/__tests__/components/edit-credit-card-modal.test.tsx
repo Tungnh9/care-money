@@ -109,6 +109,18 @@ describe("EditCreditCardModal", () => {
   })
 })
 
+describe("EditCreditCardModal — thẻ đổi tên ở nơi khác", () => {
+  it("keeps what was typed when the open card is renamed elsewhere, since it is still the same card", () => {
+    const { rerender } = render(<EditCreditCardModal card={CARD} onOpenChange={vi.fn()} onSave={vi.fn()} />)
+    fireEvent.change(screen.getByLabelText("Ngày đến hạn", { exact: false }), { target: { value: "20 hàng tháng" } })
+
+    rerender(<EditCreditCardModal card={{ ...CARD, name: "Thẻ mới" }} onOpenChange={vi.fn()} onSave={vi.fn()} />)
+
+    expect(screen.getByLabelText("Tên thẻ", { exact: false })).toHaveValue(CARD.name)
+    expect(screen.getByLabelText("Ngày đến hạn", { exact: false })).toHaveValue("20 hàng tháng")
+  })
+})
+
 describe("EditCreditCardModal — ô Dư nợ có được sửa không", () => {
   it("reports the debt as untouched when only the due day changes", () => {
     const onSave = vi.fn()

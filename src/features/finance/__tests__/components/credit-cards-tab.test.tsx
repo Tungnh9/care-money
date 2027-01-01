@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest"
-import { fireEvent, render, screen } from "@testing-library/react"
+import { fireEvent, render, screen, within } from "@testing-library/react"
 
 import { groupVN } from "@/components/ui/field"
 import { formatMoney } from "@/lib/format"
@@ -118,7 +118,7 @@ describe("CreditCardsTab", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Lưu" }))
 
-    expect(onPayCard).toHaveBeenCalledWith(CARD.name, 1_000_000)
+    expect(onPayCard).toHaveBeenCalledWith(CARD.id, 1_000_000)
   })
 
   it("keeps the payment form open when the payment is refused", () => {
@@ -203,7 +203,7 @@ describe("CreditCardsTab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Lưu" }))
 
     expect(onUpdateCard).toHaveBeenCalledWith(
-      CARD.name,
+      CARD.id,
       {
         name: CARD.name,
         balance: CARD.balance,
@@ -258,7 +258,7 @@ describe("CreditCardsTab", () => {
     expect(onRemoveCard).not.toHaveBeenCalled()
   })
 
-  it("calls onRemoveCard with the card's name when the confirm dialog's Xoá button is clicked", () => {
+  it("calls onRemoveCard with the card's id when the confirm dialog's Xoá button is clicked", () => {
     const onRemoveCard = vi.fn()
     render(
       <CreditCardsTab
@@ -273,7 +273,7 @@ describe("CreditCardsTab", () => {
     fireEvent.click(screen.getByRole("button", { name: `Xoá thẻ ${CARD.name}` }))
     fireEvent.click(screen.getByRole("button", { name: "Xoá" }))
 
-    expect(onRemoveCard).toHaveBeenCalledWith(CARD.name)
+    expect(onRemoveCard).toHaveBeenCalledWith(CARD.id)
   })
 
   it("closes the confirm dialog without calling onRemoveCard when Huỷ is clicked", () => {
@@ -293,6 +293,42 @@ describe("CreditCardsTab", () => {
 
     expect(onRemoveCard).not.toHaveBeenCalled()
     expect(screen.queryByText("Xoá thẻ tín dụng?")).not.toBeInTheDocument()
+  })
+
+  it("keeps Sửa, Ghi một lần trả and Xoá on the same card when another tab renames it", () => {
+    const onUpdateCard = vi.fn()
+    const onPayCard = vi.fn(() => true)
+    const onRemoveCard = vi.fn()
+    const renamed = { ...CARD, name: "Thẻ mới" }
+    const tab = (cards: CreditCard[]) => (
+      <CreditCardsTab
+        cards={cards}
+        onAddCard={vi.fn()}
+        onPayCard={onPayCard}
+        onUpdateCard={onUpdateCard}
+        onRemoveCard={onRemoveCard}
+      />
+    )
+    const { rerender } = render(tab([CARD]))
+
+    fireEvent.click(screen.getByRole("button", { name: `Sửa thẻ ${CARD.name}` }))
+    rerender(tab([renamed]))
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }))
+    expect(onUpdateCard).toHaveBeenCalledWith(CARD.id, expect.objectContaining({ name: CARD.name }), false)
+
+    rerender(tab([CARD]))
+    fireEvent.click(screen.getByRole("button", { name: "Ghi một lần trả" }))
+    rerender(tab([renamed]))
+    fireEvent.change(screen.getByLabelText("Số tiền trả", { exact: false }), { target: { value: "500000" } })
+    fireEvent.click(screen.getByRole("button", { name: "Lưu" }))
+    expect(onPayCard).toHaveBeenCalledWith(CARD.id, 500_000)
+
+    rerender(tab([CARD]))
+    fireEvent.click(screen.getByRole("button", { name: `Xoá thẻ ${CARD.name}` }))
+    rerender(tab([renamed]))
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(CARD.name)
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Xoá" }))
+    expect(onRemoveCard).toHaveBeenCalledWith(CARD.id)
   })
 
   it("opening Sửa closes an already-open Ghi một lần trả form, and vice versa", () => {
@@ -367,7 +403,7 @@ describe("CreditCardsTab", () => {
     fireEvent.click(screen.getByRole("button", { name: "Lưu" }))
 
     expect(onUpdateCard).toHaveBeenCalledWith(
-      CARD.name,
+      CARD.id,
       {
         name: CARD.name,
         balance: CARD.balance,

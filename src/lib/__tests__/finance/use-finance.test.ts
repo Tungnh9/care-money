@@ -32,6 +32,11 @@ function fundIdOf(name: string): string {
   return getStoredFinance().savings.find((f) => f.name === name)?.id ?? `không có quỹ ${name}`
 }
 
+// Id của thẻ đang lưu mang tên này — như hộp Sửa/Trả/Xoá giữ id của thẻ được bấm.
+function cardIdOf(name: string): string {
+  return getStoredFinance().cards.find((c) => c.name === name)?.id ?? `không có thẻ ${name}`
+}
+
 // Hộp xác nhận xoá luôn mở trên bản khoản chi đang lưu — test lấy đúng bản đó như UI.
 function openedExpense(id: number): Expense {
   const expense = getStoredBudget().expenses.find((e) => e.id === id)
@@ -277,7 +282,7 @@ describe("useFinance", () => {
     })
     const firstId = result.current.cards[0].id
     act(() => {
-      result.current.removeCard("Thẻ A")
+      result.current.removeCard(cardIdOf("Thẻ A"))
     })
     act(() => {
       result.current.addCard({ name: "Thẻ A", balance: 2, min: 2, limit: 2, due: "2" })
@@ -296,20 +301,55 @@ describe("useFinance", () => {
     })
     let paid: boolean | undefined
     act(() => {
-      paid = result.current.payCard("Thẻ A", 500_000)
+      paid = result.current.payCard(cardIdOf("Thẻ A"), 500_000)
     })
     expect(paid).toBe(true)
     expect(result.current.cards[0].balance).toBe(1_500_000)
 
     act(() => {
-      paid = result.current.payCard("Thẻ A", 10_000_000)
+      paid = result.current.payCard(cardIdOf("Thẻ A"), 10_000_000)
     })
     expect(paid).toBe(false)
     expect(result.current.cards[0].balance).toBe(1_500_000)
     expect(toast.error).toHaveBeenCalledWith('Thẻ "Thẻ A" chỉ còn nợ 1.500.000 ₫.')
   })
 
-  it("updateCard replaces the matching card's fields, keyed by its original name", async () => {
+  it("updateCard, removeCard and payCard still find a card renamed in another tab meanwhile", async () => {
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      cards: [{ id: "c1", name: "Visa", balance: 1_000, min: 0, limit: 10_000, due: "5" }],
+    })
+    const { result } = renderHook(() => useFinance())
+    await waitFor(() => expect(result.current.cards).toHaveLength(1))
+    // Tab khác vừa đổi tên thẻ: ghi thẳng, chưa bắn sự kiện — các hộp ở tab này vẫn mở với tên cũ.
+    window.localStorage.setItem(
+      FINANCE_STORAGE_KEY,
+      JSON.stringify({
+        ...getStoredFinance(),
+        cards: [{ id: "c1", name: "Visa 2", balance: 1_000, min: 0, limit: 10_000, due: "5" }],
+      })
+    )
+
+    let paid = false
+    act(() => {
+      paid = result.current.payCard("c1", 400)
+    })
+    expect(paid).toBe(true)
+    expect(toast.success).toHaveBeenCalledWith('Đã ghi nhận thanh toán cho thẻ "Visa 2"')
+
+    act(() =>
+      result.current.updateCard("c1", { name: "Visa Gold", balance: 0, min: 0, limit: 20_000, due: "6" }, false)
+    )
+    expect(getStoredFinance().cards).toEqual([
+      { id: "c1", name: "Visa Gold", balance: 600, min: 0, limit: 20_000, due: "6" },
+    ])
+
+    act(() => result.current.removeCard("c1"))
+    expect(getStoredFinance().cards).toEqual([])
+    expect(toast.success).toHaveBeenCalledWith('Đã xoá thẻ tín dụng "Visa Gold"')
+  })
+
+  it("updateCard replaces the matching card's fields, keyed by its id", async () => {
     const { result } = renderHook(() => useFinance())
     await waitFor(() => expect(result.current.cards).toEqual([]))
 
@@ -318,7 +358,7 @@ describe("useFinance", () => {
     })
     const { id } = result.current.cards[0]
     act(() => {
-      result.current.updateCard("Thẻ A", {
+      result.current.updateCard(cardIdOf("Thẻ A"), {
         name: "Thẻ A Visa",
         balance: 1_000_000,
         min: 100_000,
@@ -350,7 +390,7 @@ describe("useFinance", () => {
       result.current.addCard({ name: "Thẻ B", balance: 2, min: 2, limit: 2, due: "2" })
     })
     act(() => {
-      result.current.removeCard("Thẻ A")
+      result.current.removeCard(cardIdOf("Thẻ A"))
     })
 
     expect(result.current.cards).toHaveLength(1)
@@ -813,7 +853,7 @@ describe("useFinance toast notifications", () => {
       result.current.addCard({ name: "Thẻ A", balance: 2_000_000, min: 200_000, limit: 10_000_000, due: "15" })
     })
     act(() => {
-      result.current.updateCard("Thẻ A", {
+      result.current.updateCard(cardIdOf("Thẻ A"), {
         name: "Thẻ A Visa",
         balance: 1_000_000,
         min: 100_000,
@@ -838,7 +878,7 @@ describe("useFinance toast notifications", () => {
     })
 
     act(() => {
-      result.current.updateCard("Thẻ A", {
+      result.current.updateCard(cardIdOf("Thẻ A"), {
         name: "Thẻ A Visa",
         balance: 1_000_000,
         min: 100_000,
@@ -860,7 +900,7 @@ describe("useFinance toast notifications", () => {
       result.current.addCard({ name: "Thẻ A", balance: 2_000_000, min: 200_000, limit: 10_000_000, due: "15" })
     })
     act(() => {
-      result.current.payCard("Thẻ A", 500_000)
+      result.current.payCard(cardIdOf("Thẻ A"), 500_000)
     })
 
     expect(toast.success).toHaveBeenCalledWith('Đã ghi nhận thanh toán cho thẻ "Thẻ A"')
@@ -879,7 +919,7 @@ describe("useFinance toast notifications", () => {
     })
 
     act(() => {
-      result.current.payCard("Thẻ A", 500_000)
+      result.current.payCard(cardIdOf("Thẻ A"), 500_000)
     })
     spy.mockRestore()
 
@@ -895,7 +935,7 @@ describe("useFinance toast notifications", () => {
       result.current.addCard({ name: "Thẻ A", balance: 1, min: 1, limit: 1, due: "1" })
     })
     act(() => {
-      result.current.removeCard("Thẻ A")
+      result.current.removeCard(cardIdOf("Thẻ A"))
     })
 
     expect(toast.success).toHaveBeenCalledWith('Đã xoá thẻ tín dụng "Thẻ A"')
@@ -914,7 +954,7 @@ describe("useFinance toast notifications", () => {
     })
 
     act(() => {
-      result.current.removeCard("Thẻ A")
+      result.current.removeCard(cardIdOf("Thẻ A"))
     })
     spy.mockRestore()
 
@@ -1401,7 +1441,7 @@ describe("useFinance — dữ liệu do nơi khác ghi", () => {
     expect(result.current.savings[0].amount).toBe(12_000_000)
 
     act(() => {
-      result.current.payCard("Thẻ A", 500_000)
+      result.current.payCard(cardIdOf("Thẻ A"), 500_000)
     })
 
     expect(getStoredFinance().savings[0].amount).toBe(12_000_000)
@@ -1508,7 +1548,7 @@ describe("useFinance — tên quỹ và thẻ không được trùng", () => {
     act(() => result.current.addCard({ name: "Visa", balance: 1, min: 1, limit: 10, due: "5" }))
     act(() => result.current.addCard({ name: "Visa", balance: 2, min: 2, limit: 20, due: "6" }))
     act(() => result.current.addCard({ name: "Master", balance: 3, min: 3, limit: 30, due: "7" }))
-    act(() => result.current.updateCard("Master", { name: "Visa", balance: 3, min: 3, limit: 30, due: "7" }))
+    act(() => result.current.updateCard(cardIdOf("Master"), { name: "Visa", balance: 3, min: 3, limit: 30, due: "7" }))
 
     expect(result.current.cards.map((c) => [c.name, c.balance])).toEqual([
       ["Visa", 1],
@@ -1974,7 +2014,7 @@ describe("useFinance — thẻ gắn với khoản chi", () => {
     const finance = await renderFinance()
     const budgetBefore = window.localStorage.getItem(BUDGET_STORAGE_KEY)
 
-    act(() => finance.current.updateCard("Visa", { ...VISA, name: "Visa Gold" }))
+    act(() => finance.current.updateCard(cardIdOf("Visa"), { ...VISA, name: "Visa Gold" }))
 
     expect(getStoredFinance().cards).toEqual([{ ...VISA, name: "Visa Gold" }, MASTER, AMEX])
     expect(window.localStorage.getItem(BUDGET_STORAGE_KEY)).toBe(budgetBefore)
@@ -1986,7 +2026,7 @@ describe("useFinance — thẻ gắn với khoản chi", () => {
     const finance = await renderFinance()
     const budgetBefore = window.localStorage.getItem(BUDGET_STORAGE_KEY)
 
-    act(() => finance.current.removeCard("Visa"))
+    act(() => finance.current.removeCard(cardIdOf("Visa")))
 
     expect(getStoredFinance().cards).toEqual([MASTER, AMEX])
     expect(window.localStorage.getItem(BUDGET_STORAGE_KEY)).toBe(budgetBefore)
@@ -1999,8 +2039,8 @@ describe("useFinance — thẻ gắn với khoản chi", () => {
     const finance = await renderFinance()
 
     breakBudgetWrites()
-    act(() => finance.current.updateCard("Visa", { ...VISA, name: "Visa Gold", due: "20" }))
-    act(() => finance.current.removeCard("Master"))
+    act(() => finance.current.updateCard(cardIdOf("Visa"), { ...VISA, name: "Visa Gold", due: "20" }))
+    act(() => finance.current.removeCard(cardIdOf("Master")))
 
     expect(getStoredFinance().cards).toEqual([{ ...VISA, name: "Visa Gold", due: "20" }, AMEX])
     expect(finance.current.cards).toEqual(getStoredFinance().cards)
@@ -2011,8 +2051,8 @@ describe("useFinance — thẻ gắn với khoản chi", () => {
     const finance = await renderFinance()
 
     breakBudgetWrites(0)
-    act(() => finance.current.updateCard("Visa", { ...VISA, name: "Visa Gold" }))
-    act(() => finance.current.removeCard("Master"))
+    act(() => finance.current.updateCard(cardIdOf("Visa"), { ...VISA, name: "Visa Gold" }))
+    act(() => finance.current.removeCard(cardIdOf("Master")))
 
     expect(getStoredFinance().cards).toEqual([VISA, MASTER, AMEX])
     expect(finance.current.cards).toEqual([VISA, MASTER, AMEX])
@@ -2024,13 +2064,16 @@ describe("useFinance — thẻ gắn với khoản chi", () => {
   it("leaves expenses alone when the card being edited no longer exists", async () => {
     const finance = await renderFinance()
 
-    // Thẻ Visa biến mất khỏi finance-data (vd. nhập file) trong lúc hộp "Sửa thẻ" đang mở.
+    // Thẻ Visa biến mất khỏi finance-data (vd. nhập file) trong lúc hộp "Sửa thẻ" / xác nhận xoá đang mở.
+    const visaId = cardIdOf("Visa")
     act(() => setStoredFinance({ ...DEFAULT_FINANCE_STATE, cards: [MASTER, AMEX] }))
-    act(() => finance.current.updateCard("Visa", { ...VISA, name: "Visa Gold" }))
+    act(() => finance.current.updateCard(visaId, { ...VISA, name: "Visa Gold" }))
+    act(() => finance.current.removeCard(visaId))
 
     expect(getStoredFinance().cards).toEqual([MASTER, AMEX])
     expect(storedLinks()).toEqual(EXPENSES.map((e) => e.card))
-    expect(toast.error).toHaveBeenCalledWith('Không thể cập nhật thẻ tín dụng "Visa Gold". Vui lòng thử lại.')
+    expect(toast.error).toHaveBeenCalledTimes(2)
+    expect(toast.error).toHaveBeenCalledWith("Không tìm thấy thẻ này nữa — có thể thẻ vừa bị xoá ở nơi khác.")
     expect(toast.success).not.toHaveBeenCalled()
   })
 
@@ -2043,7 +2086,7 @@ describe("useFinance — thẻ gắn với khoản chi", () => {
     })
     act(() =>
       finance.current.updateCard(
-        "Visa",
+        cardIdOf("Visa"),
         { name: "Visa", balance: 1_000_000, min: 0, limit: 50_000_000, due: "20" },
         false
       )
@@ -2061,7 +2104,11 @@ describe("useFinance — thẻ gắn với khoản chi", () => {
       applyCardBalanceDelta("legacy:Visa", 500_000)
     })
     act(() =>
-      finance.current.updateCard("Visa", { name: "Visa", balance: 900_000, min: 0, limit: 50_000_000, due: "20" }, true)
+      finance.current.updateCard(
+        cardIdOf("Visa"),
+        { name: "Visa", balance: 900_000, min: 0, limit: 50_000_000, due: "20" },
+        true
+      )
     )
 
     expect(debt("Visa")).toBe(900_000)
@@ -2076,7 +2123,7 @@ describe("useFinance — thẻ gắn với khoản chi", () => {
     expect(debt("Visa")).toBe(1_500_000)
     const swipeId = getStoredBudget().expenses[0].id
 
-    act(() => finance.current.updateCard("Visa", { ...VISA, name: "Visa Gold", balance: 1_500_000 }, false))
+    act(() => finance.current.updateCard(cardIdOf("Visa"), { ...VISA, name: "Visa Gold", balance: 1_500_000 }, false))
     expect(run(() => budget.current.removeExpense(openedExpense(swipeId)))).toBe(true)
 
     expect(debt("Visa Gold")).toBe(1_000_000)
@@ -2089,7 +2136,7 @@ describe("useFinance — thẻ gắn với khoản chi", () => {
     expect(run(() => budget.current.addExpense(visaSwipe(500_000)))).toBe(true)
     const swipeId = getStoredBudget().expenses[0].id
 
-    act(() => finance.current.removeCard("Visa"))
+    act(() => finance.current.removeCard(cardIdOf("Visa")))
     act(() => finance.current.addCard({ name: "Visa", balance: 0, min: 0, limit: 50_000_000, due: "15" }))
 
     expect(run(() => budget.current.removeExpense(openedExpense(swipeId)))).toBe(true)
@@ -2838,13 +2885,14 @@ describe("useFinance — trả nợ thẻ", () => {
 
   it("refuses to pay a card deleted in another tab instead of reporting success", async () => {
     const result = await renderFinance()
+    const visaId = cardIdOf("Visa")
     // Tab khác vừa xoá thẻ: ghi thẳng, chưa bắn sự kiện — hộp "Ghi một lần trả" ở tab này vẫn mở.
     window.localStorage.setItem(FINANCE_STORAGE_KEY, JSON.stringify({ ...getStoredFinance(), cards: [] }))
 
-    expect(run(() => result.current.payCard("Visa", 500_000))).toBe(false)
+    expect(run(() => result.current.payCard(visaId, 500_000))).toBe(false)
 
     expect(getStoredFinance().cards).toEqual([])
-    expect(toast.error).toHaveBeenCalledWith('Không tìm thấy thẻ "Visa".')
+    expect(toast.error).toHaveBeenCalledWith("Không tìm thấy thẻ này nữa — có thể thẻ vừa bị xoá ở nơi khác.")
     expect(toast.success).not.toHaveBeenCalled()
   })
 
@@ -2852,7 +2900,7 @@ describe("useFinance — trả nợ thẻ", () => {
     setStoredFinance({ ...DEFAULT_FINANCE_STATE, cards: [{ ...VISA, balance: -300_000 }] })
     const result = await renderFinance()
 
-    expect(run(() => result.current.payCard("Visa", 100_000))).toBe(false)
+    expect(run(() => result.current.payCard(cardIdOf("Visa"), 100_000))).toBe(false)
 
     expect(getStoredFinance().cards[0].balance).toBe(-300_000)
     expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Thẻ "Visa" chỉ còn nợ'))
@@ -2861,8 +2909,8 @@ describe("useFinance — trả nợ thẻ", () => {
   it("refuses a payment that is not a positive number", async () => {
     const result = await renderFinance()
 
-    expect(run(() => result.current.payCard("Visa", 0))).toBe(false)
-    expect(run(() => result.current.payCard("Visa", NaN))).toBe(false)
+    expect(run(() => result.current.payCard(cardIdOf("Visa"), 0))).toBe(false)
+    expect(run(() => result.current.payCard(cardIdOf("Visa"), NaN))).toBe(false)
 
     expect(getStoredFinance().cards[0].balance).toBe(2_000_000)
     expect(toast.error).toHaveBeenCalledWith("Số tiền trả phải lớn hơn 0.")
