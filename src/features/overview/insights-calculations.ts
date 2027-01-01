@@ -197,7 +197,7 @@ function detectMoodSpendingCorrelation(expenses: Expense[], entries: JournalEntr
 }
 
 function forecastSavingsGoal(history: NetWorthSnapshot[], target: number, today: string): Insight | null {
-  // Lần đầu mở Tổng quan (hay ngay sau "Xoá toàn bộ dữ liệu") đã ghi 1 điểm savingsTotal = 0 trước khi
+  // Lần đầu mở Tổng quan hay Tài chính (hay ngay sau "Xoá toàn bộ dữ liệu") đã ghi 1 điểm savingsTotal = 0 trước khi
   // người dùng kịp nhập các quỹ đang có; bước nhảy 0 → số dư sẵn có đó không phải nhịp tiết kiệm, mà
   // vì hồi quy luôn dùng cả lịch sử nên nó làm dự báo lạc quan sai suốt nhiều tháng. Bỏ mọi điểm 0
   // ở ĐẦU chuỗi rồi mới xét đủ điểm/đủ ngày và hồi quy.

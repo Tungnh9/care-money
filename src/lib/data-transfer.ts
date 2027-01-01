@@ -89,7 +89,8 @@ function readLocalSnapshot(): ExportSnapshot {
 }
 
 // Máy chưa có gì người dùng tự nhập — máy mới, trình duyệt vừa bị xoá dữ liệu, hay vừa "Xoá toàn bộ". Chỉ đếm thứ
-// người dùng nhập: cửa hàng vàng/bạc mặc định, cài đặt hay lịch sử tài sản (tự ghi mỗi ngày mở Tổng quan) không tính.
+// người dùng nhập: cửa hàng vàng/bạc mặc định, cài đặt hay lịch sử tài sản (tự ghi mỗi ngày mở Tổng quan hay Tài
+// chính) không tính.
 // Tiến độ học có tính (như ô đếm của "Xoá toàn bộ"): từ đã chấm ôn thật (lastReviewedAt), điểm cao và chuỗi ngày chơi
 // mini-game — máy chỉ có những thứ này mà bị coi là trống thì Tổng quan mời "Khôi phục dữ liệu", nạp vào là mất hết.
 // Lịch ôn trang Học tự tạo cho từ chưa chấm (lastReviewedAt null) và tick nhiệm vụ hằng ngày (tự về chưa làm mỗi ngày)
