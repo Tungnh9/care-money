@@ -55,7 +55,8 @@ interface FinanceSummary {
   netPct: number
 }
 
-function summarizeFinance(state: FinanceState): FinanceSummary {
+// Lịch sử quỹ (`fundMoves`) không cần: số dư mỗi quỹ đã nằm trong `savings`.
+function summarizeFinance(state: Omit<FinanceState, "fundMoves">): FinanceSummary {
   const savingsTotal = state.savings.reduce((sum, fund) => sum + fund.amount, 0)
   const debtTotal = state.cards.reduce((sum, card) => sum + card.balance, 0)
 

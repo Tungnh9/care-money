@@ -93,7 +93,8 @@ function readLocalSnapshot(): ExportSnapshot {
 // Tiến độ học có tính (như ô đếm của "Xoá toàn bộ"): từ đã chấm ôn thật (lastReviewedAt), điểm cao và chuỗi ngày chơi
 // mini-game — máy chỉ có những thứ này mà bị coi là trống thì Tổng quan mời "Khôi phục dữ liệu", nạp vào là mất hết.
 // Lịch ôn trang Học tự tạo cho từ chưa chấm (lastReviewedAt null) và tick nhiệm vụ hằng ngày (tự về chưa làm mỗi ngày)
-// thì không.
+// thì không. Lịch sử quỹ (`fundMoves`) cũng không đếm riêng: dòng lịch sử chỉ hiện trong quỹ của nó và xoá quỹ thì xoá
+// theo — còn dòng nào thì đã có quỹ được đếm.
 function isSnapshotEmpty(snapshot: ImportedSnapshot): boolean {
   const { journal, finance, study, budget, work, lifePlan } = snapshot
   return (

@@ -8,6 +8,7 @@ import {
   formatDayInput,
   formatDayKey,
   formatDayKeyWithYear,
+  formatMonthInput,
   formatMonthKey,
   formatShortDate,
   formatShortDayKey,
@@ -16,6 +17,7 @@ import {
   monthKey,
   monthKeyFromDayKey,
   parseDayInput,
+  parseMonthInput,
   monthsFrom,
   shiftDay,
   shiftMonth,
@@ -232,5 +234,35 @@ describe("formatShortDayKey", () => {
   it("writes a day key as dd/mm", () => {
     expect(formatShortDayKey("2026-09-30")).toBe("30/09")
     expect(formatShortDayKey("2026-01-05")).toBe("05/01")
+  })
+})
+
+describe("formatMonthInput", () => {
+  it("writes a month key as mm/yyyy, which parseMonthInput reads back to the same month", () => {
+    expect(formatMonthInput("2027-06")).toBe("06/2027")
+    expect(formatMonthInput("2027-12")).toBe("12/2027")
+    expect(parseMonthInput(formatMonthInput("2027-06"))).toBe("2027-06")
+  })
+})
+
+describe("parseMonthInput", () => {
+  it("reads mm/yyyy, m/yyyy, mm-yyyy, mm.yyyy and yyyy-mm into a month key", () => {
+    expect(parseMonthInput("06/2027")).toBe("2027-06")
+    expect(parseMonthInput("6/2027")).toBe("2027-06")
+    expect(parseMonthInput("12-2027")).toBe("2027-12")
+    expect(parseMonthInput("01.2028")).toBe("2028-01")
+    expect(parseMonthInput("2027-6")).toBe("2027-06")
+    expect(parseMonthInput("  6/2027  ")).toBe("2027-06")
+  })
+
+  it("rejects a month outside 1–12, a short year and other text", () => {
+    expect(parseMonthInput("13/2027")).toBeNull()
+    expect(parseMonthInput("0/2027")).toBeNull()
+    expect(parseMonthInput("6/27")).toBeNull()
+    expect(parseMonthInput("6/0999")).toBeNull()
+    expect(parseMonthInput("2027")).toBeNull()
+    expect(parseMonthInput("15/06/2027")).toBeNull()
+    expect(parseMonthInput("tháng sau")).toBeNull()
+    expect(parseMonthInput("")).toBeNull()
   })
 })

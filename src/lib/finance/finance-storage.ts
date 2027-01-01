@@ -1,10 +1,13 @@
 import { z } from "zod"
 
 import { notifyDataChanged } from "@/lib/data-change-bus"
-import { withEntityIds, type EntityId } from "@/lib/entity-id"
+import { isMonthKey } from "@/lib/date"
+import { newEntityId, withEntityIds, type EntityId } from "@/lib/entity-id"
 import { safeArray } from "@/lib/safe-array"
 import type {
   CreditCard,
+  FundMove,
+  FundMoveKind,
   GoldPurchase,
   GoldStore,
   Investment,
@@ -18,6 +21,8 @@ import type {
 
 interface FinanceState {
   savings: SavingsFund[]
+  // Lịch sử nạp/rút do người dùng tự ghi của mọi quỹ (xem FundMove) — số dư vẫn nằm ở `savings`.
+  fundMoves: FundMove[]
   cards: CreditCard[]
   gold: GoldPurchase[]
   goldStores: GoldStore[]
@@ -35,6 +40,7 @@ const DEFAULT_GOLD_STORE_NAME = "Chưa gắn cửa hàng"
 
 const DEFAULT_FINANCE_STATE: FinanceState = {
   savings: [],
+  fundMoves: [],
   cards: [],
   gold: [],
   goldStores: [],
@@ -54,7 +60,33 @@ const savingsFundSchema: z.ZodType<Omit<SavingsFund, "id"> & { id?: string }> = 
   amount: z.number(),
   target: z.number(),
   note: z.string().optional(),
+  // Hạn hỏng (sai dạng "yyyy-mm") thì chỉ mất hạn, không mất cả quỹ.
+  deadline: z.string().refine(isMonthKey).optional().catch(undefined),
 })
+
+// Dòng lịch sử quỹ hỏng chỉ bị bỏ riêng nó (safeArray): dòng của quỹ đó biến mất thì dòng "Số dư trước khi có lịch sử"
+// tự gánh phần chênh — số dư quỹ không đổi. Ghi chú hỏng thì chỉ mất ghi chú.
+const fundMoveSchema: z.ZodType<FundMove> = z.object({
+  id: z.string(),
+  fundId: z.string(),
+  at: z.string().refine((at) => !Number.isNaN(Date.parse(at))),
+  kind: z.enum(["open", "deposit", "withdraw", "edit"]),
+  amount: z.number(),
+  note: z.string().optional().catch(undefined),
+})
+
+// 1 dòng lịch sử quỹ mới ghi lúc này. Ghi chú trống thì không có key `note`.
+function newFundMove(fundId: EntityId, kind: FundMoveKind, amount: number, note?: string): FundMove {
+  const trimmed = note?.trim()
+  return {
+    id: newEntityId(),
+    fundId,
+    at: new Date().toISOString(),
+    kind,
+    amount,
+    ...(trimmed ? { note: trimmed } : {}),
+  }
+}
 
 // `id` thiếu hay hỏng: như savingsFundSchema — parseFinanceState dựng id từ tên, không bỏ cả thẻ.
 const creditCardSchema: z.ZodType<Omit<CreditCard, "id"> & { id?: string }> = z.object({
@@ -202,6 +234,9 @@ function parseFinanceState(value: unknown): FinanceState {
   const savings = withEntityIds(dedupeNames(safeArray(savingsFundSchema, parsed.savings)))
   return {
     savings,
+    // Có sau: dữ liệu/bản sao lưu cũ không có key này thì safeArray trả [] — quỹ cũ chỉ có dòng "Số dư trước khi có
+    // lịch sử".
+    fundMoves: safeArray(fundMoveSchema, parsed.fundMoves),
     cards: withEntityIds(dedupeNames(safeArray(creditCardSchema, parsed.cards))),
     gold: safeArray(goldPurchaseSchema, migrated.gold),
     goldStores: withEntityIds(dedupeNames(safeArray(metalStoreSchema, migrated.goldStores))),
@@ -238,10 +273,13 @@ type ApplySavingsFundDeltaResult =
 
 // Đọc tươi ngay tại thời điểm gọi (không nhận state đã đọc từ trước) — dùng cho flow chốt
 // ngân sách, nơi có khoảng chờ người dùng (mở modal, chọn quỹ, gõ số tiền) giữa lúc đọc và ghi.
+// `move`: chỉ "Điều chỉnh số dư" truyền — ghi thêm 1 dòng lịch sử quỹ trong CÙNG lần ghi với số dư, không bao giờ có số
+// dư đã đổi mà thiếu dòng lịch sử (hay ngược lại). Tất toán không truyền: lần tất toán đã là bản ghi riêng ở budget-data.
 function applySavingsFundDelta(
   id: EntityId,
   direction: "deposit" | "withdraw",
-  amount: number
+  amount: number,
+  move?: { note?: string }
 ): ApplySavingsFundDeltaResult {
   // NaN/Infinity ghi vào JSON thành null — lần đọc sau savingsFundSchema bỏ luôn cả quỹ; số âm thì "nạp" thành rút
   // mà không qua kiểm tra số dư (như applyCardBalanceDelta).
@@ -255,6 +293,14 @@ function applySavingsFundDelta(
   setStoredFinance({
     ...current,
     savings: current.savings.map((f) => (f.id === id ? { ...f, amount: after } : f)),
+    ...(move
+      ? {
+          fundMoves: [
+            ...current.fundMoves,
+            newFundMove(id, direction, direction === "deposit" ? amount : -amount, move.note),
+          ],
+        }
+      : {}),
   })
   return { ok: true, before: fund.amount, after }
 }
@@ -296,6 +342,8 @@ export {
   applyCardBalanceDelta,
   parseFinanceState,
   savingsFundSchema,
+  fundMoveSchema,
+  newFundMove,
   creditCardSchema,
   metalStoreSchema,
   goldPurchaseSchema,

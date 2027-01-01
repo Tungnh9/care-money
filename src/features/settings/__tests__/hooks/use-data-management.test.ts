@@ -350,6 +350,8 @@ describe("useDataManagement", () => {
   it("wipeData replaces journal/finance/study/budget/net-worth-history with empty defaults but keeps the gold and silver stores", () => {
     setStoredFinance({
       ...DEFAULT_FINANCE_STATE,
+      savings: [{ id: "f1", name: "Quỹ A", amount: 50_000, target: 100_000 }],
+      fundMoves: [{ id: "m1", fundId: "f1", at: "2026-12-31T03:00:00.000Z", kind: "open", amount: 50_000 }],
       goldStores: [{ id: "legacy:SJC", name: "SJC", price: "935.000" }],
       silver: [{ id: 1, date: "10/08/2026", luong: 2, buy: 1_800_000, store: "Phú Quý" }],
       silverStores: [{ id: "legacy:Phú Quý", name: "Phú Quý", price: "2.000.000" }],
@@ -371,6 +373,7 @@ describe("useDataManagement", () => {
     expect(onReplaceJournal).toHaveBeenCalledWith(DEFAULT_JOURNAL_STATE)
     expect(onReplaceFinance).toHaveBeenCalledWith({
       savings: [],
+      fundMoves: [],
       cards: [],
       gold: [],
       goldStores: [{ id: "legacy:SJC", name: "SJC", price: "935.000" }],

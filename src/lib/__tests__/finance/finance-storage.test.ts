@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest"
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest"
 
 import {
   DEFAULT_FINANCE_STATE,
@@ -8,7 +8,15 @@ import {
   applySavingsFundDelta,
   applyCardBalanceDelta,
 } from "@/lib/finance/finance-storage"
-import type { CreditCard, MetalGift, MetalSale, SavingsFund, SilverPurchase, SilverStore } from "@/lib/finance/types"
+import type {
+  CreditCard,
+  FundMove,
+  MetalGift,
+  MetalSale,
+  SavingsFund,
+  SilverPurchase,
+  SilverStore,
+} from "@/lib/finance/types"
 
 describe("getStoredFinance", () => {
   beforeEach(() => {
@@ -33,6 +41,7 @@ describe("getStoredFinance", () => {
       amount: 5_000_000,
       target: 20_000_000,
       note: "Giữ đủ 6 tháng chi tiêu",
+      deadline: "2027-06",
     }
     const card: Required<CreditCard> = {
       id: "legacy:Thẻ Visa",
@@ -249,6 +258,77 @@ describe("applySavingsFundDelta", () => {
 
     expect(window.localStorage.getItem(FINANCE_STORAGE_KEY)).toBe(before)
     expect(getStoredFinance().savings[0].amount).toBe(100_000)
+  })
+})
+
+describe("applySavingsFundDelta — dòng lịch sử quỹ", () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date("2026-12-31T03:00:00.000Z"))
+    setStoredFinance({
+      ...DEFAULT_FINANCE_STATE,
+      savings: [{ id: "f1", name: "Quỹ A", amount: 100_000, target: 500_000 }],
+    })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("records a manual deposit or withdrawal in the same single write as the balance", () => {
+    const setItem = vi.spyOn(Storage.prototype, "setItem")
+
+    expect(applySavingsFundDelta("f1", "deposit", 50_000, { note: "  Thưởng Tết " })).toEqual({
+      ok: true,
+      before: 100_000,
+      after: 150_000,
+    })
+    expect(applySavingsFundDelta("f1", "withdraw", 30_000, {})).toEqual({ ok: true, before: 150_000, after: 120_000 })
+
+    expect(setItem).toHaveBeenCalledTimes(2)
+    setItem.mockRestore()
+    const { savings, fundMoves } = getStoredFinance()
+    expect(savings[0].amount).toBe(120_000)
+    expect(fundMoves).toEqual([
+      {
+        id: expect.any(String),
+        fundId: "f1",
+        at: "2026-12-31T03:00:00.000Z",
+        kind: "deposit",
+        amount: 50_000,
+        note: "Thưởng Tết",
+      },
+      { id: expect.any(String), fundId: "f1", at: "2026-12-31T03:00:00.000Z", kind: "withdraw", amount: -30_000 },
+    ])
+    expect(fundMoves[0].id).not.toBe(fundMoves[1].id)
+  })
+
+  it("records nothing for a month settlement, which keeps its own record in budget-data", () => {
+    applySavingsFundDelta("f1", "deposit", 50_000)
+
+    expect(getStoredFinance().fundMoves).toEqual([])
+  })
+
+  it("records nothing when the change is refused", () => {
+    applySavingsFundDelta("f1", "withdraw", 500_000, { note: "x" })
+    applySavingsFundDelta("khác", "deposit", 1, { note: "x" })
+    applySavingsFundDelta("f1", "deposit", 0, { note: "x" })
+
+    expect(getStoredFinance().fundMoves).toEqual([])
+    expect(getStoredFinance().savings[0].amount).toBe(100_000)
+  })
+
+  it("writes neither the balance nor the move when storage is full", () => {
+    const before = window.localStorage.getItem(FINANCE_STORAGE_KEY)
+    const setItem = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("QuotaExceededError")
+    })
+
+    expect(() => applySavingsFundDelta("f1", "deposit", 50_000, {})).toThrow()
+
+    setItem.mockRestore()
+    expect(window.localStorage.getItem(FINANCE_STORAGE_KEY)).toBe(before)
   })
 })
 
@@ -755,5 +835,92 @@ describe("getStoredFinance — id của quỹ tiết kiệm", () => {
     )
 
     expect(getStoredFinance().savings).toEqual([{ id: "legacy:Quỹ A", name: "Quỹ A", amount: 100, target: 1_000 }])
+  })
+})
+
+describe("getStoredFinance — lịch sử quỹ và hạn mục tiêu", () => {
+  const MOVE: Required<FundMove> = {
+    id: "m1",
+    fundId: "f1",
+    at: "2026-12-31T03:00:00.000Z",
+    kind: "deposit",
+    amount: 50_000,
+    note: "Thưởng Tết",
+  }
+
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
+  it("keeps every field of a fund move through a stored round trip", () => {
+    const edit: FundMove = { id: "m2", fundId: "f1", at: "2027-01-01T00:00:00.000Z", kind: "edit", amount: -20_000 }
+    const state = { ...DEFAULT_FINANCE_STATE, fundMoves: [MOVE, edit] }
+
+    setStoredFinance(state)
+
+    expect(getStoredFinance()).toEqual(state)
+  })
+
+  it("reads no moves and no deadline from data saved before fund history existed", () => {
+    const fund = { name: "Quỹ A", amount: 100, target: 1_000 }
+    const before: Record<string, unknown> = { ...DEFAULT_FINANCE_STATE, savings: [fund] }
+    delete before.fundMoves
+    window.localStorage.setItem(FINANCE_STORAGE_KEY, JSON.stringify(before))
+
+    const state = getStoredFinance()
+
+    expect(state.fundMoves).toEqual([])
+    expect(state.savings).toEqual([{ ...fund, id: "legacy:Quỹ A" }])
+  })
+
+  it("drops only the malformed move, keeping its valid siblings", () => {
+    window.localStorage.setItem(
+      FINANCE_STORAGE_KEY,
+      JSON.stringify({
+        ...DEFAULT_FINANCE_STATE,
+        fundMoves: [
+          { ...MOVE, id: "hỏng-1", kind: "gift" },
+          { ...MOVE, id: "hỏng-2", amount: "50000" },
+          { ...MOVE, id: "hỏng-3", at: "hôm qua" },
+          { ...MOVE, id: "hỏng-4", fundId: null },
+          null,
+          MOVE,
+        ],
+      })
+    )
+
+    expect(getStoredFinance().fundMoves).toEqual([MOVE])
+  })
+
+  it("keeps a move whose note is broken, dropping only the note", () => {
+    window.localStorage.setItem(
+      FINANCE_STORAGE_KEY,
+      JSON.stringify({ ...DEFAULT_FINANCE_STATE, fundMoves: [{ ...MOVE, note: 42 }] })
+    )
+
+    const withoutNote: FundMove = { ...MOVE }
+    delete withoutNote.note
+    expect(getStoredFinance().fundMoves).toEqual([withoutNote])
+  })
+
+  it("keeps a fund whose deadline is malformed, dropping only the deadline", () => {
+    const fund = { id: "f1", name: "Quỹ A", amount: 100, target: 1_000 }
+    window.localStorage.setItem(
+      FINANCE_STORAGE_KEY,
+      JSON.stringify({
+        ...DEFAULT_FINANCE_STATE,
+        savings: [
+          { ...fund, deadline: "2027-13" },
+          { ...fund, id: "f2", name: "Quỹ B", deadline: "6/2027" },
+          { ...fund, id: "f3", name: "Quỹ C", deadline: 202706 },
+        ],
+      })
+    )
+
+    expect(getStoredFinance().savings).toEqual([
+      fund,
+      { ...fund, id: "f2", name: "Quỹ B" },
+      { ...fund, id: "f3", name: "Quỹ C" },
+    ])
   })
 })

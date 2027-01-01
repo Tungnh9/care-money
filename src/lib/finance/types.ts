@@ -8,10 +8,30 @@ interface SavingsFund {
   amount: number
   target: number
   note?: string
+  // Hạn muốn đạt mục tiêu — key tháng "yyyy-mm" (không bắt buộc). Có hạn và chưa đạt thì dòng quỹ nói mỗi tháng cần
+  // gửi thêm bao nhiêu (xem fund-deadline.ts).
+  deadline?: string
 }
 
 // Nội dung 1 quỹ ở form thêm / hộp sửa — id do hook cấp (thêm) hoặc giữ nguyên (sửa).
 type SavingsFundInput = Omit<SavingsFund, "id">
+
+// Lần đổi số dư quỹ do người dùng tự làm: mở quỹ với số tiền ban đầu khác 0, "Điều chỉnh số dư" nạp/rút, hay sửa ô
+// "Số tiền hiện có" ở "Sửa quỹ".
+type FundMoveKind = "open" | "deposit" | "withdraw" | "edit"
+
+// 1 dòng lịch sử quỹ do người dùng tự ghi. Lần tất toán (budget-data) và lần bán vàng/bạc đã là bản ghi riêng — lịch
+// sử gộp chúng vào lúc hiển thị (fund-history.ts), không chép sang đây. `amount` có dấu: dương = tiền vào quỹ, âm = tiền
+// ra. `at`: lúc ghi (ISO). Chỉ đọc: không sửa/xoá từng dòng — nhầm thì điều chỉnh thêm 1 lần; xoá quỹ thì các dòng của
+// quỹ đó xoá theo trong cùng lần ghi.
+interface FundMove {
+  id: EntityId
+  fundId: EntityId
+  at: string
+  kind: FundMoveKind
+  amount: number
+  note?: string
+}
 
 // `id`: khoản chi quẹt thẻ / trả nợ thẻ (budget-data) trỏ tới thẻ bằng id này — đổi tên thẻ không phải ghi lại chúng,
 // xoá thẻ rồi tạo thẻ mới trùng tên thì thẻ mới không nhận khoản chi của thẻ đã xoá.
@@ -107,6 +127,8 @@ interface Investment {
 export type {
   SavingsFund,
   SavingsFundInput,
+  FundMove,
+  FundMoveKind,
   CreditCard,
   CreditCardInput,
   MetalStore,

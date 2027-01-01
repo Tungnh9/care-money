@@ -890,6 +890,52 @@ describe("parseImportPayload — tích lũy bạc", () => {
   })
 })
 
+describe("parseImportPayload — lịch sử quỹ và hạn mục tiêu", () => {
+  const savings = [{ id: "f1", name: "Quỹ A", amount: 150_000, target: 1_000_000, deadline: "2027-06" }]
+  const move = { id: "m1", fundId: "f1", at: "2026-12-31T03:00:00.000Z", kind: "deposit", amount: 50_000 }
+
+  it("brings fund moves and a fund's deadline back from a backup", () => {
+    const result = parseImportPayload(
+      JSON.stringify({ version: EXPORT_VERSION, finance: { ...DEFAULT_FINANCE_STATE, savings, fundMoves: [move] } })
+    )
+
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.data.finance.savings).toEqual(savings)
+      expect(result.data.finance.fundMoves).toEqual([move])
+    }
+  })
+
+  it("reads a backup made before fund history existed: funds as they were, no moves", () => {
+    const result = parseImportPayload(
+      JSON.stringify({
+        version: EXPORT_VERSION,
+        finance: { savings: [{ name: "Quỹ A", amount: 150_000, target: 1_000_000 }], cards: [], gold: [] },
+      })
+    )
+
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.data.finance.savings).toEqual([
+        { id: "legacy:Quỹ A", name: "Quỹ A", amount: 150_000, target: 1_000_000 },
+      ])
+      expect(result.data.finance.fundMoves).toEqual([])
+    }
+  })
+
+  it("drops only a malformed move from a backup", () => {
+    const result = parseImportPayload(
+      JSON.stringify({
+        version: EXPORT_VERSION,
+        finance: { ...DEFAULT_FINANCE_STATE, savings, fundMoves: [{ ...move, amount: null }, move] },
+      })
+    )
+
+    expect(result.ok).toBe(true)
+    if (result.ok) expect(result.data.finance.fundMoves).toEqual([move])
+  })
+})
+
 describe("readLocalSnapshot", () => {
   it("reads every section this device holds, including the car-goal link", () => {
     window.localStorage.clear()
@@ -963,6 +1009,12 @@ describe("isSnapshotEmpty", () => {
     }
     expect(isSnapshotEmpty({ ...EMPTY, budget: { ...DEFAULT_BUDGET_STATE, settlements: one } })).toBe(false)
     expect(isSnapshotEmpty({ ...EMPTY, work: { ...DEFAULT_WORK_STATE, standups: one } })).toBe(false)
+  })
+
+  it("does not count a fund move on its own: moves only show inside their fund, and deleting the fund drops them", () => {
+    const move = { id: "m1", fundId: "f1", at: "2026-12-31T03:00:00.000Z", kind: "deposit" as const, amount: 1 }
+
+    expect(isSnapshotEmpty({ ...EMPTY, finance: { ...DEFAULT_FINANCE_STATE, fundMoves: [move] } })).toBe(true)
   })
 
   it("counts an income outside the salary as data", () => {

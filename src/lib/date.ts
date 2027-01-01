@@ -106,6 +106,25 @@ function parseDayInput(text: string): string | null {
   return dayKey(date)
 }
 
+// Key tháng "2027-06" → "06/2027": đúng dạng người dùng gõ vào ô tháng (ngược lại của parseMonthInput).
+function formatMonthInput(month: string): string {
+  const [y, m] = month.split("-")
+  return `${m}/${y}`
+}
+
+// Tháng người dùng gõ tay (m/yyyy, mm-yyyy, mm.yyyy hoặc yyyy-mm) → key tháng "yyyy-mm"; tháng ngoài 1–12, năm < 1000
+// hay chữ khác → null. Ô trống do nơi gọi tự xử lý (thường là "không có").
+function parseMonthInput(text: string): string | null {
+  const value = text.trim()
+  const my = /^(\d{1,2})[/.-](\d{4})$/.exec(value)
+  const ym = /^(\d{4})-(\d{1,2})$/.exec(value)
+  const parts = my ? [my[1], my[2]] : ym ? [ym[2], ym[1]] : null
+  if (!parts) return null
+  const [month, year] = parts.map(Number)
+  if (year < 1000 || month < 1 || month > 12) return null
+  return `${year}-${String(month).padStart(2, "0")}`
+}
+
 // dayKey hợp lệ: đúng dạng "yyyy-mm-dd" của 1 ngày có thật (parseDayInput đọc ra lại y nguyên chuỗi đó). Dữ liệu được
 // xếp và so ngày bằng so chuỗi dayKey — ngày sai dạng sẽ nằm lạc chỗ, và tách ra số thì thành NaN.
 function isDayKey(value: string): boolean {
@@ -129,6 +148,7 @@ export {
   formatShortDayKey,
   formatDayInput,
   formatDayKeyWithYear,
+  formatMonthInput,
   formatMonthKey,
   formatShortDate,
   isDayKey,
@@ -137,6 +157,7 @@ export {
   monthKeyFromDayKey,
   monthsFrom,
   parseDayInput,
+  parseMonthInput,
   shiftDay,
   shiftMonth,
 }
