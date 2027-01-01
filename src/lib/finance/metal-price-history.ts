@@ -1,3 +1,5 @@
+import { dayKey } from "@/lib/date"
+import type { EntityId } from "@/lib/entity-id"
 import { parseMetalPrice } from "@/lib/finance/metal-calculations"
 import type { MetalPricePoint, MetalStore } from "@/lib/finance/types"
 
@@ -39,4 +41,37 @@ function normalizePriceHistory(points: MetalPricePoint[]): MetalPricePoint[] | u
   return byDay.size ? [...byDay.values()].sort(compareDays) : undefined
 }
 
-export { normalizePriceHistory, withPriceOnDay }
+// Đường giá của 1 cửa hàng trên biểu đồ "Giá theo ngày".
+interface MetalPriceSeries {
+  id: EntityId
+  name: string
+  // Vị trí của cửa hàng trong danh sách cửa hàng (kể cả cửa hàng không có đường) — màu đường đi theo cửa hàng, không đổi
+  // khi đổi khoảng thời gian hay khi 1 cửa hàng khác không có đường.
+  slot: number
+  // Xếp ngày tăng dần, ít nhất 1 điểm.
+  points: MetalPricePoint[]
+}
+
+// Các đường của biểu đồ "Giá theo ngày": mỗi cửa hàng 1 đường, theo thứ tự cửa hàng, gồm các ngày trong `months` tháng
+// gần nhất tính tới `today` (kể cả đúng ngày đầu khoảng; null = mọi ngày). Cửa hàng đang có giá mà hôm nay chưa có điểm
+// (chưa gõ giá hôm nay, hay dữ liệu lưu trước khi có lịch sử giá) thì thêm điểm hôm nay = giá đang nhập — CHỈ để vẽ,
+// không lưu: đó là giá app đang dùng để định giá hôm nay, và nhờ nó ngay sau khi nâng cấp mỗi cửa hàng có giá đã có 1
+// chấm. Bỏ ngày sau hôm nay (chỉ có từ bản sao của 1 máy có đồng hồ chạy nhanh). Cửa hàng không có điểm nào trong
+// khoảng thì không có đường.
+function metalPriceChartSeries(stores: MetalStore[], months: number | null, today: string): MetalPriceSeries[] {
+  const [y, m, d] = today.split("-").map(Number)
+  // Lùi đúng `months` tháng lịch; ngày không có ở tháng đích (31 lùi về tháng 30 ngày) thì Date tự sang đầu tháng sau.
+  const from = months === null ? null : dayKey(new Date(y, m - 1 - months, d))
+  return stores.flatMap((store, slot) => {
+    const recorded = (store.history ?? []).filter((point) => point.day <= today)
+    const current = recordablePrice(store.price)
+    const untilToday =
+      current !== null && !recorded.some((point) => point.day === today)
+        ? [...recorded, { day: today, price: current }]
+        : recorded
+    const points = from === null ? untilToday : untilToday.filter((point) => point.day >= from)
+    return points.length ? [{ id: store.id, name: store.name, slot, points }] : []
+  })
+}
+
+export { metalPriceChartSeries, normalizePriceHistory, withPriceOnDay, type MetalPriceSeries }
