@@ -550,6 +550,15 @@ describe("GoldTab", () => {
 // Khoá nguyên văn chữ và luồng cửa hàng của tab vàng TRƯỚC khi tách phần dùng chung với tab bạc —
 // các test trên chưa giữ những chuỗi này, nên lỡ ghép sai noun/unit khi tổng quát hoá sẽ không ai báo.
 describe("GoldTab — chữ và luồng cửa hàng", () => {
+  it("puts the price-by-day card right after the market price card, worded for gold", () => {
+    render(<GoldTab summary={ZERO_SUMMARY} stores={[{ ...SJC, price: "" }]} gold={[]} {...noopHandlers} />)
+
+    const prices = screen.getByText("Giá thị trường hôm nay").closest("section") as HTMLElement
+    const history = screen.getByText("Giá theo ngày").closest("section") as HTMLElement
+    expect(prices.nextElementSibling).toBe(history)
+    expect(within(history).getByText(/Mỗi ngày bạn nhập giá vàng cho 1 cửa hàng/)).toBeInTheDocument()
+  })
+
   it("explains a loss with the gold wording", () => {
     const LOSS: FinanceSummary = {
       ...HOLDING_SUMMARY,

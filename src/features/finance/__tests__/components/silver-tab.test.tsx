@@ -106,6 +106,15 @@ describe("SilverTab", () => {
     expect(screen.getByLabelText("Giá hôm nay (mỗi lượng)", { exact: false })).toBeInTheDocument()
   })
 
+  it("puts the price-by-day card right after the market price card, worded for silver", () => {
+    render(<SilverTab summary={ZERO_SUMMARY} stores={[]} silver={[]} {...noopHandlers} />)
+
+    const prices = screen.getByText("Giá thị trường hôm nay").closest("section") as HTMLElement
+    const history = screen.getByText("Giá theo ngày").closest("section") as HTMLElement
+    expect(prices.nextElementSibling).toBe(history)
+    expect(within(history).getByText(/Mỗi ngày bạn nhập giá bạc cho 1 cửa hàng/)).toBeInTheDocument()
+  })
+
   it("reports a new silver store through onAddSilverStore", () => {
     const onAddSilverStore = vi.fn()
     render(

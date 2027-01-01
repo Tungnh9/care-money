@@ -42,6 +42,7 @@ import { AddMetalPurchaseForm } from "./add-metal-purchase-form"
 import { EditMetalPurchaseModal } from "./edit-metal-purchase-modal"
 import { MetalGiftHistoryCard } from "./metal-gift-history-card"
 import { MetalGiftModal, type MetalGiftTarget } from "./metal-gift-modal"
+import { MetalPriceHistoryCard } from "./metal-price-history-card"
 import { MetalSaleHistoryCard } from "./metal-sale-history-card"
 import { MetalSaleModal, type MetalSaleTarget } from "./metal-sale-modal"
 import { MetalStoreSummaryCards } from "./metal-store-summary-cards"
@@ -315,6 +316,8 @@ function MetalTab<P extends MetalPurchaseBase>({
         onRemove={onRemoveStore}
         onSetPrice={onSetStorePrice}
       />
+
+      <MetalPriceHistoryCard metal={metal} stores={stores} />
 
       <AddMetalPurchaseForm metal={metal} stores={stores} onAdd={onAddPurchase} />
 
