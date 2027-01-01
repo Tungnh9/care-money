@@ -1,8 +1,9 @@
 import { z } from "zod"
 
 import { notifyDataChanged } from "@/lib/data-change-bus"
-import { isMonthKey } from "@/lib/date"
+import { isDayKey, isMonthKey } from "@/lib/date"
 import { newEntityId, withEntityIds, type EntityId } from "@/lib/entity-id"
+import { normalizePriceHistory } from "@/lib/finance/metal-price-history"
 import { safeArray } from "@/lib/safe-array"
 import type {
   CreditCard,
@@ -12,6 +13,7 @@ import type {
   GoldStore,
   Investment,
   MetalGift,
+  MetalPricePoint,
   MetalSale,
   MetalStore,
   SavingsFund,
@@ -99,13 +101,27 @@ const creditCardSchema: z.ZodType<Omit<CreditCard, "id"> & { id?: string }> = z.
   color: z.string().optional(),
 })
 
+// 1 điểm giá theo ngày: ngày có thật dạng yyyy-mm-dd (so/xếp ngày bằng so chuỗi), giá là số đồng lớn hơn 0.
+const metalPricePointSchema: z.ZodType<MetalPricePoint> = z.object({
+  day: z.string().refine(isDayKey),
+  price: z.number().positive(),
+})
+
 // Cửa hàng vàng và cửa hàng bạc cùng 1 dạng (tên + giá hôm nay theo đơn vị của kim loại đó). `id` thiếu hay hỏng:
 // như savingsFundSchema — parseFinanceState dựng id từ tên, không bỏ cả cửa hàng.
-const metalStoreSchema: z.ZodType<Omit<MetalStore, "id"> & { id?: string }> = z.object({
-  id: z.string().optional().catch(undefined),
-  name: z.string(),
-  price: z.string(),
-})
+// `history` (giá theo ngày) có sau: dữ liệu/bản sao cũ không có key này. Lọc TỪNG điểm — 1 điểm hỏng chỉ mất riêng nó;
+// lịch sử không phải mảng hay không còn điểm nào thì cửa hàng vẫn giữ, chỉ không có key `history`.
+const metalStoreSchema: z.ZodType<Omit<MetalStore, "id"> & { id?: string }> = z
+  .object({
+    id: z.string().optional().catch(undefined),
+    name: z.string(),
+    price: z.string(),
+    history: z.unknown().optional(),
+  })
+  .transform(({ history, ...store }) => {
+    const points = normalizePriceHistory(safeArray(metalPricePointSchema, history))
+    return points ? { ...store, history: points } : store
+  })
 
 const goldPurchaseSchema: z.ZodType<GoldPurchase> = z.object({
   id: z.number(),

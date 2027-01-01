@@ -488,7 +488,12 @@ describe("getStoredFinance — tích lũy bạc", () => {
 
   it("keeps every field of a silver purchase and a silver store through a stored round trip", () => {
     const purchase: Required<SilverPurchase> = { id: 1, date: "10/08/2026", luong: 2, buy: 1_800_000, store: "Phú Quý" }
-    const store: Required<SilverStore> = { id: "legacy:Phú Quý", name: "Phú Quý", price: "2.000.000" }
+    const store: Required<SilverStore> = {
+      id: "legacy:Phú Quý",
+      name: "Phú Quý",
+      price: "2.000.000",
+      history: [{ day: "2026-08-10", price: 2_000_000 }],
+    }
     setStoredFinance({ ...DEFAULT_FINANCE_STATE, silver: [purchase], silverStores: [store] })
 
     expect(getStoredFinance().silver).toEqual([purchase])
@@ -793,6 +798,117 @@ describe("getStoredFinance — id của cửa hàng vàng/bạc", () => {
     expect(state.gold.map((p) => p.store)).toEqual(["SJC"])
     // Vàng và bạc là 2 danh sách riêng: cửa hàng bạc trùng tên cửa hàng vàng không bị đổi tên.
     expect(state.silverStores).toEqual([{ id: "legacy:SJC", name: "SJC", price: "2.000.000" }])
+  })
+})
+
+describe("getStoredFinance — giá theo ngày của cửa hàng vàng/bạc", () => {
+  beforeEach(() => {
+    window.localStorage.clear()
+  })
+
+  function storeWithHistory(history: unknown) {
+    window.localStorage.setItem(
+      FINANCE_STORAGE_KEY,
+      JSON.stringify({ ...DEFAULT_FINANCE_STATE, goldStores: [{ id: "s1", name: "SJC", price: "950.000", history }] })
+    )
+    return getStoredFinance().goldStores
+  }
+
+  it("reads a store saved before price history existed as it was, with no history", () => {
+    window.localStorage.setItem(
+      FINANCE_STORAGE_KEY,
+      JSON.stringify({
+        ...DEFAULT_FINANCE_STATE,
+        goldStores: [{ id: "s1", name: "SJC", price: "950.000" }],
+        silverStores: [{ name: "Phú Quý", price: "2.000.000" }],
+      })
+    )
+
+    const state = getStoredFinance()
+
+    expect(state.goldStores).toStrictEqual([{ id: "s1", name: "SJC", price: "950.000" }])
+    expect(state.silverStores).toStrictEqual([{ id: "legacy:Phú Quý", name: "Phú Quý", price: "2.000.000" }])
+  })
+
+  it("keeps a gold and a silver store's price history, in day order", () => {
+    const silverHistory = [{ day: "2026-09-20", price: 2_000_000 }]
+    window.localStorage.setItem(
+      FINANCE_STORAGE_KEY,
+      JSON.stringify({
+        ...DEFAULT_FINANCE_STATE,
+        goldStores: [
+          {
+            id: "s1",
+            name: "SJC",
+            price: "950.000",
+            history: [
+              { day: "2026-09-21", price: 950_000 },
+              { day: "2026-09-02", price: 930_000 },
+            ],
+          },
+        ],
+        silverStores: [{ id: "b1", name: "Phú Quý", price: "2.000.000", history: silverHistory }],
+      })
+    )
+
+    const state = getStoredFinance()
+
+    expect(state.goldStores[0].history).toEqual([
+      { day: "2026-09-02", price: 930_000 },
+      { day: "2026-09-21", price: 950_000 },
+    ])
+    expect(state.silverStores[0].history).toEqual(silverHistory)
+  })
+
+  it("drops only a broken price point, keeping the store and its other points", () => {
+    const stores = storeWithHistory([
+      { day: "2026-09-01", price: 930_000 },
+      { day: "2026-13-01", price: 930_000 },
+      { day: "2026-02-30", price: 930_000 },
+      { day: "1/9/2026", price: 930_000 },
+      { day: "2026-09-03", price: "940000" },
+      { day: "2026-09-04", price: 0 },
+      { day: "2026-09-05", price: -1 },
+      { day: "2026-09-06" },
+      { price: 940_000 },
+      null,
+      "2026-09-07",
+      { day: "2026-09-08", price: 945_500 },
+    ])
+
+    expect(stores).toEqual([
+      {
+        id: "s1",
+        name: "SJC",
+        price: "950.000",
+        history: [
+          { day: "2026-09-01", price: 930_000 },
+          { day: "2026-09-08", price: 945_500 },
+        ],
+      },
+    ])
+  })
+
+  it("keeps the store but no history when its history is not a list, or has no valid point", () => {
+    expect(storeWithHistory("2026-09-01:930000")).toStrictEqual([{ id: "s1", name: "SJC", price: "950.000" }])
+    expect(storeWithHistory(null)).toStrictEqual([{ id: "s1", name: "SJC", price: "950.000" }])
+    expect(storeWithHistory([])).toStrictEqual([{ id: "s1", name: "SJC", price: "950.000" }])
+    expect(storeWithHistory([{ day: "2026-09-01", price: "930000" }])).toStrictEqual([
+      { id: "s1", name: "SJC", price: "950.000" },
+    ])
+  })
+
+  it("keeps one point per day — the later one — when a hand-edited file repeats a day", () => {
+    const stores = storeWithHistory([
+      { day: "2026-09-01", price: 930_000 },
+      { day: "2026-09-02", price: 940_000 },
+      { day: "2026-09-01", price: 935_000 },
+    ])
+
+    expect(stores[0].history).toEqual([
+      { day: "2026-09-01", price: 935_000 },
+      { day: "2026-09-02", price: 940_000 },
+    ])
   })
 })
 

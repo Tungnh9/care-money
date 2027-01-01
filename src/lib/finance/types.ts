@@ -55,10 +55,21 @@ interface MetalStore {
   id: EntityId
   name: string
   price: string
+  // Giá theo ngày (xem MetalPricePoint), xếp ngày tăng dần, mỗi ngày tối đa 1 điểm. Chỉ ghi khi người dùng gõ giá (thêm
+  // cửa hàng, ô giá hôm nay) — cửa hàng chưa được gõ giá lần nào từ khi có lịch sử (dữ liệu, bản sao cũ) thì không có
+  // key này. Gắn với cửa hàng (id): đổi tên giữ nguyên, xoá cửa hàng thì mất theo.
+  history?: MetalPricePoint[]
 }
 
-// Nội dung 1 cửa hàng ở form thêm / hộp sửa — id do hook cấp (thêm) hoặc giữ nguyên (sửa).
-type MetalStoreInput = Omit<MetalStore, "id">
+// 1 điểm giá của 1 cửa hàng vàng/bạc: giá gõ CUỐI CÙNG trong ngày `day` (yyyy-mm-dd theo giờ máy), theo đơn vị của
+// kim loại đó (vàng theo phân, bạc theo lượng). Lưu bằng số (đồng), không phải chuỗi có nhóm nghìn như `price`.
+interface MetalPricePoint {
+  day: string
+  price: number
+}
+
+// Nội dung 1 cửa hàng ở form thêm / hộp sửa — id do hook cấp (thêm) hoặc giữ nguyên (sửa), lịch sử giá do hook ghi.
+type MetalStoreInput = Pick<MetalStore, "name" | "price">
 
 // Phần chung của 1 lần mua vàng/bạc. Khối lượng nằm ở field riêng của từng kim loại (`phan`, `luong`)
 // để file sao lưu tự nói đơn vị và TypeScript không cho lẫn lần mua bạc vào code vàng. `buy` là giá
@@ -132,6 +143,7 @@ export type {
   CreditCard,
   CreditCardInput,
   MetalStore,
+  MetalPricePoint,
   MetalStoreInput,
   MetalPurchaseBase,
   GoldStore,

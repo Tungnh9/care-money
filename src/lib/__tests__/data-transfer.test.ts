@@ -469,6 +469,37 @@ describe("parseImportPayload", () => {
     }
   })
 
+  it("restores the daily prices of gold and silver stores, dropping only a broken point", () => {
+    const raw = JSON.stringify({
+      version: EXPORT_VERSION,
+      finance: {
+        goldStores: [
+          {
+            id: "s1",
+            name: "SJC",
+            price: "950.000",
+            history: [
+              { day: "2026-09-01", price: 930_000 },
+              { day: "2026-09-02", price: "lỗi" },
+            ],
+          },
+        ],
+        silverStores: [{ id: "b1", name: "Phú Quý", price: "2.000.000" }],
+      },
+    })
+
+    const result = parseImportPayload(raw)
+
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.data.finance.goldStores).toEqual([
+        { id: "s1", name: "SJC", price: "950.000", history: [{ day: "2026-09-01", price: 930_000 }] },
+      ])
+      // Bản sao cũ chưa có giá theo ngày: cửa hàng vẫn đọc được, không có lịch sử.
+      expect(result.data.finance.silverStores).toStrictEqual([{ id: "b1", name: "Phú Quý", price: "2.000.000" }])
+    }
+  })
+
   it("drops only the finance elements missing required fields, keeping their valid siblings", () => {
     const validCard = {
       id: "legacy:Thẻ tốt",
