@@ -3221,3 +3221,190 @@ describe("useFinance — lịch sử tất toán của quỹ đã xoá", () => {
     expect(settlementFund()).toEqual({ fundName: "Quỹ C", fundDeleted: false })
   })
 })
+
+describe("useFinance — lịch sử quỹ", () => {
+  const NOW = "2026-12-31T03:00:00.000Z"
+  const FUND = { id: "f1", name: "Quỹ A", amount: 1_000_000, target: 5_000_000 }
+  const OTHER = { id: "f2", name: "Quỹ B", amount: 300_000, target: 1_000_000 }
+  const OTHER_MOVE = {
+    id: "m0",
+    fundId: "f2",
+    at: "2026-12-01T03:00:00.000Z",
+    kind: "deposit" as const,
+    amount: 300_000,
+  }
+
+  function run<T>(fn: () => T): T {
+    let out: T | undefined
+    act(() => {
+      out = fn()
+    })
+    return out as T
+  }
+
+  async function renderFinance() {
+    const { result } = renderHook(() => useFinance())
+    await waitFor(() => expect(result.current.hydrated).toBe(true))
+    return result
+  }
+
+  function financeWrites(spy: { mock: { calls: unknown[][] } }) {
+    return spy.mock.calls.filter(([key]) => key === FINANCE_STORAGE_KEY)
+  }
+
+  beforeEach(() => {
+    window.localStorage.clear()
+    vi.clearAllMocks()
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date(NOW))
+    setStoredFinance({ ...DEFAULT_FINANCE_STATE, savings: [FUND, OTHER], fundMoves: [OTHER_MOVE] })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("records the opening amount of a new fund in the same write as the fund", async () => {
+    const result = await renderFinance()
+    const spy = vi.spyOn(Storage.prototype, "setItem")
+
+    act(() => result.current.addSavingsFund({ name: "Quỹ C", amount: 2_000_000, target: 10_000_000 }))
+
+    expect(financeWrites(spy)).toHaveLength(1)
+    spy.mockRestore()
+    const added = getStoredFinance().savings.find((f) => f.name === "Quỹ C")
+    expect(getStoredFinance().fundMoves).toEqual([
+      OTHER_MOVE,
+      { id: expect.any(String), fundId: added?.id, at: NOW, kind: "open", amount: 2_000_000 },
+    ])
+    expect(result.current.fundMoves).toEqual(getStoredFinance().fundMoves)
+  })
+
+  it("records nothing for a new fund opened at 0", async () => {
+    const result = await renderFinance()
+
+    act(() => result.current.addSavingsFund({ name: "Quỹ C", amount: 0, target: 10_000_000 }))
+
+    expect(getStoredFinance().fundMoves).toEqual([OTHER_MOVE])
+  })
+
+  it("records an amount edited in Sửa quỹ as the change from the balance stored now", async () => {
+    const result = await renderFinance()
+    // Tab khác vừa bán vàng 500.000 vào quỹ trong lúc hộp "Sửa quỹ" mở: phần chênh tính trên số dư đang lưu, để
+    // lịch sử vẫn cộng lại đúng số dư mới.
+    window.localStorage.setItem(
+      FINANCE_STORAGE_KEY,
+      JSON.stringify({ ...getStoredFinance(), savings: [{ ...FUND, amount: 1_500_000 }, OTHER] })
+    )
+    const spy = vi.spyOn(Storage.prototype, "setItem")
+
+    act(() => result.current.updateSavingsFund("f1", { ...FUND, amount: 1_200_000 }, true))
+
+    expect(financeWrites(spy)).toHaveLength(1)
+    spy.mockRestore()
+    expect(getStoredFinance().savings[0].amount).toBe(1_200_000)
+    expect(getStoredFinance().fundMoves).toEqual([
+      OTHER_MOVE,
+      { id: expect.any(String), fundId: "f1", at: NOW, kind: "edit", amount: -300_000 },
+    ])
+  })
+
+  it("records nothing from Sửa quỹ when the amount was left alone or typed back unchanged", async () => {
+    const result = await renderFinance()
+
+    act(() => result.current.updateSavingsFund("f1", { ...FUND, name: "Quỹ A mới", amount: 0 }, false))
+    act(() => result.current.updateSavingsFund("f1", { ...FUND, name: "Quỹ A mới" }, true))
+
+    expect(getStoredFinance().savings[0]).toEqual({ ...FUND, name: "Quỹ A mới" })
+    expect(getStoredFinance().fundMoves).toEqual([OTHER_MOVE])
+  })
+
+  it("records a balance adjustment with its note, signed by direction", async () => {
+    const result = await renderFinance()
+
+    expect(run(() => result.current.adjustSavingsFund("f1", "deposit", 200_000, "Thưởng Tết"))).toBe(true)
+    expect(run(() => result.current.adjustSavingsFund("f1", "withdraw", 50_000))).toBe(true)
+
+    expect(getStoredFinance().savings[0].amount).toBe(1_150_000)
+    expect(getStoredFinance().fundMoves).toEqual([
+      OTHER_MOVE,
+      { id: expect.any(String), fundId: "f1", at: NOW, kind: "deposit", amount: 200_000, note: "Thưởng Tết" },
+      { id: expect.any(String), fundId: "f1", at: NOW, kind: "withdraw", amount: -50_000 },
+    ])
+    await waitFor(() => expect(result.current.fundMoves).toHaveLength(3))
+  })
+
+  it("records nothing for a refused adjustment", async () => {
+    const result = await renderFinance()
+
+    expect(run(() => result.current.adjustSavingsFund("f1", "withdraw", 2_000_000, "Mua xe"))).toBe(false)
+
+    expect(getStoredFinance().fundMoves).toEqual([OTHER_MOVE])
+  })
+
+  it("adds no move for a month settlement: the settlement stays its own record in budget-data", async () => {
+    const { result } = renderHook(() => useBudget())
+    await waitFor(() => expect(result.current.hydrated).toBe(true))
+
+    expect(run(() => result.current.confirmSettlement("2026-12", "f1", "deposit", 100_000))).toBe(true)
+
+    expect(getStoredFinance().savings[0].amount).toBe(1_100_000)
+    expect(getStoredFinance().fundMoves).toEqual([OTHER_MOVE])
+    expect(getStoredBudget().settlements).toHaveLength(1)
+  })
+
+  it("deleting a fund drops its moves in the same write, keeping other funds' moves, settlements and sales", async () => {
+    const sale = {
+      id: 1,
+      purchaseId: 1,
+      date: "10/12/2026",
+      qty: 1,
+      store: "SJC",
+      buy: 900_000,
+      received: 950_000,
+      fundId: "f1",
+      fundName: "Quỹ A",
+    }
+    const settlement = {
+      id: 1,
+      month: "2026-11",
+      at: "2026-11-30T14:00:00.000Z",
+      direction: "deposit" as const,
+      amount: 200_000,
+      fundId: "f1",
+      fundName: "Quỹ A",
+      fundAmountBefore: 0,
+      fundAmountAfter: 200_000,
+    }
+    const ownMove = { id: "m1", fundId: "f1", at: "2026-12-20T03:00:00.000Z", kind: "deposit" as const, amount: 1 }
+    setStoredFinance({ ...getStoredFinance(), fundMoves: [OTHER_MOVE, ownMove], goldSales: [sale] })
+    setStoredBudget({ ...DEFAULT_BUDGET_STATE, settlements: [settlement] })
+    const result = await renderFinance()
+    const spy = vi.spyOn(Storage.prototype, "setItem")
+
+    act(() => result.current.removeSavingsFund("f1"))
+
+    expect(spy.mock.calls).toHaveLength(1)
+    expect(financeWrites(spy)).toHaveLength(1)
+    spy.mockRestore()
+    expect(getStoredFinance().savings).toEqual([OTHER])
+    expect(getStoredFinance().fundMoves).toEqual([OTHER_MOVE])
+    expect(getStoredFinance().goldSales).toEqual([sale])
+    expect(getStoredBudget().settlements).toEqual([settlement])
+  })
+
+  it("keeps the fund and its moves when the delete cannot be written", async () => {
+    const result = await renderFinance()
+    const before = getStoredFinance()
+    const spy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("QuotaExceededError")
+    })
+
+    act(() => result.current.removeSavingsFund("f1"))
+
+    spy.mockRestore()
+    expect(getStoredFinance()).toEqual(before)
+    expect(result.current.fundMoves).toEqual([OTHER_MOVE])
+    expect(toast.error).toHaveBeenCalledWith('Không thể xoá quỹ tiết kiệm "Quỹ A". Vui lòng thử lại.')
+  })
+})

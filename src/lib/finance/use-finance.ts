@@ -8,6 +8,7 @@ import {
   DEFAULT_FINANCE_STATE,
   FINANCE_STORAGE_KEY,
   getStoredFinance,
+  newFundMove,
   setStoredFinance,
   type ApplyCardBalanceDeltaResult,
   type FinanceState,
@@ -559,7 +560,14 @@ function useFinance() {
         // Quỹ mới luôn nhận 1 id mới — không bao giờ là id của 1 quỹ đã xoá, nên lịch sử (lần tất toán, lần bán, mục
         // tiêu mua xe) của 1 quỹ cũ trùng tên không bao giờ bám vào nó.
         const added: SavingsFund = { ...fund, id: newEntityId() }
-        persist({ ...current, savings: [...current.savings, added] })
+        // Số tiền ban đầu khác 0 thành dòng "Mở quỹ" của lịch sử quỹ — cùng 1 lần ghi với quỹ.
+        persist({
+          ...current,
+          savings: [...current.savings, added],
+          fundMoves: fund.amount
+            ? [...current.fundMoves, newFundMove(added.id, "open", fund.amount)]
+            : current.fundMoves,
+        })
         toast.success(`Đã thêm quỹ tiết kiệm "${fund.name}"`)
       } catch {
         toast.error(`Không thể thêm quỹ tiết kiệm "${fund.name}". Vui lòng thử lại.`)
@@ -574,7 +582,8 @@ function useFinance() {
   const updateSavingsFund = useCallback(
     (id: EntityId, fund: SavingsFundInput, amountEdited = true) => {
       const current = getStoredFinance()
-      if (!current.savings.some((f) => f.id === id)) {
+      const original = current.savings.find((f) => f.id === id)
+      if (!original) {
         // Quỹ vừa bị xoá ở tab khác trong lúc hộp "Sửa quỹ" mở: không ghi gì, không báo "Đã cập nhật". Quỹ chỉ bị
         // đổi tên ở tab khác thì vẫn là quỹ này (cùng id).
         toast.error("Không tìm thấy quỹ này nữa — có thể quỹ vừa bị xoá ở nơi khác.")
@@ -584,14 +593,17 @@ function useFinance() {
         toast.error(`Đã có quỹ tiết kiệm tên "${fund.name}". Vui lòng chọn tên khác.`)
         return
       }
+      // Số dư sửa tay thành dòng "Sửa số dư" của lịch sử quỹ: phần chênh so với số dư đang lưu (đọc tươi — có thể vừa
+      // có tiền bán vàng/tất toán vào quỹ ở tab khác), để lịch sử vẫn cộng lại đúng số dư mới.
+      const amount = amountEdited ? fund.amount : original.amount
+      const edited = amount - original.amount
       try {
         // Giữ id của quỹ: lần tất toán, lần bán và mục tiêu mua xe trỏ quỹ bằng id nên vẫn khớp sau khi đổi tên —
         // đổi tên chỉ ghi đúng 1 key này (xem resolveFundRef).
         persist({
           ...current,
-          savings: current.savings.map((f) =>
-            f.id === id ? { ...fund, id, amount: amountEdited ? fund.amount : f.amount } : f
-          ),
+          savings: current.savings.map((f) => (f.id === id ? { ...fund, id, amount } : f)),
+          fundMoves: edited ? [...current.fundMoves, newFundMove(id, "edit", edited)] : current.fundMoves,
         })
       } catch {
         toast.error(`Không thể cập nhật quỹ tiết kiệm "${fund.name}". Vui lòng thử lại.`)
@@ -604,9 +616,10 @@ function useFinance() {
 
   // "Điều chỉnh số dư" chỉ gửi phần chênh (nạp/rút bao nhiêu), không gửi số dư mới tính từ bản chụp lúc mở hộp:
   // cộng/trừ trên bản đọc tươi để không xoá mất tiền bán vàng/bạc hay tất toán vừa ghi vào quỹ ở tab khác, và giữ
-  // nguyên mục tiêu/ghi chú vừa sửa ở nơi khác. Rút quá số dư thì từ chối, không âm thầm kẹp về 0.
+  // nguyên mục tiêu/ghi chú vừa sửa ở nơi khác. Rút quá số dư thì từ chối, không âm thầm kẹp về 0. Mỗi lần thành 1 dòng
+  // "Nạp thêm"/"Rút ra" (kèm `note` nếu có) của lịch sử quỹ, ghi cùng lần với số dư.
   const adjustSavingsFund = useCallback(
-    (id: EntityId, direction: "deposit" | "withdraw", amount: number): boolean => {
+    (id: EntityId, direction: "deposit" | "withdraw", amount: number, note?: string): boolean => {
       // Tên quỹ chỉ để báo — đọc tươi như applySavingsFundDelta (quỹ có thể vừa đổi tên hay bị xoá ở tab khác).
       const name = getStoredFinance().savings.find((f) => f.id === id)?.name
       if (name === undefined) {
@@ -615,7 +628,7 @@ function useFinance() {
       }
       let result: ReturnType<typeof applySavingsFundDelta>
       try {
-        result = applySavingsFundDelta(id, direction, amount)
+        result = applySavingsFundDelta(id, direction, amount, { note })
       } catch {
         toast.error(`Không thể cập nhật quỹ tiết kiệm "${name}". Vui lòng thử lại.`)
         return false
@@ -645,9 +658,14 @@ function useFinance() {
         return
       }
       try {
-        // Chỉ xoá quỹ: lần tất toán, lần bán và mục tiêu mua xe trỏ quỹ bằng id nên tự thành "(đã xoá)" / "chưa gắn"
-        // lúc hiển thị — không ghi sang key khác; quỹ tạo sau trùng tên có id mới, không bao giờ nhận lịch sử cũ.
-        persist({ ...current, savings: current.savings.filter((f) => f.id !== id) })
+        // Lần tất toán, lần bán và mục tiêu mua xe trỏ quỹ bằng id nên tự thành "(đã xoá)" / "chưa gắn" lúc hiển thị —
+        // không ghi sang key khác; quỹ tạo sau trùng tên có id mới, không bao giờ nhận lịch sử cũ. Các dòng nạp/rút tự
+        // ghi của quỹ chỉ hiện trong quỹ đó nên xoá theo, cùng 1 lần ghi.
+        persist({
+          ...current,
+          savings: current.savings.filter((f) => f.id !== id),
+          fundMoves: current.fundMoves.filter((move) => move.fundId !== id),
+        })
         toast.success(`Đã xoá quỹ tiết kiệm "${name}"`)
       } catch {
         toast.error(`Không thể xoá quỹ tiết kiệm "${name}". Vui lòng thử lại.`)
@@ -811,6 +829,7 @@ function useFinance() {
 
   return {
     savings: state.savings,
+    fundMoves: state.fundMoves,
     cards: state.cards,
     gold: state.gold,
     goldStores: state.goldStores,
