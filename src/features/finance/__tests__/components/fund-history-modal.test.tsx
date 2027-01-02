@@ -106,6 +106,15 @@ describe("FundHistoryModal", () => {
     expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 
+  it("scrolls only the list, so the title and the close button stay in view", () => {
+    render(<FundHistoryModal fund={FUND} sources={SOURCES} onOpenChange={vi.fn()} />)
+
+    // jsdom không dàn trang — chỉ khoá đúng class mà việc cuộn dựa vào. Cả hộp cùng cuộn thì nút "Đóng" (nhận focus
+    // lúc mở) kéo hộp xuống cuối: mở ra đã thấy dòng cũ nhất, tiêu đề và các dòng mới nhất bị đẩy khuất.
+    expect(screen.getByRole("dialog")).toHaveClass("flex", "flex-col")
+    expect(screen.getByRole("list")).toHaveClass("min-h-0", "overflow-y-auto")
+  })
+
   it("closes on Escape", () => {
     const onOpenChange = vi.fn()
     render(<FundHistoryModal fund={FUND} sources={SOURCES} onOpenChange={onOpenChange} />)

@@ -72,7 +72,14 @@ function FundHistoryModal({ fund, sources, onOpenChange }: FundHistoryModalProps
   const lines = buildFundHistory(fund, sources)
 
   return (
-    <Modal open onOpenChange={onOpenChange} ariaLabelledBy="fund-history-title" panelClassName="max-w-[520px]">
+    // Chỉ danh sách cuộn (min-h-0 co lại trong cột flex của hộp), tiêu đề và nút "Đóng" luôn thấy. Để cả hộp cuộn thì
+    // nút "Đóng" — thứ duy nhất nhận focus, Modal tự focus lúc mở — kéo hộp xuống cuối: mở ra đã thấy dòng cũ nhất.
+    <Modal
+      open
+      onOpenChange={onOpenChange}
+      ariaLabelledBy="fund-history-title"
+      panelClassName="flex max-w-[520px] flex-col"
+    >
       <div id="fund-history-title" className="mb-1 text-[17px] font-bold">
         Lịch sử quỹ &quot;
         <span className="text-[var(--ob-color-action-strong)]">{fund.name}</span>
@@ -81,7 +88,7 @@ function FundHistoryModal({ fund, sources, onOpenChange }: FundHistoryModalProps
       <p className="mb-3 text-sm text-[var(--ob-color-text-muted)]">Hiện có: {formatMoney(fund.amount, hidden)}</p>
 
       {lines.length ? (
-        <ol>
+        <ol className="min-h-0 overflow-y-auto overscroll-contain">
           {lines.map((line) => (
             <FundHistoryRow key={line.key} line={line} hidden={hidden} />
           ))}
