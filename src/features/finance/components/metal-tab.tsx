@@ -216,8 +216,10 @@ function MetalTab<P extends MetalPurchaseBase>({
   const stats: [label: string, value: string][] = [
     ["Đang giữ", metal.formatHeld(qty)],
     ...(metal.formatConverted ? [["Quy đổi", metal.formatConverted(qty)] as [string, string]] : []),
-    ["Giá vốn bình quân", `${formatMoney(Math.round(avgCost), hidden)} / ${metal.unit}`],
-    ["Giá trị bình quân", `${formatMoney(Math.round(avgValue), hidden)} / ${metal.unit}`],
+    // "/\u00a0phân": dấu cách sau "/" không ngắt dòng — thẻ hẹp (điện thoại) thì "/ phân" xuống dòng cả cụm thay vì
+    // lòi ra ngoài thẻ, và không bao giờ còn "/" trơ trọi cuối dòng trên.
+    ["Giá vốn bình quân", `${formatMoney(Math.round(avgCost), hidden)} /\u00a0${metal.unit}`],
+    ["Giá trị bình quân", `${formatMoney(Math.round(avgValue), hidden)} /\u00a0${metal.unit}`],
   ]
 
   return (
@@ -288,7 +290,8 @@ function MetalTab<P extends MetalPurchaseBase>({
         <div
           className={cn(
             "mt-5 grid grid-cols-2 gap-3 border-t border-[var(--ob-color-border)] pt-5",
-            stats.length > 3 ? "sm:grid-cols-4" : "sm:grid-cols-3"
+            // Theo bề rộng của chính thẻ: 4 giá bình quân cần ~620px (@2xl = 672px), 3 ô cần ~490px (@xl = 576px).
+            stats.length > 3 ? "@2xl:grid-cols-4" : "@xl:grid-cols-3"
           )}
         >
           {stats.map(([label, text]) => (
@@ -296,9 +299,7 @@ function MetalTab<P extends MetalPurchaseBase>({
               <div className="mb-1 [font:var(--ob-text-micro)] uppercase tracking-[var(--ob-track-micro)] text-[var(--ob-color-text-subtle)]">
                 {label}
               </div>
-              <div className="text-[13.5px] [font-family:var(--ob-font-num)] tabular-nums whitespace-nowrap">
-                {text}
-              </div>
+              <div className="text-[13.5px] [font-family:var(--ob-font-num)] tabular-nums">{text}</div>
             </div>
           ))}
         </div>

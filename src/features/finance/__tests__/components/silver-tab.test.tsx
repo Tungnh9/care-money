@@ -42,7 +42,9 @@ describe("SilverTab", () => {
     const heldBox = screen.getByText("Đang giữ").parentElement as HTMLElement
     expect(within(heldBox).getByText("0 lượng")).toBeInTheDocument()
     expect(screen.queryByText("Quy đổi")).not.toBeInTheDocument()
-    expect(heldBox.parentElement).toHaveClass("sm:grid-cols-3")
+    // 3 cột theo bề rộng của chính thẻ (container query), không theo màn hình.
+    expect(heldBox.parentElement).toHaveClass("grid-cols-2", "@xl:grid-cols-3")
+    expect(heldBox.parentElement?.className).not.toMatch(/(^|\s)sm:/)
     expect(heldBox.parentElement?.children).toHaveLength(3)
     expect(screen.getByText("Các lần mua bạc")).toBeInTheDocument()
     expect(

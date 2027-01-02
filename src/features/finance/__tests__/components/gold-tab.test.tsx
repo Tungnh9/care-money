@@ -107,6 +107,22 @@ describe("GoldTab", () => {
     expect(within(statBox).getByText(`${formatMoney(0)} / phân`)).toBeInTheDocument()
   })
 
+  it("lays the stats out by the card's width and moves '/ phân' to the next line as one piece on a narrow card", () => {
+    render(<GoldTab summary={ZERO_SUMMARY} stores={[SJC]} gold={[]} {...noopHandlers} />)
+
+    // jsdom không dàn trang — chỉ khoá đúng class/ký tự mà việc xuống dòng dựa vào. Thẻ hẹp (điện thoại): giá bình
+    // quân dài hơn ô thì "/ phân" xuống dòng cả cụm (dấu cách không ngắt sau "/") thay vì lòi ra ngoài thẻ.
+    const statBox = screen.getByText("Giá trị bình quân").parentElement as HTMLElement
+    const value = statBox.lastElementChild as HTMLElement
+    expect(value).not.toHaveClass("whitespace-nowrap")
+    expect(value.textContent).toBe(`${formatMoney(0)} /\u00a0phân`)
+    // 4 cột chỉ khi chính thẻ đủ rộng cho 4 giá bình quân — theo thẻ, không theo màn hình.
+    const grid = statBox.parentElement as HTMLElement
+    expect(grid.children).toHaveLength(4)
+    expect(grid).toHaveClass("grid-cols-2", "@2xl:grid-cols-4")
+    expect(grid.className).not.toMatch(/(^|\s)sm:/)
+  })
+
   it("calls onSetGoldStorePrice when a store's price field in GoldStoresCard changes", () => {
     const onSetGoldStorePrice = vi.fn()
     render(
